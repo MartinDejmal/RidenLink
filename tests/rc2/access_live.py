@@ -1,6 +1,7 @@
-"""RC2 live acceptance for authentication only; never sends a device command."""
+"""Live acceptance for authentication only; never sends a device command."""
 import argparse
 import ipaddress
+import os
 from pathlib import Path
 import re
 import secrets
@@ -209,7 +210,7 @@ def main():
     if not args.ip.is_private or args.ip.is_loopback or args.ip.is_unspecified:
         parser.error('Expected private LAN IPv4 address')
     try:
-        password = (ROOT / 'local/admin-password.txt').read_text(encoding='utf-8').rstrip('\r\n')
+        password = Path(os.environ.get('RIDEN_TEST_PASSWORD_FILE', ROOT / 'local/admin-password.txt')).read_text(encoding='utf-8').rstrip('\r\n')
         require(bool(password), 'Empty local/admin-password.txt')
         exercise('http://' + str(args.ip), args.version, password)
     except OSError:

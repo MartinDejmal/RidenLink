@@ -6,19 +6,27 @@ Stav k 20. 12. 2026. Vazby mezi částmi systému popisuje [plán E0–E8](PLAN.
 | --- | --- | --- |
 | 0.4.0 | Čtení UART, web, statistiky a historie. Zkouška CV pod zátěží, dvě změny stavu, bez chyb při 635 cyklech. | Noční test 839/839 odečtů, 23879 dalších cyklů bez chyb. Zbývá ověřit externí sondu. |
 | 0.5.0 | [Model řízení](CONTROL.md), [HTTP simulátor](../simulator/README.md), čtecí ESP, nový panel a první desktop. | Nasazeno přes OTA bez zátěže. Ověřen desktop, CSV a souběh klientů při OFF. Pod zátěží TR646 ověřeny CV, statistiky a CSV. Při startu jeden timeout registru 512. |
-| 0.6.0 | [ESP a správa klíčů](ACCESS.md), nastavení U/I při OFF a samostatné ON/OFF. | Kandidát rc4 připraven pro fyzický test. Výsledky a otevřené testy níže. |
+| 0.6.0 | [ESP a správa klíčů](ACCESS.md), nastavení U/I při OFF a samostatné ON/OFF. | Kandidát rc4 nasazen, přejímka při OFF dokončena. Výsledky a otevřené testy níže. |
 | 0.7.0 | Připraven [formát profilů a kontrola importu](../profiles/README.md). | Doplnit editor, ověřit čtení pamětí, při použití znovu provést veškeré kontroly přímo na ESP. |
 | 0.8.0 | Posílena kontrola cíle v [nástroji OTA](OTA.md). | Webová aktualizace s kontrolou kompatibility, stavem přenosu a ověřením restartu a návratu. Konfigurační AP je v [issue 1](https://github.com/MartinDejmal/RidenLink/issues/1). |
 | 0.9.0 | [Desktop](../desktop/README.md) s CSV a [šest čtecích funkcí MCP](../mcp/README.md) využívají stávající ESP. | Společný pohled s OwonLinkem, Linux a macOS na cílových systémech, ověření nasazeného MCP. Řízení přes MCP závisí na schválené 0.6.0. |
 | 1.0.0 | Stabilní vydání | Nejméně 24 hodin nepřetržitého provozu kandidáta, souběh klientů, výpadky, ruční obsluha, obnova, ochrany, automatické sestavení a dokumentace. |
 
-## Kandidát 0.6.0-rc4 · připraven k ověření
+## Kandidát 0.6.0-rc4 · nasazení a přejímka při OFF
 
 Pětiminutové [srovnání HTTP](API.md) na rc3 použilo tři klienty a dvousekundový interval. Klient s keep-alive získal 76 odpovědí ze 150. Všech 74 pokusů o opětovné použití nečinného spojení skončilo RemoteDisconnected. Oba klienti s novým spojením uspěli ve všech 300 požadavcích. UART a Wi-Fi nehlásily výpadek. Jde o reprodukci jednoho scénáře, příčina všech dřívějších timeoutů není potvrzena.
 
 V rc4 odpovědi včetně přihlášení a historie oznamují uzavření spojení. Hostitelské testy ověřily tuto volbu, přechod přes simulovaný výpadek sítě a [životní cyklus přihlášení](ACCESS.md). Prošly také nativní testy Modbus, telemetrie a řadiče, testy API, webu, desktopu, MCP a sestavení. Testy flash používají náhradní úložiště v paměti.
 
-Před vydáním zopakovat srovnání na ESP s rc4, zkontrolovat přístup a následný souběh klientů, ověřit reálné obnovení Wi-Fi a uchování změněného hesla na samostatném modulu. Nepublikovat personalizované obrazy firmwaru.
+Podepsaná OTA z rc3 na rc4 proběhla při OFF bez zátěže. Ověřeno přihlášení správce před i po restartu, stejný seznam klíčů, práva dočasných klíčů a jejich odvolání. Přihlášení přes Chrome prošlo i se starou hlavičkou Basic a simulovaným výpadkem klienta. Po obnově žádný PUT. Při vypnutém výstupu prošla historie 60 vzorků i všech šest místních nástrojů MCP.
+
+| Zkouška na rc4 | Výsledek |
+|---|---|
+| Tři HTTP klienti, souběžně s dalšími testy | 449/450, jeden timeout nového spojení po 4 s. Bez opětovného použití spojení. |
+| Deset minut web, Electron a lokální MCP při OFF | 611 odpovědí webu, 302 nulových vzorků CSV bez mezer, 305 volání MCP bez opakování. |
+| Samostatné opakování tří HTTP klientů po dobu pěti minut | 450/450, žádný pokus o opětovné použití spojení. Medián 78 ms, maximum 172 ms. |
+
+Při kontrole po 982 vzorcích nebyla žádná chyba UART, mezera v měření, změna výstupu ani obnova Wi-Fi. Problém opětovného použití spojení z rc3 se nezopakoval. Příčina samostatného timeoutu při souběhu není doložena. Test nyní rozlišuje navázání spojení, odeslání, hlavičky, tělo a validaci. Před stabilním vydáním ověřit delší běh pod zátěží, skutečné obnovení Wi-Fi a zachování změněného hesla na samostatném modulu.
 
 ## Nasazení 0.6.0-rc3 dne 20. 12. 2026
 

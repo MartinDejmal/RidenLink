@@ -12,10 +12,17 @@ import time
 def read(client, path, mode):
     reused = client.sock is not None
     t = time.monotonic()
+    stage = 'connect'
     try:
+        if not reused:
+            client.connect()
+        stage = 'send'
         client.request('GET', '/api/v1/' + path, headers={'Connection': mode})
+        stage = 'headers'
         response = client.getresponse()
+        stage = 'body'
         data = response.read(131073)
+        stage = 'validate'
         if response.status != 200:
             raise ValueError('status')
         result = json.loads(data)
@@ -24,7 +31,7 @@ def read(client, path, mode):
         return 'ok', result, reused, time.monotonic() - t
     except (HTTPException, OSError, KeyError, ValueError) as error:
         client.close()
-        return type(error).__name__, {}, reused, time.monotonic() - t
+        return stage + '/' + type(error).__name__, {}, reused, time.monotonic() - t
     finally:
         if mode == 'close':
             client.close()

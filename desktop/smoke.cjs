@@ -97,6 +97,10 @@ app.once('browser-window-created', (_, win) => {
           const gaps=csv.split(';gap;').length-1;
           console.log('CSV records',rows.length,'gaps',gaps,'zero samples',zero);
           assert.equal(gaps,0);
+          if(!loaded) {
+            assert.equal(zero,rows.length);
+            assert.equal(await js("document.querySelector('#lcdOutput').textContent"), 'OFF');
+          }
           assert(rows.length>=Math.floor(soak/2*0.95));
         }
         assert.equal(stale,0);

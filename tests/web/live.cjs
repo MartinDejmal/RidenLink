@@ -33,7 +33,7 @@ await send('Page.navigate',{url});
 await delay(3200);
 assert(await evaluate("location.origin==="+JSON.stringify(url)+" && currentStatus?.model_raw===60062 && currentStatus.source==='uart'"));
 await click('#authOpen');await delay(900);
-const pw=fs.readFileSync(path.join(root,'local/admin-password.txt'),'utf8').trim();
+const pw=fs.readFileSync(process.env.RIDEN_TEST_PASSWORD_FILE || path.join(root,'local/admin-password.txt'),'utf8').trim();
 await evaluate("if(location.origin==="+JSON.stringify(url)+"){document.querySelector('#loginPassword').value="+JSON.stringify(pw)+";document.querySelector('#loginForm').requestSubmit()}");
 await delay(2100);
 console.log('Web login checked');

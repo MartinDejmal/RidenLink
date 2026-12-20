@@ -1,4 +1,4 @@
-# RidenLink 0.6.0-rc3 · rozhraní ESP
+# RidenLink 0.6.0-rc4 · rozhraní ESP
 
 Veřejné GET včetně webu používají HTTP bez přihlášení. [Přístup](ACCESS.md) popisuje relace a klíče. Klient s oprávněním write načte z `GET /api/v1/status` objekt `control`. Před každou operací převezme aktuální `epoch`, `revision` a `request_id`. Tělo je JSON s těmito třemi poli, `confirm: true` a následujícími údaji.
 

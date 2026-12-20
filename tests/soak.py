@@ -24,7 +24,7 @@ class ObservedBackend(Backend):
         return super()._get_once(path, timeout)
 
 
-def run(host, seconds):
+def run(host, seconds, idle=False):
     target = ROOT / 'local' / time.strftime('soak-%Y%m%d-%H%M%S')
     target.mkdir()
     print(target.name, flush=True)
@@ -54,6 +54,8 @@ def run(host, seconds):
         args = {'web': ['node', 'tests/web/live.cjs', host, str(seconds)],
                 'desktop': ['node', 'desktop/node_modules/electron/cli.js', 'desktop/smoke.cjs',
                             '--live-ip=' + host, '--expect-load', '--soak-seconds=' + str(seconds)]}
+        if idle:
+            args['desktop'].remove('--expect-load')
         jobs = {}
         for name, cmd in args.items():
             with (target / (name + '.log')).open('wb') as log:
@@ -72,6 +74,10 @@ def run(host, seconds):
                 try:
                     data = rpc(count, name)
                     assert data['source'] == 'uart' and data.get('valid', True)
+                    if idle and name == 'measure':
+                        m = data['measurement']
+                        assert m['output'] is False
+                        assert m['voltage_v'] == m['current_a'] == m['power_w'] == 0
                     if name == 'diagnostics':
                         row.update(data)
                         assert data['version'] == initial['version'] and data['uptime_s'] >= last['uptime_s']
@@ -101,7 +107,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('ip', type=ipaddress.IPv4Address)
     parser.add_argument('seconds', type=int)
+    parser.add_argument('--idle', action='store_true', help='Require OFF and zero readings throughout')
     args = parser.parse_args()
     if not str(args.ip).startswith(('192.168.', '10.')) or not 30 <= args.seconds <= 10800:
         parser.error('Expected private LAN address and 30–10800 seconds')
-    sys.exit(run(str(args.ip), args.seconds))
+    sys.exit(run(str(args.ip), args.seconds, args.idle))
