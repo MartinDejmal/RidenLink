@@ -38,4 +38,17 @@ Výchozí heslo pro tuto instalaci je v lokálním souboru `local/admin-password
 
 Samostatný svazek o 64 KiB začíná 512 KiB od začátku rezervované oblasti FS. LittleFS má vypnuté automatické formátování. Při prvním startu lze založit identitu výhradně v ověřeně vymazaném svazku. Pokud již obsahuje data, porucha mount nebo chybějící či poškozený záznam uzamknou přístup. Síťová konfigurace v EEPROM zůstává oddělená. Úložiště má dvě samostatné kontrolované kopie `/access-a`, `/access-b`. Změna se zapisuje a kontroluje v dočasném souboru, který je atomicky přejmenován na cílový slot. Obě kopie musí mít platný kontrolní součet a souvislou revizi. Při přerušení mezi aktualizacemi obou se použije vyšší revize a opraví starší kopie. Nečitelný slot může obsahovat novější odvolání oprávnění, proto se při této chybě zápis uzamkne. Obnova z výroby vyžaduje výslovný servisní zásah. OTA musí zachovat oddíl FS. Relace jsou v RAM a restart je ukončuje.
 
-Plán zkoušek (skutečně provedené viz ROADMAP.md): anonymní GET, login a vypršení relace, změna hesla s oběma staršími relacemi, dva rozsahy API klíčů, zrušení klíče při čekajícím příkazu, chybějící a chybné Origin/Host/CSRF, kombinované údaje, plná kapacita klíčů i relací, restart a OTA, poškození jednoho slotu, výpadek mezi zápisy slotů, prázdný oddíl. Fyzické zkoušky spadají do přejímky RC2.md.
+Rozsah přejímky (výsledky viz [přehled verzí](ROADMAP.md)) zahrnuje anonymní GET, login a vypršení relace, změna hesla s oběma staršími relacemi, dva rozsahy API klíčů, zrušení klíče při čekajícím příkazu, chybějící a chybné Origin/Host/CSRF, kombinované údaje, plná kapacita klíčů i relací, restart a OTA, poškození jednoho slotu, výpadek mezi zápisy slotů, prázdný oddíl. Fyzické zkoušky popisuje [přejímka rc2](RC2.md).
+
+## Test bez připojeného ESP
+
+Po kontrolním sestavení `uart_full` podle [návodu](BUILD.md) spusťte z kořene projektu v prostředí s MSVC (Developer Command Prompt) nebo s C a C++17:
+
+```text
+python tests/access/test_access.py
+python tests/api/test_api.py
+```
+
+První test sestaví skutečný Access.cpp s ArduinoJson a zdrojovými soubory BearSSL z PlatformIO. HTTP, Wi-Fi, hodiny, náhodná data a soubory flash nahrazuje testovací prostředí. Ověřuje změnu hesla, zrušení relací a klíčů, limity jejich počtu, expiraci při přetečení hodin a spuštění nové instance nad dříve uloženými daty. Simuluje poruchu mezi zápisy, poškozený záznam a obsazený oddíl. Nedokládá spolehlivost fyzické flash ani chování při výpadku napájení.
+
+Druhý test ověřuje odpovědi v simulaci obou sestavení a činnost hlavní smyčky během výpadku sítě. Oba testy fungují bez přihlašovacích údajů uživatele.

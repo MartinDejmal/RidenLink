@@ -1,4 +1,4 @@
-# Sestavení RidenLinku 0.6.0-rc3
+# Sestavení RidenLinku 0.6.0-rc4
 
 ## Vývojové prostředí
 
@@ -11,6 +11,9 @@ $env:Path = "$PWD/.venv/Scripts;$env:Path"
 python -m pip install -r tools/requirements.txt
 python tools/build.py check --baud 115200 --address 1 --control full --check
 python tests/test_release.py
+# Následující dva testy potřebují také překladač C/C++ (na Windows prostředí MSVC)
+python tests/access/test_access.py
+python tests/api/test_api.py
 python -m unittest discover -s mcp
 node --test tests/web/panel.test.cjs
 ```
@@ -71,9 +74,9 @@ python tools/build.py read-01 --baud 115200 --address 1
 python tools/deploy.py read-01 --ip $ip --isolated-bench
 
 # Po osazení a ověření čtení, výstup OFF a zátěž odpojená
-python tools/build.py 0.6.0-rc3 --baud 115200 --address 1 --control full
-python tools/deploy.py 0.6.0-rc3 --ip $ip --output-off
-python tests/installed_idle.py $ip 0.6.0-rc3
+python tools/build.py 0.6.0-rc4 --baud 115200 --address 1 --control full
+python tools/deploy.py 0.6.0-rc4 --ip $ip --output-off
+python tests/installed_idle.py $ip 0.6.0-rc4
 ```
 
 Při každé změně obrazu použijte novou verzi. Ověřte [přístup](ACCESS.md) a [postup návratu](OTA.md). Před nahráním musí být na PC dostupný balíček PlatformIO s nástrojem espota.py pod uživatelským profilem.

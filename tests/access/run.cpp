@@ -1,0 +1,130 @@
+#include "Access.cpp"
+#include <cstdio>
+
+using riden::Access;
+using riden::authFS;
+constexpr char initial[]="first-fixture";
+constexpr char changed[]="second-fixture";
+struct Session { String cookie, csrf; };
+
+struct Board {
+  ESP8266WebServer server;
+  Access access{server};
+  Board() { access.begin(initial); }
+  void request(int method,String route,String body,int expected,Session session={}) {
+    server.headers={{"Origin","http://192.0.2.10"},{"Content-Type","application/json"}};
+    if (!session.cookie.empty()) {
+      server.headers["Cookie"]=session.cookie;
+      server.headers["X-CSRF-Token"]=session.csrf;
+    }
+    server.code=0;
+    server.persistent=true;
+    server.body=body;
+    server.response.clear();
+    server.routes.at({method,"/api/v1/auth/"+route})();
+    if(server.code!=expected)
+      fprintf(stderr,"%s: expected %d, received %d\n",route.c_str(),expected,server.code);
+    assert(server.code==expected && !server.persistent);
+    assert(server.response.at("Cache-Control")=="no-store");
+  }
+  String field(const char* name) {
+    DynamicJsonDocument doc(2048);
+    assert(!deserializeJson(doc,server.result.c_str()));
+    assert(doc[name].is<const char*>());
+    return doc[name].as<const char*>();
+  }
+  Session login(String password,int expected=200) {
+    clockMs+=3100;
+    request(HTTP_POST,"login","{\"password\":\""+password+"\"}",expected);
+    if(expected!=200) return {};
+    assert(field("identity")=="admin");
+    auto cookie=server.response.at("Set-Cookie");
+    return {cookie.substr(0,cookie.find(';')),field("csrf")};
+  }
+  void change(Session session,String old,String next,int expected) {
+    request(HTTP_POST,"password","{\"current_password\":\""+old+
+            "\",\"new_password\":\""+next+"\"}",expected,session);
+  }
+  void identity(Session session,const char* expected) {
+    request(HTTP_GET,"session","",200,session);
+    assert(field("identity")==expected);
+  }
+};
+
+int main() {
+  ESP.erased=false;
+  Board occupied;
+  assert(!occupied.access.ready() && !authFS.mounted);
+  ESP.erased=true;
+  WiFi.mode=WIFI_OFF;
+  Board board;
+  assert(!board.access.ready() && !authFS.mounted);
+  WiFi.mode=1;
+  Session a=board.login(initial), b=board.login(initial);
+  assert(board.access.defaultPassword());
+  board.change({a.cookie,"wrong"},initial,changed,403);
+  board.change(a,"wrong",changed,401);
+  board.change(a,initial,"short",400);
+  board.identity(b,"admin");
+  board.request(HTTP_POST,"keys",R"({"name":"fixture","scope":"read"})",201,a);
+  String token=board.field("key"), id=board.field("id");
+  board.change(a,initial,changed,200);
+  assert(!board.access.defaultPassword());
+  board.identity(a,"invalid");
+  board.identity(b,"invalid");
+  board.login(initial,401);
+  Session c=board.login(changed);
+  board.change(c,changed,initial,400);
+
+  Board restarted;
+  assert(restarted.access.ready() && !restarted.access.defaultPassword());
+  restarted.identity(c,"invalid");
+  restarted.login(initial,401);
+  auto owner=restarted.login(changed);
+  restarted.server.headers={{"Authorization","Bearer "+token}};
+  assert(restarted.access.identity().kind==riden::AccessKind::ReadKey);
+  authFS.failRename="/access-b";
+  restarted.request(HTTP_DELETE,"keys","{\"id\":\""+id+"\"}",503,owner);
+  assert(!restarted.access.ready());
+  authFS.failRename="";
+  Board repaired;
+  assert(repaired.access.ready() && authFS.files.at("/access-a")==authFS.files.at("/access-b"));
+  repaired.server.headers={{"Authorization","Bearer "+token}};
+  assert(!repaired.access.identity().authenticated());
+
+  clockMs=UINT32_MAX-4000;
+  auto nearWrap=repaired.login(changed);
+  clockMs+=4*60*60*1000-1;
+  repaired.identity(nearWrap,"admin");
+  ++clockMs;
+  repaired.identity(nearWrap,"invalid");
+
+  // Check capacity, revocation and cookie/bearer separation with fresh sessions.
+  auto admin=repaired.login(changed);
+  for(int i=1;i<4;i++) repaired.login(changed);
+  repaired.login(changed,429);
+  repaired.request(HTTP_POST,"logout","",200,admin);
+  admin=repaired.login(changed);
+  for(int i=0;i<8;i++) {
+    auto body="{\"name\":\"key"+std::to_string(i)+"\",\"scope\":\"write\"}";
+    repaired.request(HTTP_POST,"keys",body,201,admin);
+  }
+  String writeKey=repaired.field("key"), writeId=repaired.field("id");
+  repaired.request(HTTP_POST,"keys",R"({"name":"extra","scope":"write"})",409,admin);
+  repaired.server.headers={{"Authorization","Bearer "+writeKey}};
+  auto writer=repaired.access.identity();
+  assert(writer.canWrite() && repaired.access.isActive(writer.id));
+  repaired.server.headers["Cookie"]=admin.cookie;
+  assert(!repaired.access.identity().authenticated());
+  repaired.request(HTTP_DELETE,"keys","{\"id\":\""+writeId+"\"}",200,admin);
+  assert(!repaired.access.isActive(writer.id));
+  repaired.server.headers={{"Authorization","Bearer "+writeKey}};
+  assert(!repaired.access.identity().authenticated());
+
+  authFS.files.at("/access-b").front()^=1;
+  Board damaged;
+  assert(!damaged.access.ready());
+  damaged.login(initial,503);
+  damaged.login(changed,503);
+  puts("PASS password change, sessions, reboot, key revocation, interrupted save, expiry and damaged storage");
+}

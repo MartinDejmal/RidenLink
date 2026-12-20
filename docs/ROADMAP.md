@@ -6,11 +6,19 @@ Stav k 20. 12. 2026. Vazby mezi částmi systému popisuje [plán E0–E8](PLAN.
 | --- | --- | --- |
 | 0.4.0 | Čtení UART, web, statistiky a historie. Zkouška CV pod zátěží, dvě změny stavu, bez chyb při 635 cyklech. | Noční test 839/839 odečtů, 23879 dalších cyklů bez chyb. Zbývá ověřit externí sondu. |
 | 0.5.0 | [Model řízení](CONTROL.md), [HTTP simulátor](../simulator/README.md), čtecí ESP, nový panel a první desktop. | Nasazeno přes OTA bez zátěže. Ověřen desktop, CSV a souběh klientů při OFF. Pod zátěží TR646 ověřeny CV, statistiky a CSV. Při startu jeden timeout registru 512. |
-| 0.6.0 | [ESP a správa klíčů](ACCESS.md), nastavení U/I při OFF a samostatné ON/OFF. | Kandidát rc3. Výsledky a otevřené testy níže. |
+| 0.6.0 | [ESP a správa klíčů](ACCESS.md), nastavení U/I při OFF a samostatné ON/OFF. | Kandidát rc4 připraven pro fyzický test. Výsledky a otevřené testy níže. |
 | 0.7.0 | Připraven [formát profilů a kontrola importu](../profiles/README.md). | Doplnit editor, ověřit čtení pamětí, při použití znovu provést veškeré kontroly přímo na ESP. |
 | 0.8.0 | Posílena kontrola cíle v [nástroji OTA](OTA.md). | Webová aktualizace s kontrolou kompatibility, stavem přenosu a ověřením restartu a návratu. Konfigurační AP je v [issue 1](https://github.com/MartinDejmal/RidenLink/issues/1). |
 | 0.9.0 | [Desktop](../desktop/README.md) s CSV a [šest čtecích funkcí MCP](../mcp/README.md) využívají stávající ESP. | Společný pohled s OwonLinkem, Linux a macOS na cílových systémech, ověření nasazeného MCP. Řízení přes MCP závisí na schválené 0.6.0. |
 | 1.0.0 | Stabilní vydání | Nejméně 24 hodin nepřetržitého provozu kandidáta, souběh klientů, výpadky, ruční obsluha, obnova, ochrany, automatické sestavení a dokumentace. |
+
+## Kandidát 0.6.0-rc4 · připraven k ověření
+
+Pětiminutové [srovnání HTTP](API.md) na rc3 použilo tři klienty a dvousekundový interval. Klient s keep-alive získal 76 odpovědí ze 150. Všech 74 pokusů o opětovné použití nečinného spojení skončilo RemoteDisconnected. Oba klienti s novým spojením uspěli ve všech 300 požadavcích. UART a Wi-Fi nehlásily výpadek. Jde o reprodukci jednoho scénáře, příčina všech dřívějších timeoutů není potvrzena.
+
+V rc4 odpovědi včetně přihlášení a historie oznamují uzavření spojení. Hostitelské testy ověřily tuto volbu, přechod přes simulovaný výpadek sítě a [životní cyklus přihlášení](ACCESS.md). Prošly také nativní testy Modbus, telemetrie a řadiče, testy API, webu, desktopu, MCP a sestavení. Testy flash používají náhradní úložiště v paměti.
+
+Před vydáním zopakovat srovnání na ESP s rc4, zkontrolovat přístup a následný souběh klientů, ověřit reálné obnovení Wi-Fi a uchování změněného hesla na samostatném modulu. Nepublikovat personalizované obrazy firmwaru.
 
 ## Nasazení 0.6.0-rc3 dne 20. 12. 2026
 

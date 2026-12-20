@@ -316,6 +316,7 @@ bool Access::jsonBody(JsonDocument& input) {
 void Access::sendJson(int status, JsonDocument& doc) {
   String body;
   serializeJson(doc, body);
+  server_.keepAlive(false);
   server_.sendHeader("Cache-Control", "no-store");
   server_.send(status, "application/json", body);
 }

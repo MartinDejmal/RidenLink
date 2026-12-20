@@ -204,7 +204,7 @@ def exercise(base, version, password, session_factory=requests.Session, pause=ti
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('ip', type=ipaddress.IPv4Address)
-    parser.add_argument('version', choices=['0.6.0-rc2a.1', '0.6.0-rc2a', '0.6.0-rc2b', '0.6.0-rc2c', '0.6.0-rc2', '0.6.0-rc3', '0.6.0'])
+    parser.add_argument('version', choices=['0.6.0-rc2a.1', '0.6.0-rc2a', '0.6.0-rc2b', '0.6.0-rc2c', '0.6.0-rc2', '0.6.0-rc3', '0.6.0-rc4', '0.6.0'])
     args = parser.parse_args()
     if not args.ip.is_private or args.ip.is_loopback or args.ip.is_unspecified:
         parser.error('Expected private LAN IPv4 address')

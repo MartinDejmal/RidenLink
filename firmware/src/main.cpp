@@ -99,6 +99,9 @@ void sample() {
 #endif
 
 void noStore() {
+  // A second client or the 2 s polling interval can retire an idle socket.
+  // Advertise a one-response connection before sending any headers.
+  server.keepAlive(false);
   server.sendHeader("Cache-Control", "no-store");
 }
 
@@ -311,7 +314,7 @@ void setup() {
   server.on("/api/v1/setpoint", HTTP_PUT, denyControl);
   server.on("/api/v1/output", HTTP_PUT, denyControl);
 #endif
-  server.onNotFound([](){server.send(404,"text/plain","Not found");});
+  server.onNotFound([](){noStore();server.send(404,"text/plain","Not found");});
 }
 
 void loop() {

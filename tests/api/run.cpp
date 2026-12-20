@@ -3,6 +3,7 @@
 int main() {
   setup();
   assert(server.routes.size() == 10);
+  server.routes.at("/")();
   // Reads are public. The host fixture has no physical command path.
   server.routes.at("/api/v1/capabilities")();
   for (auto path : {"setpoint", "output"}) {

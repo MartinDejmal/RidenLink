@@ -1,5 +1,6 @@
 #pragma once
 // Host-only substitutes for the Arduino APIs used by main.cpp.
+#include <cassert>
 #include <cstdint>
 #include <cstdio>
 #include <iostream>
@@ -55,15 +56,21 @@ struct ESP8266WebServer {
   bool allow = false, denied = false;
   std::map<std::string, void(*)()> routes;
   explicit ESP8266WebServer(int) {}
+  bool persistent=true;
+  void keepAlive(bool enabled) { persistent=enabled; }
   void on(const char* path, int, void (*fn)()) { routes[path] = fn; }
+  void verifyClose() {
+    assert(!persistent);
+    persistent=true;
+  }
   void onNotFound(void(*)()) {}
   bool authenticate(const char*, const char*) { return allow; }
   void requestAuthentication(int, const char*) { denied = true; }
   void sendHeader(const char*, const char*) {}
   int code = 0;
-  void send(int status, const char*, const std::string& data) { code = status; std::cout << data << '\n'; }
-  void send_P(int, const char*, const char*, size_t) {}
-  bool chunkedResponseModeStart(int, const char*) { return true; }
+  void send(int status, const char*, const std::string& data) { verifyClose(); code = status; std::cout << data << '\n'; }
+  void send_P(int, const char*, const char*, size_t) { verifyClose(); }
+  bool chunkedResponseModeStart(int, const char*) { verifyClose(); return true; }
   void sendContent(const std::string& data) { std::cout << data; }
   void chunkedResponseFinalize() { std::cout << '\n'; }
   unsigned starts=0, stops=0, handled=0;

@@ -11,6 +11,12 @@ Veřejné GET včetně webu používají HTTP bez přihlášení. [Přístup](AC
 
 Akce jsou samostatné. Při ztrátě odpovědi čti stav a ověř výsledek, neopakuj příkaz naslepo. Přístup k auditu má pouze správce. Ochrany se pouze čtou.
 
+## Spojení HTTP v kandidátu rc4
+
+ESP obsluhuje vždy jedno spojení. Od rc4 výslovně odpovídá `Connection: close` i na žádost o keep-alive. Každý dotaz používá vlastní spojení. Cookie relace je na TCP spojení nezávislá. Po nejasném výsledku PUT znovu načtěte stav a příkaz automaticky neopakujte.
+
+Test `python tests/http_session.py <IPv4> 150` provádí jen GET na ověřený RD6006. Tři klienti čtou ve dvousekundových intervalech. Jeden se pokusí využít předchozí spojení, pokud HTTP odpověď dovolí jeho zachování. Dva ostatní vždy žádají o uzavření. Nástroj nepoužívá automatické opakování. Pro rc4 očekává všechny platné odpovědi bez opětovného použití spojení, rostoucí pořadí vzorku a čas provozu bez nových chyb UART či obnov Wi-Fi.
+
 ## Starší rozhraní 0.5.0 až 0.6.0-rc1
 
 Změny pro rc2 popisuje [zadání HTTP a API klíčů](RC2.md). Následující pravidla platí do rc1 včetně.
