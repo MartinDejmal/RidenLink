@@ -6,7 +6,7 @@ Stav k 20. 12. 2026. Vazby mezi částmi systému popisuje [plán E0–E8](PLAN.
 | --- | --- | --- |
 | 0.4.0 | Čtení UART, web, statistiky a historie. Zkouška CV pod zátěží, dvě změny stavu, bez chyb při 635 cyklech. | Noční test 839/839 odečtů, 23879 dalších cyklů bez chyb. Zbývá ověřit externí sondu. |
 | 0.5.0 | [Model řízení](CONTROL.md), [HTTP simulátor](../simulator/README.md), čtecí ESP, nový panel a první desktop. | Nasazeno přes OTA bez zátěže. Ověřen desktop, CSV a souběh klientů při OFF. Pod zátěží TR646 ověřeny CV, statistiky a CSV. Při startu jeden timeout registru 512. |
-| 0.6.0 | [ESP a správa klíčů](ACCESS.md), nastavení U/I při OFF a samostatné ON/OFF. | Kandidát rc4 nasazen, přejímka při OFF dokončena. Výsledky a otevřené testy níže. |
+| 0.6.0 | [ESP a správa klíčů](ACCESS.md), nastavení U/I při OFF a samostatné ON/OFF. | Kandidát rc4 nasazen. Při zátěži dvě chyby webu, krátké opakování prošlo. Výsledky a otevřené testy níže. |
 | 0.7.0 | Připraven [formát profilů a kontrola importu](../profiles/README.md). | Doplnit editor, ověřit čtení pamětí, při použití znovu provést veškeré kontroly přímo na ESP. |
 | 0.8.0 | Posílena kontrola cíle v [nástroji OTA](OTA.md). | Webová aktualizace s kontrolou kompatibility, stavem přenosu a ověřením restartu a návratu. Konfigurační AP je v [issue 1](https://github.com/MartinDejmal/RidenLink/issues/1). |
 | 0.9.0 | [Desktop](../desktop/README.md) s CSV a [šest čtecích funkcí MCP](../mcp/README.md) využívají stávající ESP. | Společný pohled s OwonLinkem, Linux a macOS na cílových systémech, ověření nasazeného MCP. Řízení přes MCP závisí na schválené 0.6.0. |
@@ -26,7 +26,20 @@ Podepsaná OTA z rc3 na rc4 proběhla při OFF bez zátěže. Ověřeno přihlá
 | Deset minut web, Electron a lokální MCP při OFF | 611 odpovědí webu, 302 nulových vzorků CSV bez mezer, 305 volání MCP bez opakování. |
 | Samostatné opakování tří HTTP klientů po dobu pěti minut | 450/450, žádný pokus o opětovné použití spojení. Medián 78 ms, maximum 172 ms. |
 
-Při kontrole po 982 vzorcích nebyla žádná chyba UART, mezera v měření, změna výstupu ani obnova Wi-Fi. Problém opětovného použití spojení z rc3 se nezopakoval. Příčina samostatného timeoutu při souběhu není doložena. Test nyní rozlišuje navázání spojení, odeslání, hlavičky, tělo a validaci. Před stabilním vydáním ověřit delší běh pod zátěží, skutečné obnovení Wi-Fi a zachování změněného hesla na samostatném modulu.
+Při kontrole po 982 vzorcích nebyla žádná chyba UART, mezera v měření, změna výstupu ani obnova Wi-Fi. Problém opětovného použití spojení z rc3 se nezopakoval. Příčina samostatného timeoutu při souběhu není doložena. Test nyní rozlišuje navázání spojení, odeslání, hlavičky, tělo a validaci.
+
+### Souběh při zátěži na rc4 dne 20. 12. 2026
+
+[Postup](../tests/rc2/README.md) s odporem 47 Ω, CV 5 V, bez příkazů zdroji. Čítače ESP se mezi běhy nenulovaly.
+
+| Délka | Chrome se správcem | Windows Electron CSV | Lokální MCP přes HTTP |
+|---|---|---|---|
+| 60 min | 3 600 úspěšných odpovědí API, 2 síťové chyby a 2 neúspěšné kontroly čerstvosti | 1 802 vzorků bez mezer a nul | 1 805/1 805 na první pokus |
+| 10 min | 612 úspěšných odpovědí, bez chyb | 301 vzorků bez mezer a nul | 305/305 na první pokus |
+
+Hodinový běh **neprošel**. Chrome kolem 6. a 35. minuty ohlásil `net::ERR_NO_BUFFER_SPACE` a poté dál zobrazoval aktuální data. Původní záznam neurčuje konkrétní požadavek ani dobu obnovy. V CSV bylo 4,99–5,00 V, 105–106 mA a 0,52–0,53 W. Za 3 601,905 s mezi odečty statistik přibylo 0,52033 Wh a 0,10600 Ah. Medián MCP 78 ms, p95 125 ms, maximum 437 ms. V obou bězích bez restartu, chyby UART, mezery měření, změny výstupu nebo opětovného připojení Wi-Fi. Minimum volné paměti 20 872 B.
+
+Při opakování s rozšířeným logem se chyba neprojevila. Samostatné simulované odpojení prohlížeče na 6,5 s zablokovalo tři čtení statusu. Ovládání se uzamklo, úspěšné čtení přišlo 6 054 ms po první chybě, žádný PUT. Před vydáním zopakovat hodinový test s diagnostikou, objasnit chyby Chromu, ověřit skutečné obnovení Wi-Fi a zachování změněného hesla na samostatném modulu.
 
 ## Nasazení 0.6.0-rc3 dne 20. 12. 2026
 

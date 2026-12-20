@@ -17,9 +17,11 @@ assert(require('node:net').isIPv4(host)&&/^(192\.168\.|10\.)/.test(host));
 assert(Number.isInteger(seconds)&&seconds>=0&&seconds<=10800);
 const url='http://'+host;
 await send('Network.enable');
+const observeReads=require('./observe-reads.cjs')(url);
 let errors=0,ok=0,forced=false,blocked=0,writes=0;
 ws.addEventListener('message',e=>{
  const m=JSON.parse(e.data);
+ if(m.method)observeReads(m);
  if(m.method==='Network.responseReceived'&&m.params.response.url.includes('/api/')){
   const {status,url}=m.params.response;
   if(status>=400){console.log(status,new URL(url).pathname);errors++;}else ok++;
@@ -56,7 +58,10 @@ let prev=0,stale=0;
 for(let n=0;n<seconds;n+=5){
  await delay(5000);
  const s=await evaluate("({seq:currentStatus?.sequence,valid:currentStatus?.valid,admin:document.querySelector('#authOpen').textContent==='Správa'})");
- if(!s?.valid||!s.admin||s.seq<=prev)stale++;
+ if(!s?.valid||!s.admin||s.seq<=prev){
+   stale++;
+   console.log('stale check',n,{valid:s?.valid,admin:s?.admin,seq:s?.seq,prev});
+ }
  prev=s?.seq;
  if(n%60===0)console.log(n,ok,errors,stale,prev);
 }
