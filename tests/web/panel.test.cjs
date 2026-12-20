@@ -231,3 +231,46 @@ test('web write requires session; OFF-only build keeps OFF available and sends C
   p.run('renderSession(null);updateControl()');
   assert.equal(p.elements.get('controlEditor').hidden,true);
 });
+
+test('browser retries one failed panel GET with one deadline and excludes session from data',async()=>{
+  const p=panel(), calls=[];
+  p.context.window={};
+  p.context.setTimeout=(fn,ms)=>{
+    if(ms===120){assert.equal(p.run('recoveringRead'),true);fn();}
+    return 1;
+  };
+  p.context.fetch=async (url,options)=>{
+    calls.push({url,options});
+    if(calls.length===1)throw new TypeError('network');
+    return {ok:true,json:async()=>({...sample,session:{can_manage:true,identity:'admin'}})};
+  };
+  await p.run('poll()');
+  assert.deepEqual(calls.map(c=>c.url),Array(2).fill('/api/v1/status?panel=1'));
+  assert.equal(calls[0].options.signal,calls[1].options.signal);
+  assert.equal(p.run('session.identity'),'admin');
+  assert.equal(p.run('currentStatus.session'),undefined);
+  assert.equal(p.run('recoveringRead'),false);
+});
+
+test('browser drops access after two transport failures and never retries HTTP or parse errors',async()=>{
+  for(const kind of ['network','http','json','abort','changed']){
+    const p=panel();p.context.window={};
+    p.context.setTimeout=(fn,ms)=>{
+      if(ms===120){if(kind==='changed')p.run('connectionEpoch++');fn();}
+      return 1;
+    };
+    invoke(p,sample);p.run('renderSession({identity:"admin",can_manage:true})');
+    let n=0;
+    p.context.fetch=async()=>{
+      n++;
+      if(kind==='http')return {ok:false,status:403};
+      if(kind==='json')return {ok:true,json:async()=>{throw new SyntaxError();}};
+      if(kind==='abort')throw Object.assign(new Error(),{name:'AbortError'});
+      throw new TypeError('network');
+    };
+    await p.run('poll()');
+    assert.equal(n,kind==='network'?2:1,kind);
+    if(kind!=='changed')assert.equal(p.run('session'),null);
+    assert.equal(p.run('recoveringRead'),false);
+  }
+});

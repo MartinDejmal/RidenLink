@@ -328,9 +328,14 @@ bool Access::error(int status, const char* code) {
 }
 
 void Access::sessionInfo() {
+  DynamicJsonDocument doc(512);
+  describeSession(doc);
+  sendJson(200, doc);
+}
+
+void Access::describeSession(JsonDocument& doc) {
   ensureReady();
   const auto access = identity();
-  DynamicJsonDocument doc(512);
   doc["identity"] = kindName(access.kind);
   doc["authenticated"] = access.authenticated();
   doc["can_write"] = access.canWrite();
@@ -342,7 +347,6 @@ void Access::sessionInfo() {
   if (access.kind == AccessKind::Admin && sameOrigin(false)) {
     if (auto* session = findSession(access.id)) doc["csrf"] = hex(session->csrf, sizeof(session->csrf));
   }
-  sendJson(200, doc);
 }
 
 void Access::login() {

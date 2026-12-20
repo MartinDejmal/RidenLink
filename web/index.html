@@ -102,11 +102,11 @@ let lastSource = null;
 let gap = true;
 let lastSequence = null, lastUptime = null, lastFailures = null, connectionEpoch = 0;
 let receivedAt=0, controlBusy=false, draft=null, activeInput='editVoltage', replaceDigit=true, controlReady=false;
-let session=null, authBusy=false;
+let session=null, authBusy=false, recoveringRead=false;
 const physicalKeys=['keyV','keyI','keyUp','keyDown','keyEnter','keyEncoder','keyBack','deviceOutputKey',...Array.from('0123456789',digit=>'keyDigit'+digit),'keyDigitDot'];
 function capabilities() {
   const c=currentStatus?.control;
-  if(typeof window==='undefined'||authBusy||!currentStatus||!validMeasurement(currentStatus)||!c||typeof c.epoch!=='string'||!Number.isSafeInteger(c.revision)||!Number.isSafeInteger(c.request_id)||currentStatus.age_ms + Date.now()-receivedAt>4000) return null;
+  if(typeof window==='undefined'||authBusy||recoveringRead||!currentStatus||!validMeasurement(currentStatus)||!c||typeof c.epoch!=='string'||!Number.isSafeInteger(c.revision)||!Number.isSafeInteger(c.request_id)||currentStatus.age_ms + Date.now()-receivedAt>4000) return null;
   if(currentStatus.local_demo===true ? typeof window.ridenDesktop?.command!=='function'||currentStatus.source!=='simulator' : session?.can_write!==true) return null;
   if(![c.max_voltage_mv,c.max_current_ma,c.max_power_mw].every(value=>Number.isSafeInteger(value)&&value>0))return null;
   return c;
@@ -533,7 +533,22 @@ async function requestJson(path) {
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),1900);
   try {
-    const response=await fetch(path,{cache:'no-store',credentials:'same-origin',signal:controller.signal});
+    const read=()=>fetch(path,{cache:'no-store',credentials:'same-origin',signal:controller.signal});
+    const epoch=connectionEpoch;
+    let response;
+    try { response=await read(); }
+    catch(error) {
+      // Only browser polling GETs. Electron already retries in its transport.
+      if(error.name!=='TypeError'||controller.signal.aborted||typeof window==='undefined'||window.ridenDesktop||
+         path!=='/api/v1/status?panel=1'||epoch!==connectionEpoch||authBusy||controlBusy) throw error;
+      recoveringRead=true;
+      try {
+        updateControl();
+        await new Promise(resolve=>setTimeout(resolve,120));
+        if(controller.signal.aborted||epoch!==connectionEpoch||authBusy||controlBusy) throw error;
+        response=await read();
+      } finally { recoveringRead=false; }
+    }
     if(!response.ok) throw new Error(response.status===401 ? 'Je vyžadováno přihlášení.' : `HTTP ${response.status}`);
     return await response.json();
   } finally {clearTimeout(timeout);}
@@ -645,15 +660,21 @@ async function poll() {
   const started=Date.now(), epoch=connectionEpoch;
   try {
     if(controlBusy)return;
-    const status=await requestJson('/api/v1/status');
+    const browser=typeof window!=='undefined'&&!window.ridenDesktop;
+    const status=await requestJson(browser?'/api/v1/status?panel=1':'/api/v1/status');
+    const sampledAt=Date.now();
     if(epoch!==connectionEpoch||controlBusy)return;
     if(!status.local_demo&&typeof window!=='undefined'){
-      let identity=null;
-      try{identity=await requestJson('/api/v1/auth/session');}catch(_){}
+      let identity=status.session;
+      delete status.session;
+      // Older ESP versions and the desktop bridge use the separate endpoint.
+      if(identity===undefined){
+        try{identity=await requestJson('/api/v1/auth/session');}catch(_){identity=null;}
+      }
       if(epoch!==connectionEpoch||controlBusy||authBusy)return;
       renderSession(identity);
     }
-    applyStatus(status);
+    applyStatus(status,sampledAt);
     refreshSupplement();
   } catch(error) { if(epoch===connectionEpoch)offline(error.name==='AbortError'?'Časový limit požadavku. Čekám na obnovení spojení.':error.message || 'Spojení přerušeno.'); }
   finally {setTimeout(poll,Math.max(100,2000-(Date.now()-started)));}

@@ -1,6 +1,8 @@
 """Čtecí nástroje MCP nad pevně nakonfigurovaným rozhraním RidenLink."""
 
 import base64
+import errno
+import time
 import http.client
 import json
 import math
@@ -13,7 +15,7 @@ HISTORY = "/api/v1/history"
 SYSTEM = "/api/v1/system"
 STATISTICS = "/api/v1/statistics"
 FRESH_MS = 3000
-TIMEOUT = 3
+TIMEOUT = 1.25
 MAX_RESPONSE = 128 * 1024
 
 
@@ -85,28 +87,42 @@ class Backend:
             raise ValueError("Nepovolená cesta RidenLink API")
         # Only the allowlisted GET requests above may retry. A fresh TCP
         # connection avoids reusing a broken response. Never replay HTTP errors.
-        for timeout in (TIMEOUT, 1):
+        for attempt, timeout in enumerate((TIMEOUT, 1)):
+            if attempt:
+                time.sleep(0.12)
             try:
                 return self._get_once(path, timeout)
             except (socket.timeout, TimeoutError, ConnectionError, http.client.IncompleteRead):
                 continue
-            except (OSError, http.client.HTTPException):
+            except OSError as exc:
+                if exc.errno not in (errno.ENOBUFS, 10055):
+                    break
+            except http.client.HTTPException:
                 break
         raise ToolError("RidenLink API nedostupné") from None
 
+    def _transport_error(self, stage, exc):
+        """Optional diagnostic hook. Never expose request data to callers."""
+
     def _get_once(self, path, timeout):
         connection = None
+        stage = "create"
         try:
             connection = self._connection_type(self._host, self._port, timeout=timeout)
+            stage = "connect"
+            connection.connect()
+            stage = "send"
             headers = {"Accept": "application/json", "Cache-Control": "no-cache", "Connection": "close"}
             if self._authorization:
                 headers["Authorization"] = self._authorization
             connection.request("GET", path, headers=headers)
+            stage = "headers"
             response = connection.getresponse()
             if response.status in (401, 403):
                 raise ToolError("RidenLink API odmítlo přístup")
             if response.status != 200:
                 raise ToolError(f"RidenLink API vrátilo HTTP {response.status}")
+            stage = "body"
             raw = response.read(MAX_RESPONSE + 1)
             if len(raw) > MAX_RESPONSE:
                 raise ToolError("Odpověď RidenLink API příliš velká")
@@ -114,6 +130,9 @@ class Backend:
             if not isinstance(data, dict):
                 raise ToolError("Neplatný formát RidenLink API")
             return data
+        except (OSError, http.client.HTTPException) as exc:
+            self._transport_error(stage, exc)
+            raise
         except (ValueError, UnicodeError, RecursionError):
             raise ToolError("Neplatný formát RidenLink API") from None
         finally:
@@ -239,6 +258,7 @@ def _statistics(data):
 def _diagnostics(data):
     result = _snapshot(data)
     for key in ("heap_free", "heap_min", "heap_fragmentation_pct", "heap_max_block",
+                "http_requests", "http_max_ms", "http_restarts",
                 "wifi_reconnects", "uart_baud", "unit", "sequence", "failures", "crc_errors",
                 "timeouts", "cycle_min_ms", "cycle_last_ms", "cycle_max_ms", "last_error",
                 "uptime_s", "protocol_raw", "model_raw", "firmware_raw"):

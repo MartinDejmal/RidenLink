@@ -17,6 +17,7 @@ class Access {
   explicit Access(ESP8266WebServer& server) : server_(server) {}
   void begin(const char* initialPassword);
   AccessIdentity identity();
+  void describeSession(JsonDocument& doc);
   bool requireWrite();
   bool isActive(uint64_t id);
   bool ready() const { return ready_; }

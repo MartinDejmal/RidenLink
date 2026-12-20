@@ -1,4 +1,5 @@
 import base64
+import errno
 import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -42,6 +43,22 @@ class RetryTests(unittest.TestCase):
             self.assertEqual(connection.request.call_args.args, ('GET', STATUS))
             connection.close.assert_called_once()
         self.assertEqual(self.factory.call_args.kwargs['timeout'], 1)
+
+    def test_buffer_pressure_retries_only_once(self):
+        for code in (10055, errno.ENOBUFS):
+            backend = Backend('http://127.0.0.1')
+            backend._connection_type = Mock(side_effect=OSError(code, 'buffer'))
+            backend._transport_error = Mock()
+            with self.assertRaises(ToolError):
+                backend.get(STATUS)
+            self.assertEqual(backend._connection_type.call_count, 2)
+            self.assertEqual(backend._transport_error.call_args.args[0], 'create')
+
+    def test_denied_socket_not_retried(self):
+        self.first.connect.side_effect = PermissionError()
+        with self.assertRaises(ToolError):
+            self.backend.get(STATUS)
+        self.factory.assert_called_once()
 
     def test_retry_exhausted(self):
         self.first.getresponse.side_effect = http.client.RemoteDisconnected()

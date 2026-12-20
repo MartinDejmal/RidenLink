@@ -12,7 +12,7 @@ import requests
 
 ROOT = Path(__file__).resolve().parents[2]
 PUBLIC = ('status', 'measurement', 'protection', 'statistics', 'history', 'system', 'capabilities')
-ALLOWED = {('GET', '/'), *(('GET', '/api/v1/' + name) for name in PUBLIC),
+ALLOWED = {('GET', '/'), ('GET', '/api/v1/status?panel=1'), *(('GET', '/api/v1/' + name) for name in PUBLIC),
            ('GET', '/api/v1/auth/session'), ('POST', '/api/v1/auth/login'),
            ('POST', '/api/v1/auth/logout'), ('GET', '/api/v1/auth/keys'),
            ('POST', '/api/v1/auth/keys'), ('DELETE', '/api/v1/auth/keys'),
@@ -73,6 +73,13 @@ def verify_identity(document, kind):
 
 def check_public(get, version, kind):
     get('GET', '/', 200)
+    if version == '0.6.0-rc5':
+        panel = get('GET', '/api/v1/status?panel=1', 200)
+        verify_identity(panel['session'], kind)
+        if kind not in ('write', 'admin'):
+            require('control' not in panel, 'Reader sees panel control context')
+        if kind == 'admin':
+            require(len(panel['session'].get('csrf', '')) == 64, 'Missing panel CSRF')
     for name in PUBLIC:
         document = get('GET', '/api/v1/' + name, 200)
         if name == 'capabilities':
@@ -205,7 +212,7 @@ def exercise(base, version, password, session_factory=requests.Session, pause=ti
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('ip', type=ipaddress.IPv4Address)
-    parser.add_argument('version', choices=['0.6.0-rc2a.1', '0.6.0-rc2a', '0.6.0-rc2b', '0.6.0-rc2c', '0.6.0-rc2', '0.6.0-rc3', '0.6.0-rc4', '0.6.0'])
+    parser.add_argument('version', choices=['0.6.0-rc2a.1', '0.6.0-rc2a', '0.6.0-rc2b', '0.6.0-rc2c', '0.6.0-rc2', '0.6.0-rc3', '0.6.0-rc4', '0.6.0-rc5', '0.6.0'])
     args = parser.parse_args()
     if not args.ip.is_private or args.ip.is_loopback or args.ip.is_unspecified:
         parser.error('Expected private LAN IPv4 address')

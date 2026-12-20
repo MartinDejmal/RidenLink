@@ -19,12 +19,20 @@ from riden_mcp import Backend, Server
 class ObservedBackend(Backend):
     attempts = 0
 
+    def __init__(self, host):
+        super().__init__(host)
+        self.transport_errors = []
+
+    def _transport_error(self, stage, exc):
+        self.transport_errors.append(dict(stage=stage, error=type(exc).__name__,
+                                          code=getattr(exc, 'errno', None)))
+
     def _get_once(self, path, timeout):
         self.attempts += 1
         return super()._get_once(path, timeout)
 
 
-def run(host, seconds, idle=False):
+def run(host, seconds, idle=False, candidate=False):
     target = ROOT / 'local' / time.strftime('soak-%Y%m%d-%H%M%S')
     target.mkdir()
     print(target.name, flush=True)
@@ -54,6 +62,8 @@ def run(host, seconds, idle=False):
         args = {'web': ['node', 'tests/web/live.cjs', host, str(seconds)],
                 'desktop': ['node', 'desktop/node_modules/electron/cli.js', 'desktop/smoke.cjs',
                             '--live-ip=' + host, '--expect-load', '--soak-seconds=' + str(seconds)]}
+        if candidate:
+            args['web'].append('--candidate')
         if idle:
             args['desktop'].remove('--expect-load')
         jobs = {}
@@ -69,6 +79,7 @@ def run(host, seconds, idle=False):
                 name = names[count % len(names)]
                 count += 1
                 now = time.monotonic()
+                backend.transport_errors = []
                 before = backend.attempts
                 row = {'s': round(now - start, 2), 'tool': name}
                 try:
@@ -82,6 +93,8 @@ def run(host, seconds, idle=False):
                         row.update(data)
                         assert data['version'] == initial['version'] and data['uptime_s'] >= last['uptime_s']
                         assert data['sequence'] >= last['sequence'] and data['failures'] == initial['failures']
+                        assert data['wifi_reconnects'] == initial['wifi_reconnects']
+                        assert data.get('http_restarts') == initial.get('http_restarts')
                         last = data
                     if name == 'statistics':
                         row.update(data)
@@ -89,6 +102,8 @@ def run(host, seconds, idle=False):
                 except Exception as exc:
                     row['error'] = type(exc).__name__
                     failures += 1
+                if backend.transport_errors:
+                    row['transport_errors'] = backend.transport_errors
                 row['attempts'] = backend.attempts - before
                 row['ms'] = round((time.monotonic()-now)*1000)
                 print(json.dumps(row), file=log, flush=True)
@@ -108,7 +123,8 @@ if __name__ == '__main__':
     parser.add_argument('ip', type=ipaddress.IPv4Address)
     parser.add_argument('seconds', type=int)
     parser.add_argument('--idle', action='store_true', help='Require OFF and zero readings throughout')
+    parser.add_argument('--candidate', action='store_true', help='Load local web HTML in test Chrome only')
     args = parser.parse_args()
     if not str(args.ip).startswith(('192.168.', '10.')) or not 30 <= args.seconds <= 10800:
         parser.error('Expected private LAN address and 30–10800 seconds')
-    sys.exit(run(str(args.ip), args.seconds, args.idle))
+    sys.exit(run(str(args.ip), args.seconds, args.idle, args.candidate))

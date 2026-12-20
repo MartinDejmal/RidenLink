@@ -70,8 +70,24 @@ ESP8266WebServer server(80);
 #ifdef ARDUINO
 riden::Access permissions(server);
 #endif
+struct HttpGuard {
+  uint32_t since = 0;
+  bool waiting = false;
+  void reset() { waiting = false; }
+  // Recover only a listener with queued data and no progress between handlers.
+  bool stalled(uint32_t now, bool progress, bool queued) {
+    if (progress || !queued) { reset(); return false; }
+    if (!waiting) { since = now; waiting = true; }
+    if (uint32_t(now - since) < 12000) return false;
+    reset();
+    return true;
+  }
+} httpGuard;
 bool online = false, connectedBefore = false;
 uint32_t reconnects = 0;
+#ifdef ARDUINO
+uint32_t httpRequests = 0, httpMaxMs = 0, httpRestarts = 0;
+#endif
 
 uint32_t minHeap = UINT32_MAX;
 uint32_t previousMs = 0;
@@ -193,7 +209,11 @@ void status(View view) {
   const bool systemInfo = view == View::System;
   noStore();
   String result;
-  result.reserve(systemInfo ? 1536 : 896);
+  bool panel = false;
+#ifdef ARDUINO
+  panel = view == View::Status && server.method() == HTTP_GET && server.arg("panel") == "1";
+#endif
+  result.reserve(systemInfo || panel ? 1536 : 896);
   result = F("{\"version\":\"" RIDEN_VERSION "\"");
   if (systemInfo || view == View::Status) {
     result += F(",\"uptime_s\":");
@@ -260,9 +280,26 @@ void status(View view) {
     result += F(",\"wifi_reconnects\":"); result += reconnects;
     result += F(",\"uart_baud\":"); result += RIDEN_BAUD;
     result += F(",\"unit\":"); result += RIDEN_UNIT;
+#ifdef ARDUINO
+    result += F(",\"http_requests\":"); result += httpRequests;
+    result += F(",\"http_max_ms\":"); result += httpMaxMs;
+    result += F(",\"http_restarts\":"); result += httpRestarts;
+#endif
   }
 #ifdef LIVE_CONTROL
   if (view==View::Status) device::append(result,permissions);
+#endif
+#ifdef ARDUINO
+  if (panel) {
+    DynamicJsonDocument doc(512);
+    permissions.describeSession(doc);
+    if (doc.overflowed()) {
+      server.send(503, "application/json", "{\"error\":\"session_unavailable\"}");
+      return;
+    }
+    result += F(",\"session\":");
+    serializeJson(doc, result);
+  }
 #endif
   result += '}';
   server.send(200, "application/json", result);
@@ -281,6 +318,10 @@ void setup() {
   networkBegin();
 #ifdef ARDUINO
   permissions.begin(RIDEN_ADMIN_PASSWORD);
+  server.addHook([](const String&, const String&, WiFiClient*, ESP8266WebServer::ContentTypeFunction) {
+    ++httpRequests;
+    return ESP8266WebServer::CLIENT_REQUEST_CAN_CONTINUE;
+  });
 #endif
 #ifdef LIVE_CONTROL
   device::begin();
@@ -338,9 +379,24 @@ void loop() {
     // Do not service a long HTTP handler or hand over UART in the middle of a frame.
     if (poller.readyForHandoff(millis()) && !riden::otaBusy())
 #endif
+    {
+#ifdef ARDUINO
+      const uint32_t started = millis(), before = httpRequests;
+#endif
       server.handleClient();
+#ifdef ARDUINO
+      const uint32_t duration = millis() - started;
+      if (duration > httpMaxMs) httpMaxMs = duration;
+      if (httpGuard.stalled(millis(), before != httpRequests, server.getServer().hasClientData())) {
+        server.client().stop(50);
+        server.begin();
+        ++httpRestarts;
+      }
+#endif
+    }
   } else {
     if (online) {
+      httpGuard.reset();
       server.stop();
       online = false;
     }

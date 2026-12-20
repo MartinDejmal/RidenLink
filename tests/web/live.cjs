@@ -31,7 +31,17 @@ ws.addEventListener('message',e=>{
  if(m.method==='Network.loadingFailed'){errors++;console.log(m.params.errorText)}
 });
 if(process.argv.includes('--legacy'))await send('Network.setExtraHTTPHeaders',{headers:{Authorization:'Basic '+Buffer.from('obsolete:ignored').toString('base64')}});
-await send('Page.navigate',{url});
+// Preview only the local document in a temporary Chrome profile. The API stays on the ESP.
+const candidate=process.argv.includes('--candidate');
+if(candidate){
+ // Start from a real same-origin response to preserve Chrome's LAN address space.
+ const statusURL=url+'/api/v1/status';
+ await send('Page.navigate',{url:statusURL});
+ await delay(1200);
+ const html=fs.readFileSync(path.join(root,'web/index.html'),'utf8');
+ assert(await evaluate("(()=>{if(location.href!=="+JSON.stringify(statusURL)+")return false; history.replaceState(null,'','/'); document.open(); document.write("+JSON.stringify(html)+");document.close();return true;})()"));
+ console.log('Local candidate HTML');
+}else await send('Page.navigate',{url});
 await delay(3200);
 assert(await evaluate("location.origin==="+JSON.stringify(url)+" && currentStatus?.model_raw===60062 && currentStatus.source==='uart'"));
 await click('#authOpen');await delay(900);
@@ -65,6 +75,7 @@ for(let n=0;n<seconds;n+=5){
  prev=s?.seq;
  if(n%60===0)console.log(n,ok,errors,stale,prev);
 }
+assert.equal(writes,0);
 await click('#logout');await delay(1600);
 assert(await evaluate("document.querySelector('#authOpen').textContent==='Přihlásit'"));
 console.log({ok,errors,stale});

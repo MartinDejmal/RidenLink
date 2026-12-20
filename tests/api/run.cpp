@@ -1,6 +1,17 @@
 #include "main.cpp"
 #include <cassert>
 int main() {
+  HttpGuard guard;
+  assert(!guard.stalled(0, false, false));
+  assert(!guard.stalled(10, false, true));
+  assert(!guard.stalled(12009, false, true));
+  assert(guard.stalled(12010, false, true));
+  assert(!guard.stalled(13000, false, true));
+  assert(!guard.stalled(26000, true, true));
+  assert(!guard.stalled(30000, false, true));
+  assert(!guard.stalled(45000, false, false));
+  assert(!guard.stalled(UINT32_MAX-1000, false, true));
+  assert(guard.stalled(11000, false, true));
   setup();
   assert(server.routes.size() == 10);
   server.routes.at("/")();

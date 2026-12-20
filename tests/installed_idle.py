@@ -14,7 +14,7 @@ from riden_tools import Backend, call
 
 def check(ip, version):
     base = 'http://' + str(ip)
-    public = version.startswith(('0.6.0-rc2', '0.6.0-rc3', '0.6.0-rc4')) or version == '0.6.0'
+    public = version.startswith(('0.6.0-rc2', '0.6.0-rc3', '0.6.0-rc4', '0.6.0-rc5')) or version == '0.6.0'
     auth = None if public else json.loads((ROOT / 'local/access.json').read_text())
     with requests.Session() as session:
         session.trust_env = False
