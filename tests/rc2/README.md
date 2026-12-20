@@ -3,7 +3,7 @@
 Ověření identity a správy klíčů před další fází zkoušek na přístroji. V kořeni RidenLink spusťte Python s balíčkem `requests`.
 
 ```powershell
-python tests/rc2/access_live.py <IPv4> 0.6.0-rc4
+python tests/rc2/access_live.py <IPv4> 0.6.0-rc5
 python -m unittest discover -s tests/rc2 -v
 ```
 
@@ -27,6 +27,8 @@ python tests/soak.py <IPv4> 3600
 Pro přístupové testy v jiném pracovním adresáři lze nastavit `RIDEN_TEST_PASSWORD_FILE` na cestu k souboru s heslem. Nikdy nezadávejte přímo hodnotu hesla jako argument příkazu. Výchozí cesta je `local/admin-password.txt`.
 
 Souběh s `--idle` vyžaduje OFF. MCP kontroluje výstup a nulové hodnoty v aktuálních odečtech. Desktop kontroluje nulové vzorky v celém CSV. Pro ověření souvislého stavu doplňte kontrolu čítačů ESP před a po testu.
+
+Volba `--candidate` u `tests/soak.py` nebo `tests/web/live.cjs` načte v dočasném profilu Chromu lokální HTML nad skutečným API. Používejte pouze s důvěryhodnými zdroji, web má přístup k přihlášené relaci. Pro přejímku nasazeného webu přepínač vynechte. Při výpadku MCP uvidíte v `mcp.jsonl` fázi spojení, třídu chyby a případně číslo systémové chyby. I při úspěšném opakování zůstane první chyba v záznamu.
 
 Volba `--outage` simuluje nedostupnost sítě pouze v prohlížeči a kontroluje obnovení bez odeslání PUT. Poslední test očekává trvale zapnutý výstup s malou stabilní zátěží. Ověř ji samostatně. Test výstup nijak neovládá. Po dobu testu nech PC vzhůru. Web v Chromu, skrytý Electron s CSV a lokální MCP přes HTTP čtou stejný zdroj. MCP střídá šest nástrojů po dvou sekundách. Výsledky v `local/soak-*/` zahrnují web.log (sekundy, úspěchy, chyby, zastaralé kontroly, pořadí vzorku), desktop.log, mcp.jsonl a result.json. Nulové kódy klientů a nulové chyby MCP doplň kontrolou vývoje připojení, paměti a latencí. Test neověřuje produkční server MCP.
 

@@ -7,6 +7,7 @@ import json
 import statistics
 import sys
 import time
+from threading import Event
 
 
 def read(client, path, mode):
@@ -37,24 +38,31 @@ def read(client, path, mode):
             client.close()
 
 
-def series(ip, mode, paths, cycles, offset):
+def series(ip, mode, paths, cycles, offset, stop):
     client = HTTPConnection(ip, 80, timeout=4)
     counts, latencies, reuse = Counter(), [], 0
+    consecutive = 0
     start = time.monotonic() + offset
     try:
         for i in range(cycles):
-            time.sleep(max(0, start + 2*i - time.monotonic()))
+            if stop.wait(max(0, start + 2*i - time.monotonic())):
+                break
             path = paths[i % len(paths)]
             status, _, reused, elapsed = read(client, path, mode)
             counts[status] += 1
             reuse += int(reused)
             latencies.append(round(elapsed * 1000))
+            consecutive = 0 if status == 'ok' else consecutive + 1
+            if consecutive >= 2:
+                stop.set()
             if status != 'ok':
                 print(mode, i, path, status, reused, latencies[-1], flush=True)
     finally:
         client.close()
+    if not latencies:
+        return False
     print(mode, paths, dict(counts), 'reuse attempts', reuse, 'ms median/p95/max',
-          statistics.median(latencies), sorted(latencies)[int(.95*cycles)], max(latencies), flush=True)
+          statistics.median(latencies), sorted(latencies)[int(.95*len(latencies))], max(latencies), flush=True)
     return counts['ok'] == cycles and reuse == 0
 
 
@@ -64,16 +72,20 @@ def run(ip, cycles):
     if first.get('model_raw') != 60062 or not first.get('valid'):
         raise RuntimeError('Expected fresh UART data from RD6006')
     paths = ['status', 'measurement', 'system', 'statistics', 'history']
+    stop = Event()
     with ThreadPoolExecutor(max_workers=3) as pool:
-        tasks = [pool.submit(series, ip, 'keep-alive', paths, cycles, 0),
-                 pool.submit(series, ip, 'close', paths, cycles, .35),
-                 pool.submit(series, ip, 'close', ['status'], cycles, 1)]
+        tasks = [pool.submit(series, ip, 'keep-alive', paths, cycles, 0, stop),
+                 pool.submit(series, ip, 'close', paths, cycles, .35, stop),
+                 pool.submit(series, ip, 'close', ['status'], cycles, 1, stop)]
         ok = all([task.result() for task in tasks])
     last = read(client, 'system', 'close')[1]
     if last.get('model_raw') != 60062 or not last.get('valid'):
         return False
     for key in ('uptime_s', 'sequence', 'failures', 'wifi_reconnects', 'heap_free'):
         print(key, first[key], last[key])
+    if 'http_restarts' in first:
+        print('http_restarts', first['http_restarts'], last.get('http_restarts'))
+        ok = ok and first['http_restarts'] == last.get('http_restarts')
     return ok and last['sequence'] > first['sequence'] and last['uptime_s'] > first['uptime_s'] and all(
         first[k] == last[k] for k in ('version', 'failures', 'wifi_reconnects'))
 

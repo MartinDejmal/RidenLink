@@ -1,4 +1,4 @@
-# RidenLink 0.6.0-rc4 · rozhraní ESP
+# RidenLink 0.6.0-rc5 · rozhraní ESP
 
 Veřejné GET včetně webu používají HTTP bez přihlášení. [Přístup](ACCESS.md) popisuje relace a klíče. Klient s oprávněním write načte z `GET /api/v1/status` objekt `control`. Před každou operací převezme aktuální `epoch`, `revision` a `request_id`. Tělo je JSON s těmito třemi poli, `confirm: true` a následujícími údaji.
 
@@ -11,11 +11,17 @@ Veřejné GET včetně webu používají HTTP bez přihlášení. [Přístup](AC
 
 Akce jsou samostatné. Při ztrátě odpovědi čti stav a ověř výsledek, neopakuj příkaz naslepo. Přístup k auditu má pouze správce. Ochrany se pouze čtou.
 
-## Spojení HTTP v kandidátu rc4
+## Spojení HTTP v kandidátu rc5
+
+Vestavěný web čte každé dvě sekundy `GET /api/v1/status?panel=1`. Dostane běžný stav a navíc objekt `session` se stejnými oprávněními jako při samostatném čtení `/api/v1/auth/session`. Odpověď správce může obsahovat CSRF token. Neukládejte ji do historie měření ani do logů. Samostatný stav bez parametru zůstává beze změny. Desktop používá původní dvě cesty.
+
+Při chybě přenosu před přijetím odpovědi web zablokuje ovládání a zkusí ještě jednou načíst panel po 120 ms. Oba pokusy sdílejí časový limit 1,9 s. Po vypršení limitu, chybovém kódu HTTP nebo neplatném JSON pokračuje až další pravidelná aktualizace. Změny oprávnění a zápisy se takto neopakují.
+
+V `GET /api/v1/system` udává `http_requests` počet požadavků zachycených při zpracování prvního řádku, `http_max_ms` nejdelší dobu jednoho volání obsluhy HTTP a `http_restarts` počet obnov HTTP při čekajících datech bez pokroku po dobu alespoň 12 s. Kontrola probíhá mezi voláními obsluhy. Neřeší uváznutí uvnitř obsluhy nebo vyčerpání spojení bez dat ve frontě. Neprovádí restart ESP ani žádnou operaci na výstupu.
 
 ESP obsluhuje vždy jedno spojení. Od rc4 výslovně odpovídá `Connection: close` i na žádost o keep-alive. Každý dotaz používá vlastní spojení. Cookie relace je na TCP spojení nezávislá. Po nejasném výsledku PUT znovu načtěte stav a příkaz automaticky neopakujte.
 
-Test `python tests/http_session.py <IPv4> 150` provádí jen GET na ověřený RD6006. Tři klienti čtou ve dvousekundových intervalech. Jeden se pokusí využít předchozí spojení, pokud HTTP odpověď dovolí jeho zachování. Dva ostatní vždy žádají o uzavření. Nástroj nepoužívá automatické opakování. Pro rc4 očekává všechny platné odpovědi bez opětovného použití spojení, rostoucí pořadí vzorku a čas provozu bez nových chyb UART či obnov Wi-Fi.
+Test `python tests/http_session.py <IPv4> 150` provádí jen GET na ověřený RD6006. Tři klienti čtou ve dvousekundových intervalech. Jeden se pokusí využít předchozí spojení, pokud HTTP odpověď dovolí jeho zachování. Dva ostatní vždy žádají o uzavření. Nástroj nepoužívá automatické opakování. Po dvou chybách jednoho klienta za sebou zastaví všechny tři. Od rc4 očekává všechny platné odpovědi bez opětovného použití spojení, rostoucí pořadí vzorku a čas provozu bez nových chyb UART či obnov Wi-Fi.
 
 ## Starší rozhraní 0.5.0 až 0.6.0-rc1
 

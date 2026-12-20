@@ -6,11 +6,26 @@ Stav k 20. 12. 2026. Vazby mezi částmi systému popisuje [plán E0–E8](PLAN.
 | --- | --- | --- |
 | 0.4.0 | Čtení UART, web, statistiky a historie. Zkouška CV pod zátěží, dvě změny stavu, bez chyb při 635 cyklech. | Noční test 839/839 odečtů, 23879 dalších cyklů bez chyb. Zbývá ověřit externí sondu. |
 | 0.5.0 | [Model řízení](CONTROL.md), [HTTP simulátor](../simulator/README.md), čtecí ESP, nový panel a první desktop. | Nasazeno přes OTA bez zátěže. Ověřen desktop, CSV a souběh klientů při OFF. Pod zátěží TR646 ověřeny CV, statistiky a CSV. Při startu jeden timeout registru 512. |
-| 0.6.0 | [ESP a správa klíčů](ACCESS.md), nastavení U/I při OFF a samostatné ON/OFF. | Kandidát rc4 nasazen. Oba hodinové běhy pod zátěží zachytily chyby webu, krátký běh prošel. Výsledky a otevřené testy níže. |
+| 0.6.0 | [ESP a správa klíčů](ACCESS.md), nastavení U/I při OFF a samostatné ON/OFF. | Kandidát rc5 nasazen. Hodinový souběh při OFF prošel včetně 450 doplňkových GET. Výsledky a otevřené testy níže. |
 | 0.7.0 | Připraven [formát profilů a kontrola importu](../profiles/README.md). | Doplnit editor, ověřit čtení pamětí, při použití znovu provést veškeré kontroly přímo na ESP. |
 | 0.8.0 | Posílena kontrola cíle v [nástroji OTA](OTA.md). | Webová aktualizace s kontrolou kompatibility, stavem přenosu a ověřením restartu a návratu. Konfigurační AP je v [issue 1](https://github.com/MartinDejmal/RidenLink/issues/1). |
 | 0.9.0 | [Desktop](../desktop/README.md) s CSV a [šest čtecích funkcí MCP](../mcp/README.md) využívají stávající ESP. | Společný pohled s OwonLinkem, Linux a macOS na cílových systémech, ověření nasazeného MCP. Řízení přes MCP závisí na schválené 0.6.0. |
 | 1.0.0 | Stabilní vydání | Nejméně 24 hodin nepřetržitého provozu kandidáta, souběh klientů, výpadky, ruční obsluha, obnova, ochrany, automatické sestavení a dokumentace. |
+
+## Kandidát 0.6.0-rc5 · 20. 12. 2026
+
+Při souběhu tří dalších čtecích klientů s webem, desktopem a lokálním MCP na rc4 přestalo odpovídat HTTP. Nejprve vypršel čas při čekání na hlavičky, potom také při navazování TCP. Ping nadále odpovídal. Po ukončení testů se služba do ručního restartu neobnovila. Po zapnutí jeden timeout registru 512, pak platná data. Příčina zablokování není prokázána.
+
+Podepsaná OTA rc5 (472 212 B) při OFF bez zátěže, ověřen podpis obou obrazů a shoda vloženého HTML. Web nyní čte stav i relaci [jedním GET](API.md), diagnostika MCP rozlišuje fázi chyby. Ověřeno přihlášení správce, anonymní přístup, CSRF, obě oprávnění dočasných klíčů, odvolání a zachování metadat stávajícího klíče. Při simulovaném odpojení prohlížeče na 6,5 s se ovládání uzamklo a opět obnovilo bez PUT. Na ESP prošla historie 60 vzorků a šest místních nástrojů MCP.
+
+| Zkouška při OFF | Výsledek |
+|---|---|
+| Hodina, přihlášený Chrome | 1 804 odpovědí API, žádná síťová chyba ani neúspěšná kontrola čerstvosti |
+| Windows Electron | 1 801 nulových vzorků CSV bez mezer |
+| Lokální MCP | 1 805/1 805, medián 78 ms, p95 125 ms, maximum 1 469 ms |
+| Během stejné hodiny dalších pět minut se třemi HTTP klienty | 450/450, bez opětovného použití spojení, maximum 3 086 ms |
+
+U tří volání MCP vypršel limit při navazování TCP. Druhý pokus uspěl, celková doba volání 1 454, 1 469 a 1 453 ms. Jen první z nich se krylo s přidanou zátěží. Bez chyb UART, mezer měření, změny výstupu, obnovy Wi-Fi nebo restartu ESP či HTTP. Minimum volné paměti 22 568 B. Obnova zablokované fronty HTTP ověřena na PC jen jako časovací logika, na zařízení se nespustila. Zbývá srovnání pod zátěží, izolace síťových výpadků na druhém PC, skutečná obnova Wi-Fi a změna hesla s restartem samostatného ESP.
 
 ## Kandidát 0.6.0-rc4 · nasazení a přejímka při OFF
 

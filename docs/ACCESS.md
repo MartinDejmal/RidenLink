@@ -1,4 +1,4 @@
-# Přístup na ESP · 0.6.0-rc4
+# Přístup na ESP · 0.6.0-rc5
 
 Všechny dosavadní čtecí cesty zůstávají veřejné. Autentizace je nezávislá na tom, zda konkrétní sestavení a stav zdroje dovolují fyzický zápis. Správce webu spravuje přihlašovací údaje. API klíč s rozsahem `write` smí řídit přístroj stejně jako správce webu. Klíč `read` identifikuje klienta. Správce vidí přes `GET /api/v1/audit` posledních 12 událostí řízení v RAM. Čtení telemetrie se neloguje.
 
