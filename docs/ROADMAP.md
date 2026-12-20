@@ -6,7 +6,7 @@ Stav k 20. 12. 2026. Vazby mezi částmi systému popisuje [plán E0–E8](PLAN.
 | --- | --- | --- |
 | 0.4.0 | Čtení UART, web, statistiky a historie. Zkouška CV pod zátěží, dvě změny stavu, bez chyb při 635 cyklech. | Noční test 839/839 odečtů, 23879 dalších cyklů bez chyb. Zbývá ověřit externí sondu. |
 | 0.5.0 | [Model řízení](CONTROL.md), [HTTP simulátor](../simulator/README.md), čtecí ESP, nový panel a první desktop. | Nasazeno přes OTA bez zátěže. Ověřen desktop, CSV a souběh klientů při OFF. Pod zátěží TR646 ověřeny CV, statistiky a CSV. Při startu jeden timeout registru 512. |
-| 0.6.0 | [ESP a správa klíčů](ACCESS.md), nastavení U/I při OFF a samostatné ON/OFF. | Kandidát rc4 nasazen. Při zátěži dvě chyby webu, krátké opakování prošlo. Výsledky a otevřené testy níže. |
+| 0.6.0 | [ESP a správa klíčů](ACCESS.md), nastavení U/I při OFF a samostatné ON/OFF. | Kandidát rc4 nasazen. Oba hodinové běhy pod zátěží zachytily chyby webu, krátký běh prošel. Výsledky a otevřené testy níže. |
 | 0.7.0 | Připraven [formát profilů a kontrola importu](../profiles/README.md). | Doplnit editor, ověřit čtení pamětí, při použití znovu provést veškeré kontroly přímo na ESP. |
 | 0.8.0 | Posílena kontrola cíle v [nástroji OTA](OTA.md). | Webová aktualizace s kontrolou kompatibility, stavem přenosu a ověřením restartu a návratu. Konfigurační AP je v [issue 1](https://github.com/MartinDejmal/RidenLink/issues/1). |
 | 0.9.0 | [Desktop](../desktop/README.md) s CSV a [šest čtecích funkcí MCP](../mcp/README.md) využívají stávající ESP. | Společný pohled s OwonLinkem, Linux a macOS na cílových systémech, ověření nasazeného MCP. Řízení přes MCP závisí na schválené 0.6.0. |
@@ -36,10 +36,15 @@ Při kontrole po 982 vzorcích nebyla žádná chyba UART, mezera v měření, z
 |---|---|---|---|
 | 60 min | 3 600 úspěšných odpovědí API, 2 síťové chyby a 2 neúspěšné kontroly čerstvosti | 1 802 vzorků bez mezer a nul | 1 805/1 805 na první pokus |
 | 10 min | 612 úspěšných odpovědí, bez chyb | 301 vzorků bez mezer a nul | 305/305 na první pokus |
+| 60 min s diagnostikou | 3 602 úspěšných odpovědí, 1 síťová chyba, žádná neúspěšná kontrola čerstvosti | 1 802 vzorků bez mezer a nul | 1 804/1 804, tři opakování |
 
-Hodinový běh **neprošel**. Chrome kolem 6. a 35. minuty ohlásil `net::ERR_NO_BUFFER_SPACE` a poté dál zobrazoval aktuální data. Původní záznam neurčuje konkrétní požadavek ani dobu obnovy. V CSV bylo 4,99–5,00 V, 105–106 mA a 0,52–0,53 W. Za 3 601,905 s mezi odečty statistik přibylo 0,52033 Wh a 0,10600 Ah. Medián MCP 78 ms, p95 125 ms, maximum 437 ms. V obou bězích bez restartu, chyby UART, mezery měření, změny výstupu nebo opětovného připojení Wi-Fi. Minimum volné paměti 20 872 B.
+První hodinový běh **neprošel**. Chrome kolem 6. a 35. minuty ohlásil `net::ERR_NO_BUFFER_SPACE` a poté dál zobrazoval aktuální data. Původní záznam neurčuje konkrétní požadavek ani dobu obnovy. V CSV bylo 4,99–5,00 V, 105–106 mA a 0,52–0,53 W. Za 3 601,905 s mezi odečty statistik přibylo 0,52033 Wh a 0,10600 Ah. Medián MCP 78 ms, p95 125 ms, maximum 437 ms. V obou bězích bez restartu, chyby UART, mezery měření, změny výstupu nebo opětovného připojení Wi-Fi. Minimum volné paměti 20 872 B.
 
-Při opakování s rozšířeným logem se chyba neprojevila. Samostatné simulované odpojení prohlížeče na 6,5 s zablokovalo tři čtení statusu. Ovládání se uzamklo, úspěšné čtení přišlo 6 054 ms po první chybě, žádný PUT. Před vydáním zopakovat hodinový test s diagnostikou, objasnit chyby Chromu, ověřit skutečné obnovení Wi-Fi a zachování změněného hesla na samostatném modulu.
+Při desetiminutovém opakování s rozšířeným logem se chyba neprojevila. Samostatné simulované odpojení prohlížeče na 6,5 s zablokovalo tři čtení statusu. Ovládání se uzamklo, úspěšné čtení přišlo 6 054 ms po první chybě, žádný PUT.
+
+Druhý hodinový běh **neprošel**. V čase 3 494 s selhal GET `/api/v1/auth/session` za 1 ms před přijetím hlaviček se stejnou chybou Chromu. Další čtení relace uspělo 2 079 ms po chybě. Tři diagnostická volání MCP potřebovala druhý pokus (celkem 3 047, 3 031 a 94 ms), časově se nekryla s chybou webu. Medián všech volání 78 ms, p95 125 ms. Bez restartu, chyby UART, mezery, přepnutí výstupu nebo obnovy Wi-Fi. Minimum volné paměti zůstalo 20 872 B. Příčina na straně klienta, sítě či ESP není prokázána.
+
+Před vydáním porovnat klienty na druhém počítači, objasnit chyby Chromu a opakování MCP, ověřit skutečné obnovení Wi-Fi a zachování změněného hesla na samostatném modulu.
 
 ## Nasazení 0.6.0-rc3 dne 20. 12. 2026
 
