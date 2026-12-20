@@ -6,7 +6,7 @@ Stav k 20. 12. 2026. Vazby mezi částmi systému popisuje [plán E0–E8](PLAN.
 | --- | --- | --- |
 | 0.4.0 | Čtení UART, web, statistiky a historie. Zkouška CV pod zátěží, dvě změny stavu, bez chyb při 635 cyklech. | Noční test 839/839 odečtů, 23879 dalších cyklů bez chyb. Zbývá ověřit externí sondu. |
 | 0.5.0 | [Model řízení](CONTROL.md), [HTTP simulátor](../simulator/README.md), čtecí ESP, nový panel a první desktop. | Nasazeno přes OTA bez zátěže. Ověřen desktop, CSV a souběh klientů při OFF. Pod zátěží TR646 ověřeny CV, statistiky a CSV. Při startu jeden timeout registru 512. |
-| 0.6.0 | [ESP a správa klíčů](ACCESS.md), nastavení U/I při OFF a samostatné ON/OFF. | Kandidát rc5 nasazen. Hodinový souběh při OFF prošel včetně 450 doplňkových GET. Výsledky a otevřené testy níže. |
+| 0.6.0 | [ESP a správa klíčů](ACCESS.md), nastavení U/I při OFF a samostatné ON/OFF. | Kandidát rc5 nasazen. Hodinové souběhy při OFF i s TR646 prošly. MCP čtyřikrát úspěšně opakovalo spojení. Výsledky a otevřené testy níže. |
 | 0.7.0 | Připraven [formát profilů a kontrola importu](../profiles/README.md). | Doplnit editor, ověřit čtení pamětí, při použití znovu provést veškeré kontroly přímo na ESP. |
 | 0.8.0 | Posílena kontrola cíle v [nástroji OTA](OTA.md). | Webová aktualizace s kontrolou kompatibility, stavem přenosu a ověřením restartu a návratu. Konfigurační AP je v [issue 1](https://github.com/MartinDejmal/RidenLink/issues/1). |
 | 0.9.0 | [Desktop](../desktop/README.md) s CSV a [šest čtecích funkcí MCP](../mcp/README.md) využívají stávající ESP. | Společný pohled s OwonLinkem, Linux a macOS na cílových systémech, ověření nasazeného MCP. Řízení přes MCP závisí na schválené 0.6.0. |
@@ -25,7 +25,21 @@ Podepsaná OTA rc5 (472 212 B) při OFF bez zátěže, ověřen podpis obou obra
 | Lokální MCP | 1 805/1 805, medián 78 ms, p95 125 ms, maximum 1 469 ms |
 | Během stejné hodiny dalších pět minut se třemi HTTP klienty | 450/450, bez opětovného použití spojení, maximum 3 086 ms |
 
-U tří volání MCP vypršel limit při navazování TCP. Druhý pokus uspěl, celková doba volání 1 454, 1 469 a 1 453 ms. Jen první z nich se krylo s přidanou zátěží. Bez chyb UART, mezer měření, změny výstupu, obnovy Wi-Fi nebo restartu ESP či HTTP. Minimum volné paměti 22 568 B. Obnova zablokované fronty HTTP ověřena na PC jen jako časovací logika, na zařízení se nespustila. Zbývá srovnání pod zátěží, izolace síťových výpadků na druhém PC, skutečná obnova Wi-Fi a změna hesla s restartem samostatného ESP.
+U tří volání MCP vypršel limit při navazování TCP. Druhý pokus uspěl, celková doba volání 1 454, 1 469 a 1 453 ms. Jen první z nich se krylo s přidanou zátěží. Bez chyb UART, mezer měření, změny výstupu, obnovy Wi-Fi nebo restartu ESP či HTTP. Minimum volné paměti 22 568 B. Obnova zablokované fronty HTTP ověřena na PC jen jako časovací logika, na zařízení se nespustila.
+
+### Hodina s TR646 při 5 V na rc5
+
+Stejné tři testovací aplikace jako při hodinových bězích rc4, bez dalších srovnávacích klientů. Výstup zůstal zapnutý v režimu CV. Nastavení se neměnilo.
+
+| Klient | Výsledek |
+|---|---|
+| Přihlášený Chrome | 1 804 odpovědí API, žádná síťová chyba ani neúspěšná kontrola čerstvosti |
+| Windows Electron | 1 801 vzorků CSV bez mezer a nul, 4,99–5,00 V, 105–106 mA, 0,52–0,53 W |
+| Lokální MCP | 1 805/1 805, medián 78 ms, p95 125 ms, maximum 1 485 ms |
+
+Při čtení statistik po 2 993 s vypršel čas při navazování TCP. Druhý pokus uspěl. Za 3 601,049 s mezi odečty statistik přibylo 3 414 vzorků ESP, 0,52017 Wh a 0,10566 Ah. Žádné mezery, chyby UART, změny režimu či výstupu, obnovy Wi-Fi ani restarty HTTP nebo ESP. Minimum volné paměti 21 640 B.
+
+Chyba Chromu z obou hodinových zkoušek rc4 se nezopakovala. Web rc5 čte stav i relaci jedním požadavkem, proto má zhruba polovinu odpovědí. Jeden úspěšný běh nevylučuje další síťové výpadky. Zbývá srovnání na druhém PC, skutečná obnova Wi-Fi a změna hesla s restartem samostatného ESP.
 
 ## Kandidát 0.6.0-rc4 · nasazení a přejímka při OFF
 
