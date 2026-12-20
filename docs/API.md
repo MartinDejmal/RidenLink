@@ -1,0 +1,87 @@
+# RidenLink 0.6.0-rc3 · rozhraní ESP
+
+Veřejné GET včetně webu používají HTTP bez přihlášení. [Přístup](ACCESS.md) popisuje relace a klíče. Klient s oprávněním write načte z `GET /api/v1/status` objekt `control`. Před každou operací převezme aktuální `epoch`, `revision` a `request_id`. Tělo je JSON s těmito třemi poli, `confirm: true` a následujícími údaji.
+
+| PUT pod /api/v1/ | action | Další pole |
+|---|---|---|
+| setpoint | set | voltage_mv, current_ma jako celá čísla při OFF |
+| output | on | stejné voltage_mv, current_ma po ověřeném set pod stejnou identitou |
+| output | off | žádná |
+| output | reconcile | žádná, kontrola stavu po nejistém výsledku |
+
+Akce jsou samostatné. Při ztrátě odpovědi čti stav a ověř výsledek, neopakuj příkaz naslepo. Přístup k auditu má pouze správce. Ochrany se pouze čtou.
+
+## Starší rozhraní 0.5.0 až 0.6.0-rc1
+
+Změny pro rc2 popisuje [zadání HTTP a API klíčů](RC2.md). Následující pravidla platí do rc1 včetně.
+
+Web a tabulka čtecích cest používají GET, HTTP Basic a Cache-Control no-store. HTTP provoz patří jen do důvěryhodné lokální sítě. Klienti čtou sdílený stav v RAM. Dotaz nespouští čtení UART. Žádná cesta na ESP neovládá výstup.
+
+Od 0.5.0 vrací GET `/api/v1/capabilities` na ESP příznak `read_only: true`, kapacitu historie a podporu statistik a diagnostiky. Nastavení, výstup a paměti mají hodnotu false. PUT na `/api/v1/setpoint` a `/api/v1/output` vrátí bez přihlášení 401 a s přihlášením 403 control_disabled. Funkční zápisové API je dostupné výhradně v [lokálním modelu](../simulator/README.md). Starší 0.4.0 nemá capabilities a zůstává čtecí.
+
+## Čtecí cesty společné pro 0.5.0 až rc3
+
+Od rc2 je telemetrie veřejná. V rc3 vrací také `GET /api/v1/capabilities` dostupné funkce. Pro příkazy vždy použij aktuální `control` ze statusu.
+
+| Cesta pod /api/v1/ | Obsah |
+|---|---|
+| status | Verze ESP, uptime, paměť, Wi-Fi, OTA, čítače a poslední měření. Zachovává formát 0.1.3. |
+| measurement | Identifikace přístroje, stav čtení a objekt measurement bez údajů o ESP. |
+| protection | Kód protection a objekt limits z posledního úplného vzorku. Mapa 8 poskytuje ovp_v, ocp_a, opp_w, uvp_v, ucp_a, orp_raw a ucpt_raw. Mapa 7 vrací limits jako null. |
+| history | Nejvýše 60 úplných vzorků od nejstaršího, každý s age_ms, voltage_v, current_a a power_w. Přenos po blocích HTTP/1.1. |
+| statistics | Souhrn od restartu ESP, nezávislý na kapacitě historie a otevření webu. |
+| system | Status rozšířený o příčinu restartu, fragmentaci a největší blok haldy, obnovení Wi-Fi, UART, délky cyklů, úspěšnost a chyby. |
+
+## Platnost
+
+Pole source nabývá uart, simulator nebo disabled. Pro aktuální měření a ochrany požadovat valid rovno true. Při chybě nebo stáří alespoň 3000 ms zůstává dřívější vzorek dostupný jako neplatný. Před prvním vzorkem je age_ms i měření null. Nový vzorek poznáme podle sequence. Hodnota external_temperature_c je údaj registru 528 u mapy 8 v rozsahu −10 až 100 °C, jinak null. Přítomnost sondy nelze z hodnoty potvrdit.
+
+## Statistika
+
+samples počítá úplné vzorky. Kanály voltage_v, current_a a power_w obsahují min, max a časově vážený avg. Bez vzorků jsou všechny tři hodnoty null. Průměr vyžaduje alespoň jeden souvislý interval. energy_wh a charge_ah vycházejí z lichoběžníkové integrace měřených hodnot. covered_ms uvádí pokrytou dobu. output_ms používá stav na začátku intervalu. output_changes a mode_changes počítají pozorované přechody. Chyba nebo odstup nad 3000 ms přeruší integraci a zvýší gaps jednou za výpadek. Nový vzorek začíná další úsek.
+
+## Diagnostika
+
+poll_error popisuje aktuální stav, last_error poslední selhání i po zotavení. Nula znamená bez chyby. Pole error_counts obsahuje postupně počty pro kódy 1 až 9 v pořadí timeout, adresa, funkce, délka, CRC, výjimka, přenos, neplatná data a nepodporované zařízení. last_error_age_ms je před první chybou null. success_pct vyjadřuje podíl úspěšných dokončených cyklů v procentech.
+
+## Ověření
+
+Na PC spustit v kořeni repozitáře s g++ nebo v prostředí MSVC.
+
+```text
+python tests/api/test_api.py
+python tests/test_release.py
+python -m unittest discover -s mcp
+node --test tests/web/panel.test.cjs
+```
+
+Nativní sady CMake jsou v tests/modbus a tests/telemetry. Test API volá skutečné obsluhy cest nad simulátorem s náhradami rozhraní Arduino a HTTP.
+
+Na osazeném RD6006 s mapou 8 po restartu ESP a s výstupem vypnutým od startu spustit `python tests/installed_idle.py <IP_ESP> 0.5.0` ze stejné revize webu. Test pouze čte. Čeká na 60 vzorků, kontroluje HTTP 401, obsah webu, API včetně capabilities, statistiky a šest lokálních funkcí MCP.
+
+Při nasazení 0.4.0 prošel také souběh dvou klientů s 24 požadavky na klienta během 24 sekund. Limity souhlasily s dřívějším odečtem přes USB. Registr 528 vracel 36 až 37 °C. Připojení sondy zbývá potvrdit. Pro návrat je uložen podepsaný obraz 0.1.3.
+
+### Test pod zátěží
+
+Po startu s nulovými odečty a alespoň 60 vzorky v historii provést na panelu jedno zapnutí do známé zátěže v režimu CV. Spustit do 30 sekund od zapnutí v kořeni projektu. Nechat běžet přibližně 95 sekund. Příkazy na zdroji nic nenastavují.
+
+```text
+python tests/loaded_session.py --capture <IP_ESP>
+python tests/loaded_session.py
+node tests/web/replay_load.cjs
+```
+
+První příkaz pořídí místní záznam local/load040-series.json a po úspěchu přepíše předchozí záznam. Druhý zopakuje výpočet z překrývajících se historií. Kontroluje také průměry za celou relaci včetně počátečních nul. Třetí přehraje U/I/P přes skript panelu s náhradou Canvas a zkontroluje vykreslovací příkazy a počet řádků CSV. Výpočty využívají data stejného zdroje, přesnost měření proti nezávislému přístroji tím nelze určit.
+
+
+### Odběr po předchozím chodu naprázdno
+
+Když je výstup již zapnutý a historie ještě zachycuje počátek prvního nenulového odběru od restartu, lze použít následující test. Ověřuje přírůstky a počítá Ah/Wh z celé zachycené zátěže. Změnu počtu chyb během zkoušky považuje za selhání. Dřívější chyby posoudit zvlášť. Příkazy používají jen čtení a soubor musí být nový.
+
+```text
+python tests/load_step.py local/step.jsonl --capture <IP_ESP>
+python tests/load_step.py local/step.jsonl
+node tests/web/replay_load.cjs local/step.jsonl
+```
+
+V desktopu lze použít v adresáři desktop variantu `npm run smoke -- --live-ip=<IPv4> --expect-load`. Vyžaduje ON a nenulové hodnoty U/I/P v CSV. Stav výstupu nemění. Bez přepínače --expect-load zůstává síťový test určen pro OFF.

@@ -1,0 +1,23 @@
+import { packager } from '@electron/packager';
+import { mkdtemp, cp, rm, writeFile, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const source = path.dirname(fileURLToPath(import.meta.url));
+const pkg = JSON.parse(await readFile(path.join(source, 'package.json'), 'utf8'));
+const dir = await mkdtemp(path.join(tmpdir(), 'riden-build-'));
+try {
+  for (const file of ['main.cjs', 'preload.cjs', 'network.cjs', 'settings.cjs', 'demo.cjs', 'recording.cjs', 'icon.png'])
+    await cp(path.join(source, file), path.join(dir, file));
+  await cp(path.join(source, '../web/index.html'), path.join(dir, 'web/index.html'));
+  const { name, version, main, productName, description } = pkg;
+  await writeFile(path.join(dir, 'package.json'), JSON.stringify({ name, version, main, productName, description }));
+  const platform = process.argv[2] || process.platform;
+  const arch = process.argv[3] || process.arch;
+  console.log(await packager({
+    dir, name: productName, executableName: 'ridenlink', appBundleId: 'org.ridenlink.desktop',
+    platform, arch, electronVersion: pkg.devDependencies.electron,
+    icon: path.join(source, 'icon'), out: path.join(source, 'dist', version), overwrite: true, prune: false, asar: true,
+  }));
+} finally { await rm(dir, { recursive: true, force: true }); }

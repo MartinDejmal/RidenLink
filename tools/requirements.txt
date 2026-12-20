@@ -1,0 +1,4 @@
+pioarduino==6.2.0.post1
+cryptography==50.0.2
+requests==2.34.2
+pyserial==3.5

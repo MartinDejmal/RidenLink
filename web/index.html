@@ -1,0 +1,664 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>RidenLink · RD6006</title>
+<style>
+:root{color-scheme:dark;--bg:#11161e;--panel:#19222d;--sub:#202b38;--line:#34414f;--text:#edf3fa;--muted:#a9bacb;--voltage:#67c7eb;--current:#f5bc77;--good:#65d6aa;--warn:#ffd082;--bad:#fa979b;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+@media(prefers-color-scheme:light){:root:not([data-theme]){color-scheme:light;--bg:#eef2f6;--panel:#fff;--sub:#f5f7fa;--line:#cbd5df;--text:#172535;--muted:#526478;--voltage:#087b9e;--current:#a45705;--good:#087c54;--warn:#935700;--bad:#ac3441}}
+:root[data-theme=light]{color-scheme:light;--bg:#eef2f6;--panel:#fff;--sub:#f5f7fa;--line:#cbd5df;--text:#172535;--muted:#526478;--voltage:#087b9e;--current:#a45705;--good:#087c54;--warn:#935700;--bad:#ac3441}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);min-height:100vh}main{max-width:1180px;margin:auto;padding:28px 24px 40px}header,.section-title,.status,.actions{display:flex;align-items:center;gap:12px}header{justify-content:space-between;margin-bottom:26px}h1,h2,p{margin:0}h1{font-size:25px;line-height:1.1;letter-spacing:-.7px}h2{font-size:17px;font-weight:650}small,.muted,label{color:var(--muted)}small{font-size:13px}.brand{display:flex;gap:13px;align-items:center}.logo{width:37px;height:37px;border:1px solid var(--line);border-radius:11px;display:grid;place-items:center;background:var(--panel);color:var(--voltage);font-size:24px;font-weight:700}.status{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:16px 18px;justify-content:space-between;margin-bottom:18px;flex-wrap:wrap}.status strong{display:block;font-size:15px}.status small{display:block}.tag{border:1px solid currentColor;border-radius:20px;padding:4px 11px;font-size:12px;font-weight:650;white-space:nowrap}.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;min-width:0}.metric .label{font-weight:550;color:var(--muted);font-size:14px}.metric .value{font-size:clamp(35px,5vw,56px);line-height:1.15;letter-spacing:-.055em;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap;margin:10px 0 16px}.metric .value span{font-size:.39em;color:var(--muted);letter-spacing:0;margin-left:4px}.voltage .value{color:var(--voltage)}.current .value{color:var(--current)}.metric .target{border-top:1px solid var(--line);padding-top:10px;font-size:13px;color:var(--muted)}.target b{color:var(--text);font-variant-numeric:tabular-nums;float:right}.section-title{justify-content:space-between;margin:27px 0 12px;flex-wrap:wrap}.details{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px}.detail{padding:15px 17px}.detail span{display:block;font-size:12px;color:var(--muted)}.detail strong{display:block;font-size:19px;font-weight:650;margin-top:3px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.history{padding:18px}.actions{flex-wrap:wrap}.actions label{font-size:13px}button,select{font:inherit;color:var(--text);background:var(--sub);border:1px solid var(--line);border-radius:8px;padding:7px 11px;cursor:pointer}button:disabled{opacity:.5;cursor:default}button:focus-visible,select:focus-visible{outline:2px solid var(--voltage);outline-offset:2px}.chart-title{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:650;margin:2px 0 6px}.chart-title:first-child{color:var(--voltage)}.chart-title:nth-of-type(2){color:var(--current)}canvas{display:block;width:100%;height:145px;margin-bottom:12px}.technical{display:flex;gap:9px 24px;flex-wrap:wrap;margin-top:26px;font-size:12px;color:var(--muted)}.technical b{color:var(--text);font-weight:600}.history-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}.sources{font-size:12px}.separator{margin-top:7px}
+@media(max-width:720px){main{padding:18px 14px 28px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.metric:last-child{grid-column:span 2}.card{padding:13px}.metric .value{font-size:clamp(27px,6.1vw,43px);margin:7px 0 12px}.metric .target b{float:none;display:block}.details{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}header{margin-bottom:18px}.logo{width:32px;height:32px}.status{padding:12px}.history{padding:12px}}
+@media(max-width:360px){.grid{grid-template-columns:1fr}.metric:last-child{grid-column:auto}.metric .target b{float:right;display:inline}.metric .value{font-size:42px}}
+
+[hidden]{display:none!important}.navigation{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;border:1px solid var(--line);border-radius:11px;padding:4px;background:var(--panel);margin-bottom:20px}.navigation button{border:0;background:transparent;min-width:0;font-size:14px;font-weight:600;color:var(--muted);padding:10px 4px}.navigation button[aria-current=page]{background:var(--sub);color:var(--voltage);box-shadow:inset 0 -2px var(--voltage)}.label-row{display:flex;align-items:center;justify-content:space-between;gap:8px}.view-heading{margin-bottom:16px}.view-heading h2{font-size:22px;letter-spacing:-.4px;margin-bottom:3px}.view-heading small{display:block}.detail-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.summary .value{font-size:30px;font-weight:650;font-variant-numeric:tabular-nums;margin:5px 0}.summary .value small{font-weight:500}.summary .label{font-size:13px;color:var(--muted)}.table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;text-align:right}.table th,.table td{padding:10px 8px;border-bottom:1px solid var(--line)}.table tr:last-child>*{border:0}.table th{font-weight:600;color:var(--muted)}.table tbody th,.table thead th:first-child{text-align:left}.table td{white-space:nowrap}.table-wrap{overflow:auto}.info{margin-top:12px;padding:4px 16px}.info dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;margin:0}.info dl div{display:flex;gap:14px;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line);padding:11px 0}.info dt{color:var(--muted);font-size:13px}.info dd{margin:0;text-align:right;font-size:14px;font-variant-numeric:tabular-nums;font-weight:600;overflow-wrap:anywhere;min-width:0}.info dl div:last-child{border-bottom:0}.indicator{width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block;margin-right:6px;vertical-align:1px}.notice{font-size:13px;color:var(--muted);margin:0 0 15px}.chart-title.power{color:var(--good)}#chartI .chart-title{color:var(--current)}#chartP .chart-title{color:var(--good)}.chart-title:nth-of-type(2){color:var(--current)}.settings{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}.settings label{display:flex;align-items:center;gap:8px;font-size:13px}.metric .target b{max-width:70%;text-align:right}.details{grid-template-columns:repeat(3,minmax(0,1fr))}.metric .target{overflow:auto}.badge-label{font-size:13px}.view-heading .tag{display:inline-block;margin-top:8px}
+@media(max-width:720px){.navigation{margin-bottom:14px}.navigation button{font-size:13px;padding:9px 2px}.view-heading h2{font-size:19px}.detail-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.summary .value{font-size:23px}.info dl{grid-template-columns:1fr}.info{padding:4px 12px}.details{grid-template-columns:repeat(2,minmax(0,1fr))}.metric .target b{max-width:none;text-align:left}.table th,.table td{padding:8px 5px;font-size:13px}.table th{white-space:nowrap}}
+
+/* Kreslený čelní panel v poměru 167 × 81 mm podle RD6006 Instruction, oddíl 1.3.1:
+   https://docs.safitech.cz/navody/riden-rd6006_manual_en.pdf#page=5 */
+.navigation{grid-template-columns:repeat(5,minmax(0,1fr))}.header-actions{display:flex;gap:8px;align-items:center}.instrument-stage{container-type:inline-size;display:flex;justify-content:center;align-items:center;padding:clamp(10px,2.4vw,27px);background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 40px #0001}.device{width:100%;max-width:940px;aspect-ratio:167/81;display:grid;grid-template-rows:.55fr 6fr 2.0fr;gap:.45em;padding:1.15em 1.35em 1.1em;background:linear-gradient(155deg,#edeff1,#c8ccd0 60%,#aeb4b9);border:.22em solid #949aa0;border-radius:1.1em;color:#252a30;box-shadow:0 .6em 1.4em #0005,inset 0 .11em .18em #fff,inset 0 -.16em .5em #81888f;font-size:clamp(6px,1.27cqw,12.4px);user-select:none;min-width:0}.device-head{display:flex;align-items:center;justify-content:space-between;font-size:1.03em;letter-spacing:.065em;line-height:1}.device-brand{font-weight:850;font-style:italic;letter-spacing:.02em;color:#275485}.device-brand b{font-style:normal;color:#20242a;margin-left:.45em}.device-rating{font-size:.77em;font-weight:650;color:#4e565d}.device-main{display:grid;grid-template-columns:54% 26% 20%;gap:.6em;min-height:0;padding-right:1.2em}.lcd-bezel{border:.35em solid #5b6065;box-shadow:inset 0 0 .6em #000,0 .1em .2em #fffc;border-radius:.42em;min-height:0;min-width:0;background:#11171d;padding:.23em}.lcd{display:grid;height:100%;grid-template-rows:1.6em 1fr 1.75em;gap:.35em;background:radial-gradient(ellipse at 30% 20%,#122b33,#061016 80%);border:.1em solid #46515a;border-radius:.18em;padding:.35em .48em;color:#c5d6df;min-height:0;font:inherit}.lcd-header{display:flex;align-items:center;justify-content:space-between;gap:.2em;border-bottom:.08em solid #3c5861;font-size:.94em;font-weight:650;letter-spacing:.035em;white-space:nowrap}.lcd-header b{color:#7ed9f4}.lcd-origin{color:#a7bac3;white-space:nowrap}.lcd-origin.demo{color:#ffd26e}.lcd-origin.live{color:#8fe5ab}.lcd-body{display:grid;grid-template-columns:57% 43%;min-height:0;gap:.22em}.lcd-measurements{display:grid;grid-template-rows:repeat(3,1fr);min-width:0;padding-right:.3em;border-right:.08em solid #52636a}.lcd-reading{display:flex;align-items:center;gap:.05em;min-width:0;border-bottom:.07em solid #2b3c43;line-height:1}.lcd-reading:last-child{border:0}.lcd-reading strong{font-family:Consolas,"Liberation Mono",monospace;font-variant-numeric:tabular-nums;font-weight:650;font-size:4em;letter-spacing:-.08em;white-space:nowrap;line-height:1}.lcd-reading span{font-size:1.25em;font-weight:650;margin-left:auto;align-self:center}.lcd-voltage{color:#6bfb86}.lcd-current{color:#5ce1f6}.lcd-power{color:#e1a3ff}.lcd-settings{display:grid;align-content:space-around;min-width:0;padding:0 .23em 0 .38em}.lcd-setting{display:flex;justify-content:space-between;align-items:center;white-space:nowrap;gap:.15em;font-size:1.1em;line-height:1.13}.lcd-setting strong{font:650 1.03em Consolas,"Liberation Mono",monospace;color:#e3edf2;white-space:nowrap}.lcd-setting span{color:#a4b7c0;font-size:.90em}.lcd-footer{display:flex;align-items:center;gap:.4em;font-size:.88em;white-space:nowrap;min-width:0;border-top:.08em solid #46616a;padding-top:.12em}.lcd-indicator{border:.1em solid #607884;border-radius:.25em;padding:.12em .33em;line-height:1.15;font-weight:750}.lcd-indicator.on,.device-output-key.on{color:#91ffab;background:#174c2e;border-color:#82ffa3}.lcd-indicator.off,.device-output-key.off{color:#ffb1a3;background:#532c26;border-color:#ac5546}.lcd-indicator.normal{color:#8fe5ab}.lcd-indicator.alarm{color:#ffbf70}.lcd-muted{margin-left:auto;color:#b9c9d1;font-size:.94em;overflow:hidden;text-overflow:ellipsis}.keypad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:.36em;padding:.15em .08em .12em 0;min-height:0}.device-key{display:flex;align-items:center;justify-content:center;flex-direction:column;background:linear-gradient(#fbfcfd,#d6dbe0);border:.12em solid #aeb4b8;border-bottom-color:#858d95;border-radius:.33em;color:#252d34;box-shadow:0 .09em .12em #0004,inset 0 .08em .13em #fff;line-height:1.1;font-weight:700;min-width:0;min-height:0;white-space:nowrap}.device-key .primary{font-size:1.18em}.device-key .alt{font-size:.57em;color:#56626d;letter-spacing:.01em}.device-control{display:grid;grid-template-columns:31% 1fr;grid-template-rows:repeat(4,minmax(0,1fr));gap:.36em;min-height:0;padding:.15em .06em .12em 0}.encoder{grid-column:2;grid-row:1/4;align-self:center;justify-self:center;aspect-ratio:1;width:100%;max-width:8em;border-radius:50%;border:.14em solid #7d858b;background:repeating-conic-gradient(from 2deg,#738089 0deg 4deg,#aeb7bd 4deg 8deg,#4d565d 8deg 11deg);box-shadow:0 .25em .4em #0005,inset 0 .09em .14em #fff8;position:relative}.encoder:after{content:'';position:absolute;inset:12%;border:.11em solid #5c6872;border-radius:50%;background:conic-gradient(#a6aeb5,#d8dce1,#8f9aa4,#dbe0e6,#9aa4ad);box-shadow:inset 0 0 .3em #515c66}.device-direction{font-size:.8em}.device-output-key{grid-column:2;grid-row:4;display:grid;place-items:center;align-content:center;gap:.15em;line-height:1;background:linear-gradient(#e9ecef,#bdc3c9);border:.13em solid #929aa1;color:#424a50;border-radius:.28em;font-size:.73em;box-shadow:0 .09em .18em #0004;font-weight:700;white-space:nowrap}.device-output-key span{font-size:.81em;letter-spacing:.04em}.device-output-key b{font-size:.95em}.device-bottom{display:grid;grid-template-columns:53% 11% 36%;gap:.7em;min-height:0;align-items:center;padding-right:1.4em}.device-functions{display:grid;grid-template-columns:1.1fr repeat(4,1fr);gap:.45em;align-items:center;min-height:0;height:90%}.device-power{width:100%;height:100%;max-height:3.85em;min-height:0;border:.16em solid #61696e;border-radius:.45em;background:linear-gradient(#77838c,#4e5960);display:grid;place-items:center;color:#e3e7e9;box-shadow:inset 0 .12em .18em #9faab2,0 .15em .2em #0003;font-size:1.1em}.device-power span{border:.15em solid #c7d0d5;border-radius:50%;width:1.55em;height:1.55em;display:grid;place-items:center;line-height:1}.device-functions .device-key{height:63%;font-size:.83em;align-self:center}.device-usb{display:grid;justify-items:center;gap:.18em;color:#414950;font-size:.66em;font-weight:700}.device-usb-slot{width:2.95em;height:1.15em;border:.17em solid #7a858d;border-radius:.17em;background:#1f272c;box-shadow:inset 0 -.16em .1em #9ea7b0,0 .08em .1em #5557}.device-terminals{display:flex;justify-content:space-around;align-items:center;gap:.3em;height:100%}.binding{display:grid;justify-items:center;align-items:center;gap:.08em;font-size:.88em;font-weight:750;color:#414750;line-height:1}.post{display:grid;place-items:center;aspect-ratio:1;width:4.15em;border-radius:50%;border:.11em solid #1f2225;box-shadow:0 .17em .24em #0006,inset 0 .12em .16em #fff5;background:radial-gradient(circle at 34% 26%,var(--post-light) 0%,var(--post) 53%,var(--post-dark) 83%)}.post:after{content:'';width:49%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#101418 0 32%,#9f9b89 35%,#d8ceb3 44%,#625b4e 53%,#22272a 66%);box-shadow:inset 0 .08em .2em #000}.binding.black{--post:#41464b;--post-light:#7d8387;--post-dark:#1b2227}.binding.green{--post:#278348;--post-light:#73be89;--post-dark:#14542d}.binding.red{--post:#bb383d;--post-light:#ed8888;--post-dark:#721a20}.device-caption{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:11px 1px 17px;color:var(--muted);font-size:12px}.instrument-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.instrument-facts .card{padding:14px 16px}.instrument-facts strong{font-size:18px}.instrument-mobile{display:none}.desktop-config{display:grid;grid-template-columns:1fr 1fr;gap:14px}.desktop-config label{display:grid;gap:4px;font-size:13px}.desktop-config input:not([type=checkbox]){min-width:0;width:100%;border:1px solid var(--line);border-radius:7px;background:var(--sub);color:var(--text);padding:9px 10px;font:inherit}.desktop-config .checks{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.desktop-config .checks label{display:flex;align-items:center;gap:6px}.desktop-config .desktop-wide{grid-column:1/-1}.desktop-config input[type=checkbox]{accent-color:var(--voltage)}.desktop-config input:focus-visible{outline:2px solid var(--voltage);outline-offset:2px}
+@media(max-width:720px){.navigation button{font-size:12px}.header-actions{gap:4px}.instrument-stage{padding:9px}.device{font-size:clamp(5px,1.29cqw,9px);border-radius:.7em;padding:1.1em 1em}.instrument-mobile{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.instrument-mobile .card{padding:10px 8px;min-width:0}.instrument-mobile strong{display:block;color:var(--text);font-size:clamp(17px,5vw,25px);font-variant-numeric:tabular-nums;white-space:nowrap}.instrument-mobile small{font-size:11px;white-space:nowrap}.instrument-mobile .mobile-v strong{color:var(--voltage)}.instrument-mobile .mobile-i strong{color:var(--current)}.instrument-facts{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.instrument-facts .card{padding:10px 12px}.instrument-facts strong{font-size:16px}.desktop-config{grid-template-columns:1fr}.device-caption{margin-top:7px}.device-rating{font-size:.72em}.lcd-reading strong{font-size:3.55em}.lcd-setting{font-size:.9em}.lcd-header{font-size:.80em}.lcd-footer{font-size:.77em}}
+@media(min-width:721px) and (max-height:850px){.device{max-width:840px;font-size:11px}.instrument-stage{padding:14px}}
+@media(max-width:370px){.navigation{grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}.navigation button{font-size:12px;padding:8px 1px}.instrument-mobile .card{padding:8px 5px}.instrument-mobile strong{font-size:16px}.device-caption{font-size:11px}}
+
+:root{font:15px 'Segoe UI',Arial,sans-serif;--bg:#111923;--panel:#1b2635;--sub:#101a28;--line:#344356;--text:#e4ecf6;--muted:#afbed2;--blue:#83bdff;--accent:#233f61}
+:root[data-theme=light]{--bg:#f2f5f9;--panel:#fff;--sub:#e4eaf2;--line:#dce3ed;--text:#192637;--muted:#586a81;--blue:#1262cf;--accent:#e2ebf6}
+.wrap{width:min(1112px,94%);margin:auto}main.wrap{max-width:none;padding:0 0 42px}header{margin:0;background:var(--panel);border-bottom:1px solid var(--line);display:block}.bar{height:66px;display:flex;gap:18px;align-items:center}.logo{width:auto;height:auto;display:flex;align-items:center;gap:5px;border:0;background:none;color:var(--text);font-size:21px;font-weight:750;letter-spacing:-.7px;white-space:nowrap}.logo svg{margin-right:6px;flex-shrink:0}.logo span{color:var(--blue);font-weight:600}.model{padding-left:17px;border-left:1px solid var(--line);font-size:14px;color:var(--muted);font-weight:600;letter-spacing:.03em}.connection{margin-left:auto;font-size:13px;border-radius:20px;padding:7px 12px;color:var(--warn);background:var(--sub);cursor:pointer;white-space:nowrap;display:flex;gap:8px;align-items:center}.connection.good{color:#77e3b9;background:#153c35}.connection:before{content:'';width:7px;height:7px;background:currentColor;border-radius:50%}.icon{background:none;border:0;color:var(--muted);font-size:22px;padding:7px;border-radius:50%;line-height:1}.icon:hover{background:var(--accent)}
+.toolbar,.times,.chartHead,.toggle{display:flex;align-items:center}.toolbar,.chartHead{justify-content:space-between;gap:14px;flex-wrap:wrap}.toolbar{margin:23px 0 18px}.navigation.toggle{width:auto;display:flex;flex-wrap:wrap;margin:0;background:var(--sub);border:0;border-radius:10px;padding:4px;gap:2px}.navigation button,.btn,.times button{font-size:14px;border-radius:7px;padding:0 15px;height:39px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}.navigation button{height:34px;background:transparent;color:var(--muted)}.navigation button[aria-current=page]{color:var(--blue);background:var(--accent);box-shadow:none}.navigation button:hover,.times button:hover{background:var(--accent)}.btn{background:var(--panel);border:1px solid var(--line);color:var(--text)}.btn.blue{background:#1966c5;color:white;border-color:#367ddd}.btn.blue:hover{background:#1056b0}
+.instrument-stage{padding:0;border:0;background:transparent;box-shadow:none}.device{max-width:100%;font-size:1.55cqw;aspect-ratio:167/75;grid-template-rows:.55fr 6fr 1.65fr}.device-main{grid-template-columns:55% 25% 20%}.lcd-reading strong{font-size:3.85em}.lcd-setting{font-size:1.1em}.device-rating{font-size:.9em}.device-key .alt{font-size:.65em}.device-output-key{font-size:.86em}:root[data-theme=dark] .device{background:linear-gradient(155deg,#dce0e3,#bdc3c9 60%,#a1aab2)}.lcd-origin{font-size:.95em}.device-caption{margin:8px 0 12px}
+.stats,.history{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 4px #35486105;margin-top:18px}.stats{display:grid;grid-template-columns:repeat(4,1fr);padding:19px 0}.stats>div{padding:0 9%;border-left:1px solid var(--line)}.stats>div:first-child{border:0}.stats span{display:flex;align-items:center;gap:7px;color:var(--muted);font-weight:500;font-size:14px}.stats b{font-size:clamp(18px,2vw,26px);display:block;letter-spacing:-.03em;margin-top:6px;font-weight:600}.history{padding:16px 21px}.chartHead h2{font-size:18px;font-weight:650;letter-spacing:-.4px}.chartHead{justify-content:flex-start}.chartHead .actions{margin-left:auto}.history canvas{height:300px}.times button{height:31px;background:transparent;border:0;padding:0 10px}.times button[aria-pressed=true]{color:var(--blue);background:var(--accent)}.history-table{max-height:300px;overflow:auto}.compact-status{margin:12px 0;display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);align-items:center}.technical{justify-content:space-between}.instrument-facts{margin-top:12px}.help-dialog{max-width:550px;width:calc(100% - 32px);border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:14px;padding:20px}.help-dialog::backdrop{background:#0007}.help-dialog p{margin:12px 0}
+@media(min-width:721px) and (max-height:850px){.device{max-width:840px;font-size:12.5px}}
+@media(max-width:720px){.bar{height:auto;min-height:60px;gap:8px;flex-wrap:wrap;padding:9px 0}.logo{font-size:19px}.model{padding-left:9px;font-size:12px}.connection{font-size:11px;padding:6px 9px}.toolbar{margin:14px 0;gap:9px}.navigation button,.btn{padding:0 9px;font-size:12px;height:34px}.device{font-size:1.44cqw;aspect-ratio:167/84}.lcd-reading strong{font-size:3.6em}.lcd-header{font-size:.85em}.lcd-setting{font-size:.95em}.history{padding:12px}.stats{grid-template-columns:repeat(2,1fr);gap:12px}.stats>div:nth-child(3){border:0}.stats span{font-size:12px}.chartHead .actions{margin-left:0}.history canvas{height:150px}}
+.control-editor{margin-top:12px}.control-editor p{margin:8px 0;color:var(--muted)}.control-fields{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:8px}.control-fields label{display:grid;gap:4px}.control-fields input{max-width:118px;width:100%;font:inherit;border:1px solid var(--line);border-radius:8px;background:var(--sub);color:var(--text);padding:8px}.device [role=button]{cursor:pointer}.device [role=button]:focus-visible{outline:2px solid #1262cf;outline-offset:2px}.device [role=button][aria-disabled=true]{cursor:default}
+.stats svg{color:var(--blue)}.icon{display:inline-flex;align-items:center;justify-content:center}.icon svg{width:20px;height:20px}.times button svg{width:18px;height:18px}.quick-times{gap:3px}.quick-times button{white-space:nowrap}@media(max-width:720px){.quick-times{display:none}}
+:root[data-theme=light] .connection.good{color:#08724f;background:#e6f7ef}:root[data-theme=light] .connection{border-color:transparent}.chartHead h2{white-space:nowrap}
+#longRange{display:none}
+@media(min-width:721px){#longRange{display:inline-block}#range{display:none}}
+@media(max-width:440px){header .bar{gap:4px}header .model{display:none}header .icon{width:29px;padding:3px}header .logo{font-size:17px}header .logo svg{width:26px;margin-right:2px}}
+.auth-form{display:grid;gap:8px;margin:12px 0 16px}.auth-form label{display:grid;gap:4px}.auth-form input,#newKey{font:inherit;background:var(--sub);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;width:100%}.auth-form button{justify-self:start}#keyList p{display:flex;justify-content:space-between;align-items:center;gap:8px;overflow-wrap:anywhere}#authDialog{max-height:90vh;overflow:auto}#authDialog h2{margin-top:12px}#authDialog h2:first-child{margin-top:0}
+</style>
+</head>
+<body>
+<header><div class="wrap bar"><div class="logo"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1466dc"/><path d="M5 17h5l4-10 5 18 3-10h5" stroke="white" fill="none" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>RIDEN <span>Link</span></div><span class="model">RD6006</span><button class="connection" id="connection" role="status">Připojuji</button><button id="authOpen" type="button" hidden>Správce</button><button id="desktopOpen" hidden type="button">Připojení</button><button class="icon" id="theme" type="button" aria-label="Změnit vzhled" title="Změnit vzhled"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0 M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1.5 1.5 M17.5 17.5 19 19 M5 19l1.5-1.5 M17.5 6.5 19 5"/></svg></button><button class="icon" id="help" type="button" aria-label="Informace a nápověda"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M12 17v.1 M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14 M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0"/></svg></button></div></header>
+<main class="wrap"><div class="toolbar"><nav class="navigation toggle" aria-label="Zobrazení"><button id="nav-instrument" aria-current="page"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M3 5h18v14H3z M6 9h8v6H6z M17.5 10v.4 M17.5 14v.4"/></svg>Přístroj</button><button id="nav-panel"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M3 4h18v13H3z M8 21h8 M12 17v4 M7 12l3-3 3 2 4-4"/></svg>Pracovní plocha</button><button id="nav-graphs" hidden>Grafy</button><button id="nav-stats" hidden>Statistiky</button><button id="nav-diagnostics" hidden>Diagnostika</button></nav><div class="actions"><button class="btn" type="button" id="hold" aria-pressed="false"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M7 5h3v14H7z M14 5h3v14h-3z"/></svg>Pozastavit</button><button class="btn blue" id="export" disabled><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3v12 M7 10l5 5 5-5 M4 15v5h16v-5"/></svg>Export CSV</button></div></div>
+<section id="view-instrument" aria-label="Přístroj"><div class="instrument-stage"><div class="device" aria-label="Grafické znázornění čelního panelu RIDEN RD6006"><div class="device-head" aria-hidden="true"><div class="device-brand">RIDEN <b>RD6006</b></div><div class="device-rating">DC POWER SUPPLY</div></div>
+<div class="device-main"><section class="lcd-bezel" aria-label="Displej přístroje"><div class="lcd"><div class="lcd-header"><b>RD6006</b><span id="lcdSource" class="lcd-origin">ČEKÁM</span></div><div class="lcd-body"><div class="lcd-measurements"><div class="lcd-reading lcd-voltage" aria-label="Výstupní napětí"><strong id="lcdVoltage">—</strong><span>V</span></div><div class="lcd-reading lcd-current" aria-label="Výstupní proud"><strong id="lcdCurrent">—</strong><span>A</span></div><div class="lcd-reading lcd-power" aria-label="Výstupní výkon"><strong id="lcdPower">—</strong><span>W</span></div></div><div class="lcd-settings"><div class="lcd-setting"><span>U-IN</span><strong id="lcdInput">—</strong></div><div class="lcd-setting"><span>U-SET</span><strong id="lcdSetV">—</strong></div><div class="lcd-setting"><span>I-SET</span><strong id="lcdSetI">—</strong></div><div class="lcd-setting"><span>TEMP</span><strong id="lcdTemp">—</strong></div></div></div><div class="lcd-footer"><b id="lcdOutput" class="lcd-indicator">—</b><b id="lcdMode" class="lcd-indicator">—</b><b id="lcdProtection" class="lcd-indicator">—</b><span class="lcd-muted" id="lcdAge">—</span></div></div></section>
+<div class="keypad" id="deviceKeypad"><div class="device-key" id="keyDigit7"><span class="primary">7</span><span class="alt">M7</span></div><div class="device-key" id="keyDigit8"><span class="primary">8</span><span class="alt">M8</span></div><div class="device-key" id="keyDigit9"><span class="primary">9</span><span class="alt">M9</span></div><div class="device-key" id="keyDigit4"><span class="primary">4</span><span class="alt">M4</span></div><div class="device-key" id="keyDigit5"><span class="primary">5</span><span class="alt">M5</span></div><div class="device-key" id="keyDigit6"><span class="primary">6</span><span class="alt">M6</span></div><div class="device-key" id="keyDigit1"><span class="primary">1</span><span class="alt">M1</span></div><div class="device-key" id="keyDigit2"><span class="primary">2</span><span class="alt">M2</span></div><div class="device-key" id="keyDigit3"><span class="primary">3</span><span class="alt">M3</span></div><div class="device-key" id="keyDigit0"><span class="primary">0</span><span class="alt">MENU</span></div><div class="device-key" id="keyDigitDot"><span class="primary">.</span><span class="alt">LOCK</span></div><div class="device-key" id="keyBack"><span class="primary">◀ ▶</span><span class="alt"></span></div></div><div class="device-control" id="deviceControls"><div class="device-key device-direction" id="keyUp">▲</div><div class="encoder" id="keyEncoder"></div><div class="device-key device-direction" id="keyDown">▼</div><div class="device-key device-direction" id="keyEnter">ENTER</div><div class="device-output-key" id="deviceOutputKey"><span>ON/OFF</span><b id="deviceOutputText">—</b></div></div></div>
+<div class="device-bottom"><div class="device-functions"><div class="device-power"><span>⏻</span></div><div class="device-key">SHIFT</div><div class="device-key">MEM</div><div class="device-key" id="keyI"><span>I-SET</span><span class="alt">OCP</span></div><div class="device-key" id="keyV"><span>V-SET</span><span class="alt">OVP</span></div></div><div class="device-usb"><div class="device-usb-slot"></div><span>USB</span></div><div class="device-terminals"><div class="binding black"><div class="post"></div><span>−</span></div><div class="binding green"><div class="post"></div><span>BAT+</span></div><div class="binding red"><div class="post"></div><span>+</span></div></div></div></div></div>
+<div class="device-caption" id="controlCaption">Virtuální panel · pouze odečet z API</div>
+<div class="instrument-mobile" aria-label="Zvětšené hodnoty"><div class="card mobile-v"><small>Napětí [V]</small><strong id="mobileVoltage">—</strong></div><div class="card mobile-i"><small>Proud [A]</small><strong id="mobileCurrent">—</strong></div><div class="card"><small>Výkon [W]</small><strong id="mobilePower">—</strong></div></div>
+</section>
+<section id="view-panel" aria-label="Pracovní plocha" hidden><div class="view-heading"><h2>Pracovní plocha</h2><small>Živé hodnoty a stav laboratorního zdroje.</small></div>
+<div class="grid" aria-label="Aktuální měření">
+<article class="card metric voltage"><div class="label">Napětí výstupu</div><div class="value"><b id="voltage">—</b><span>V</span></div><div class="target">Nastaveno <b id="setVoltage">—</b></div></article>
+<article class="card metric current"><div class="label">Proud výstupu</div><div class="value"><b id="current">—</b><span>A</span></div><div class="target">Nastaveno <b id="setCurrent">—</b></div></article>
+<article class="card metric"><div class="label">Výkon</div><div class="value"><b id="power">—</b><span>W</span></div><div class="target">Režim <b id="mode">—</b></div></article>
+</div>
+<div class="section-title"><h2>Stav zdroje</h2></div>
+<section class="details" aria-label="Stav zdroje"><div class="card detail"><span>Výstup</span><strong id="output">—</strong></div><div class="card detail"><span>Ochrany</span><strong id="protection">—</strong></div><div class="card detail"><span>Vstupní napětí</span><strong id="input">—</strong></div><div class="card detail"><span>Vnitřní teplota</span><strong id="temperature">—</strong></div><div class="card detail"><span>Externí teplota</span><strong id="externalTemperature">—</strong></div><div class="card detail"><span>Regulace</span><strong id="regulation">—</strong></div></section>
+</section>
+<section id="view-graphs" aria-label="Grafy" hidden></section><section id="controlEditor" class="card control-editor" hidden aria-label="Ovládání zdroje"><h2 id="controlTitle">Ovládání zdroje</h2><p id="controlMessage" role="status">Čekám na ověření dat.</p><div class="control-fields"><label>Napětí [V] <input id="editVoltage" type="number" step=".01" min="0" inputmode="decimal"></label><label>Proud [A] <input id="editCurrent" type="number" step=".001" min="0" inputmode="decimal"></label><button id="controlSet" class="btn">Potvrdit U / I</button><button id="controlCancel" class="btn">Zrušit změnu</button><button id="controlOn" class="btn blue">ON · zapnout</button><button id="controlOff" class="btn">OFF · vypnout</button></div><button id="controlReconcile" class="btn" hidden>Ověřit stav</button><small id="controlLimits"></small></section><div id="sharedHistory">
+<div class="stats" aria-label="Statistiky vybraného časového okna"><div><span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M5 6l14 12 M10 18h9V9"/></svg>Minimum</span><b id="windowMin">—</b></div><div><span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M5 18L19 6 M10 6h9v9"/></svg>Maximum</span><b id="windowMax">—</b></div><div><span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M3 12h18 M12 5v.1 M12 19v.1"/></svg>Průměr</span><b id="windowAvg">—</b></div><div><span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M2 17c7 0 5-11 10-11s3 11 10 11 M3 20h18"/></svg>Směr. odchylka</span><b id="windowSd">—</b></div></div>
+<section class="card history"><div class="chartHead"><h2>Průběh měření</h2><small id="historyInfo">Zatím žádná platná měření.</small><div class="actions"><select id="channel" aria-label="Veličina"><option value="voltage_v">Napětí</option><option value="current_a">Proud</option><option value="power_w">Výkon</option><option value="all">U / I / P</option></select><div class="times quick-times" aria-label="Rychlá volba období"><button id="quick10" type="button" aria-pressed="false">10 s</button><button id="quick30" type="button" aria-pressed="false">30 s</button><button id="quick60" type="button" aria-pressed="true">60 s</button></div><select id="longRange" aria-label="Delší období"><option value="" disabled selected>Další</option><option value="300">5 min</option><option value="900">15 min</option><option value="3600">1 h</option></select><select id="range" aria-label="Období"><option value="10">10 s</option><option value="30">30 s</option><option value="60" selected>60 s</option><option value="300">5 min</option><option value="900">15 min</option><option value="3600">1 h</option></select><div class="times"><button id="showGraph" aria-label="Graf" aria-pressed="true"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M3 4v16h18 M6 15l4-6 4 3 6-7"/></svg></button><button id="showTable" aria-label="Tabulka" aria-pressed="false"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M3 4h18v16H3z M3 10h18 M3 15h18 M9 4v16"/></svg></button></div></div></div><div id="charts"><div id="chartV"><div class="chart-title"><span>Napětí [V]</span><small id="voltageRange">—</small></div><canvas id="voltageChart" aria-label="Historie napětí" role="img"></canvas></div><div id="chartI" hidden><div class="chart-title"><span>Proud [A]</span><small id="currentRange">—</small></div><canvas id="currentChart" aria-label="Historie proudu" role="img"></canvas></div><div id="chartP" hidden><div class="chart-title power"><span>Výkon [W]</span><small id="powerRange">—</small></div><canvas id="powerChart" aria-label="Historie výkonu" role="img"></canvas></div></div><div id="historyTableWrap" class="history-table" hidden><table class="table"><thead><tr><th>Čas</th><th>U [V]</th><th>I [A]</th><th>P [W]</th><th>Zdroj</th></tr></thead><tbody id="historyRows"></tbody></table></div></section></div>
+<div id="instrumentDetails"><div class="instrument-facts" aria-label="Podrobnosti měření"><div class="card detail"><span>Výstup</span><strong id="instOutput">—</strong></div><div class="card detail"><span>Regulace</span><strong id="instMode">—</strong></div><div class="card detail"><span>Ochrany</span><strong id="instProtection">—</strong></div><div class="card detail"><span>Nastavené napětí</span><strong id="instSetV">—</strong></div><div class="card detail"><span>Nastavený proud</span><strong id="instSetI">—</strong></div><div class="card detail"><span>Externí čidlo</span><strong id="instExternalTemp">—</strong></div></div></div><section id="view-stats" aria-label="Statistiky" hidden><div class="view-heading"><h2>Statistiky zařízení</h2><small>Souhrn měření počítaný přímo v ESP. Není omezen otevřenou kartou.</small></div><p id="statsNotice" class="notice" role="status">Čekám na statistiky…</p>
+<div class="detail-grid"><div class="card summary"><div class="label">Energie</div><div class="value" id="statEnergy">—</div></div><div class="card summary"><div class="label">Náboj</div><div class="value" id="statCharge">—</div></div><div class="card summary"><div class="label">Doba zapnutí výstupu</div><div class="value" id="statOutputTime">—</div></div><div class="card summary"><div class="label">Platné vzorky</div><div class="value" id="statSamples">—</div></div><div class="card summary"><div class="label">Pokrytí měřením</div><div class="value" id="statCovered">—</div></div><div class="card summary"><div class="label">Mezery v měření</div><div class="value" id="statGaps">—</div></div></div>
+<div class="section-title"><h2>Minimum a maximum</h2></div><div class="card table-wrap"><table class="table"><thead><tr><th>Veličina</th><th>Minimum</th><th>Průměr</th><th>Maximum</th></tr></thead><tbody><tr><th>Napětí [V]</th><td id="statVmin">—</td><td id="statVavg">—</td><td id="statVmax">—</td></tr><tr><th>Proud [A]</th><td id="statImin">—</td><td id="statIavg">—</td><td id="statImax">—</td></tr><tr><th>Výkon [W]</th><td id="statPmin">—</td><td id="statPavg">—</td><td id="statPmax">—</td></tr></tbody></table></div>
+<div class="card info"><dl><div><dt>Změny výstupu</dt><dd id="statOutputChanges">—</dd></div><div><dt>Změny CV/CC</dt><dd id="statModeChanges">—</dd></div></dl></div></section>
+<section id="view-diagnostics" aria-label="Diagnostika" hidden><div class="view-heading"><h2>Diagnostika</h2><small>Stav systému, spojení a komunikační linky zdroje.</small></div><p id="diagNotice" class="notice" role="status">Čekám na diagnostiku…</p>
+<div class="detail-grid"><div class="card summary"><div class="label">Úspěšnost komunikace</div><div class="value" id="diagSuccess">—</div></div><div class="card summary"><div class="label">Chybné pokusy</div><div class="value" id="diagFailures">—</div></div><div class="card summary"><div class="label">Pořadí vzorku</div><div class="value" id="diagSequence">—</div></div></div>
+<div class="section-title"><h2>Komunikace RD6006</h2></div><div class="card info"><dl><div><dt>Rychlost UART</dt><dd id="diagBaud">—</dd></div><div><dt>Adresa Modbus</dt><dd id="diagUnit">—</dd></div><div><dt>Cyklus · poslední</dt><dd id="diagLastCycle">—</dd></div><div><dt>Cyklus · min / max</dt><dd id="diagCycleRange">—</dd></div><div><dt>Chyby CRC</dt><dd id="diagCrc">—</dd></div><div><dt>Vypršené časové limity</dt><dd id="diagTimeouts">—</dd></div><div><dt>Poslední chyba</dt><dd id="diagError">—</dd></div><div><dt>Stáří poslední chyby</dt><dd id="diagErrorAge">—</dd></div></dl></div>
+<div class="section-title"><h2>Informace o zařízení</h2></div><div class="card info"><dl><div><dt>Firmware RidenLink</dt><dd id="diagVersion">—</dd></div><div><dt>Doba provozu</dt><dd id="diagUptime">—</dd></div><div><dt>Příčina restartu</dt><dd id="diagReset">—</dd></div><div><dt>Volná paměť ESP</dt><dd id="diagHeap">—</dd></div><div><dt>Fragmentace paměti</dt><dd id="diagFragmentation">—</dd></div><div><dt>Největší volný blok</dt><dd id="diagBlock">—</dd></div><div><dt>Signál Wi-Fi</dt><dd id="diagRssi">—</dd></div><div><dt>Opakovaná spojení Wi-Fi</dt><dd id="diagReconnects">—</dd></div><div><dt>OTA rozhraní</dt><dd id="diagOta">—</dd></div><div><dt>Model zdroje · ID</dt><dd id="diagModel">—</dd></div><div><dt>Firmware zdroje · ID</dt><dd id="diagFirmware">—</dd></div><div><dt>Verze protokolu</dt><dd id="diagProtocol">—</dd></div></dl></div>
+<section id="desktopSettings" hidden><div class="section-title"><h2>Připojení desktopu</h2></div><form class="card desktop-config" id="desktopForm"><label>Adresa ESP <input id="desktopHost" autocomplete="off" placeholder="IPv4, např. 192.168.1.25"></label><label class="desktop-wide">API klíč <input id="desktopApiKey" type="password" autocomplete="off" placeholder="Volitelné"></label><label><input id="desktopForget" type="checkbox"> Odstranit uložený klíč</label><div class="checks desktop-wide"><label><input id="desktopDemo" type="checkbox"> Offline demo</label><label><input id="desktopPin" type="checkbox"> Vždy nahoře</label></div><div class="desktop-wide"><button id="desktopSave" type="submit">Uložit připojení</button></div><p class="notice desktop-wide" role="status" id="desktopMessage">Načítám připojení…</p></form></section><div class="section-title"><h2>Nastavení zobrazení</h2></div><div class="card settings"><label for="themeChoice">Vzhled<select id="themeChoice"><option value="system">Podle systému</option><option value="dark">Tmavý</option><option value="light">Světlý</option></select></label><small>Ukládá se pouze v tomto prohlížeči.</small></div></section>
+<div class="compact-status"><span id="source" class="tag warn">Zdroj neznámý</span><span id="sample">Čekám na první odpověď.</span><button id="statsOpen" class="btn">Statistiky ESP</button><button id="diagnosticsOpen" class="btn">Diagnostika</button></div>
+<dialog id="authDialog" class="help-dialog"><h2>Přístup správce</h2>
+<p id="authMessage" role="status">Načítám stav přihlášení…</p>
+<p id="defaultWarning" class="warn" hidden>Používáte výchozí heslo. Doporučujeme jej změnit.</p>
+<form id="loginForm" class="auth-form"><label>Heslo <input id="loginPassword" type="password" autocomplete="current-password" required></label><button type="submit">Přihlásit</button></form>
+<div id="adminSettings" hidden>
+<button id="logout" type="button">Odhlásit</button>
+<h2>Změna hesla</h2><form id="passwordForm" class="auth-form">
+<label>Současné heslo <input id="currentPassword" type="password" autocomplete="current-password" required></label>
+<label>Nové heslo <input id="newPassword" type="password" autocomplete="new-password" required></label>
+<button type="submit">Změnit heslo</button></form>
+<h2>API klíče</h2><form id="keyForm" class="auth-form"><label>Název <input id="keyName" required maxlength="32"></label><label>Oprávnění <select id="keyScope"><option value="read">Čtení</option><option value="write">Čtení a zápis</option></select></label><button type="submit">Vytvořit</button></form>
+<div id="newKeyBox" hidden><p>Klíč si zkopírujte nyní. Zobrazí se pouze jednou.</p><input id="newKey" readonly aria-label="Nový API klíč"><button id="hideKey" type="button">Skrýt klíč</button></div>
+<div id="keyList"></div></div><form method="dialog"><button class="btn">Zavřít</button></form></dialog>
+<dialog id="helpDialog" class="help-dialog"><h2>RIDEN Link · RD6006</h2><p>Přístroj zobrazuje stav zdroje, pracovní plocha podrobné hodnoty. Graf a tabulka používají vzorky za zvolené období. Pozastavení zmrazí zobrazená měření, spojení pokračuje. CSV obsahuje dostupné vzorky za poslední hodinu.</p><p>Příkazy vyžadují oprávnění a potvrzení. Veřejný panel zobrazuje stav. HTTP používejte v důvěryhodné LAN.</p><form method="dialog"><button class="btn">Zavřít</button></form></dialog>
+<footer class="technical"><span>Firmware <b id="version">—</b></span><span>Provoz <b id="uptime">—</b></span><span>Wi-Fi <b id="rssi">—</b></span><span>Volná paměť <b id="heap">—</b></span><span>OTA <b id="ota">—</b></span><span id="accessMode">Rozhraní pouze pro čtení · aktualizace 2 s</span></footer>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const sourceNames = {disabled:'UART neaktivní',simulator:'SIMULACE',uart:'UART · RD6006'};
+const numericFields = ['voltage_v','current_a','power_w','set_voltage_v','set_current_a','input_v','temperature_c','protection'];
+const history = [];
+const retentionMs = 3600000;
+const LIMIT = 1801;
+const measureFields = ['externalTemperature','regulation','voltage','current','power','setVoltage','setCurrent','mode','output','protection','input','temperature'];
+let lastSample = null;
+let lastSource = null;
+let gap = true;
+let lastSequence = null, lastUptime = null, lastFailures = null, connectionEpoch = 0;
+let receivedAt=0, controlBusy=false, draft=null, activeInput='editVoltage', replaceDigit=true, controlReady=false;
+let session=null, authBusy=false;
+const physicalKeys=['keyV','keyI','keyUp','keyDown','keyEnter','keyEncoder','keyBack','deviceOutputKey',...Array.from('0123456789',digit=>'keyDigit'+digit),'keyDigitDot'];
+function capabilities() {
+  const c=currentStatus?.control;
+  if(typeof window==='undefined'||authBusy||!currentStatus||!validMeasurement(currentStatus)||!c||typeof c.epoch!=='string'||!Number.isSafeInteger(c.revision)||!Number.isSafeInteger(c.request_id)||currentStatus.age_ms + Date.now()-receivedAt>4000) return null;
+  if(currentStatus.local_demo===true ? typeof window.ridenDesktop?.command!=='function'||currentStatus.source!=='simulator' : session?.can_write!==true) return null;
+  if(![c.max_voltage_mv,c.max_current_ma,c.max_power_mw].every(value=>Number.isSafeInteger(value)&&value>0))return null;
+  return c;
+}
+function resetDraft() {
+  draft=null; replaceDigit=true;
+  const m=currentStatus?.measurement;
+  $('editVoltage').value=m?m.set_voltage_v.toFixed(2):'';
+  $('editCurrent').value=m?m.set_current_a.toFixed(3):'';
+}
+function updateControl(){
+  const c=capabilities(), m=currentStatus?.measurement;
+  $('controlEditor').hidden=!c;
+  const demo=currentStatus?.local_demo===true;
+  setText('accessMode',c?(demo?'Ovládání místního dema':'Povolené ovládání zdroje')+' · aktualizace 2 s':session?.identity==='invalid'?'Neplatný API klíč · pouze čtení':'Rozhraní pouze pro čtení · aktualizace 2 s');
+  setText('controlTitle',demo?'Ovládání · místní demo':'Ovládání zdroje');
+  if(!c){draft=null;setText('controlCaption','Virtuální panel · pouze odečet z API');}
+  else{
+    setText('controlCaption',demo?'Virtuální panel · ovládání místního dema':'Virtuální panel · ovládání zdroje');
+    if(!draft&&!controlBusy)resetDraft();
+    if(draft&&(draft.epoch!==c.epoch||draft.revision!==c.revision))setText('controlMessage','Stav se mezitím změnil. Zrušte návrh a upravte nové hodnoty.');
+    else if(c.uncertain)setText('controlMessage','Výsledek posledního příkazu je nejasný. Ověřte stav; případně vypněte výstup.');
+    else if(!draft&&!controlBusy)setText('controlMessage',m.output?'Výstup je potvrzeně ON.':c.verified?'Výstup je OFF · nastavení potvrzeno.':'Výstup je OFF · nejprve potvrďte U / I.');
+    $('editVoltage').max=c.max_voltage_mv/1000; $('editCurrent').max=c.max_current_ma/1000;
+    setText('controlLimits',`Limity ${c.max_voltage_mv/1000} V · ${c.max_current_ma/1000} A · ${c.opp_disabled?"OPP vypnuta":(c.max_power_mw/1000)+" W"}`);
+  }
+  const editing=!!c&&c.setpoint===true&&!m.output&&!controlBusy&&!paused;
+  const conflict=draft&&c&&(draft.epoch!==c.epoch||draft.revision!==c.revision);
+  ['editVoltage','editCurrent'].forEach(id=>{$(id).disabled=!editing;});
+  $('controlSet').disabled=!editing||!!conflict;
+  $('controlCancel').disabled=!c||controlBusy;
+  $('controlOn').disabled=!c||c.enable!==true||c.verified!==true||m.output||controlBusy||paused||!!draft;
+  $('controlOff').disabled=!c||c.output!==true||controlBusy||paused;
+  $('controlReconcile').hidden=!c?.uncertain;
+  $('controlReconcile').disabled=!c?.uncertain||controlBusy||paused;
+  if(controlReady)physicalKeys.forEach(id=>{
+    const el=$(id), enabled=id==='deviceOutputKey'?(m?.output?!$('controlOff').disabled:!$('controlOn').disabled):editing;
+    if(c){el.setAttribute('role','button');el.setAttribute('tabindex',enabled?'0':'-1');el.setAttribute('aria-disabled',String(!enabled));}
+    else{el.removeAttribute('role');el.removeAttribute('tabindex');el.removeAttribute('aria-disabled');}
+  });
+}
+function editDraft(){
+  const c=capabilities();
+  if(!c||$('editVoltage').disabled)return false;
+  if(!draft)draft={epoch:c.epoch,revision:c.revision};
+  const u=Number($('editVoltage').value), i=Number($('editCurrent').value);
+  setText('controlMessage',`Návrh ${u} V · ${i} A · ${fmt(u*i,3)} W. Potvrďte změnu.`);
+  updateControl(); return true;
+}
+async function submitCommand(action){
+  const c=capabilities();
+  if(!c||controlBusy||paused||$('control'+action[0].toUpperCase()+action.slice(1)).disabled)return;
+  const command={epoch:action==='set'&&draft?draft.epoch:c.epoch,revision:action==='set'&&draft?draft.revision:c.revision,request_id:c.request_id,action,confirm:true};
+  const target=currentStatus.local_demo?'místního dema':'zdroje RD6006';
+  const m=currentStatus.measurement;
+  let message=action==='on'?'Zapnout výstup '+target+' při '+m.set_voltage_v+' V a '+m.set_current_a+' A?':action==='off'?'Vypnout výstup '+target+'?':'Ověřit aktuální stav '+target+'?';
+  if(action==='on')Object.assign(command,{voltage_mv:Math.round(m.set_voltage_v*1000),current_ma:Math.round(m.set_current_a*1000)});
+  if(action==='set'){
+    const u=$('editVoltage'), i=$('editCurrent');
+    if(!u.value||!i.value||!u.checkValidity()||!i.checkValidity()||Number(u.value)*Number(i.value)*1000>c.max_power_mw){setText('controlMessage','Zkontrolujte rozsah, krok a výkon.');return;}
+    Object.assign(command,{voltage_mv:Math.round(Number(u.value)*1000),current_ma:Math.round(Number(i.value)*1000)});
+    message=`Potvrdit ${u.value} V a ${i.value} A na ${target}?`;
+  }
+  if(!window.confirm(message))return;
+  controlBusy=true;connectionEpoch++;updateControl();
+  const epoch=connectionEpoch;
+  try {
+    const status=window.ridenDesktop?await window.ridenDesktop.command(command):await apiMutation(action==='set'?'/api/v1/setpoint':'/api/v1/output','PUT',command);
+    if(epoch!==connectionEpoch)return;
+    draft=null;applyStatus(status);
+  } catch(error){
+    if(epoch!==connectionEpoch)return;
+    currentStatus=null;receivedAt=0;
+    draft=null;offline(error.message||'Příkaz nebyl potvrzen. Čekám na nový odečet.');
+  } finally {controlBusy=false;updateControl();}
+}
+function setupControl(){
+  controlReady=true;
+  $('editVoltage').addEventListener('input',editDraft);$('editCurrent').addEventListener('input',editDraft);
+  ['editVoltage','editCurrent'].forEach(id=>$(id).addEventListener('focus',()=>{activeInput=id;replaceDigit=true;}));
+  $('controlCancel').addEventListener('click',()=>{resetDraft();updateControl();});
+  ['set','on','off','reconcile'].forEach(action=>$('control'+action[0].toUpperCase()+action.slice(1)).addEventListener('click',()=>submitCommand(action)));
+  function step(direction){const input=$(activeInput);if(input.disabled)return;direction>0?input.stepUp():input.stepDown();editDraft();}
+  function press(id){
+    if($(id).getAttribute('aria-disabled')!=='false')return;
+    if(id==='deviceOutputKey'){submitCommand(currentStatus.measurement.output?'off':'on');return;}
+    if(id==='keyV'||id==='keyI'){activeInput=id==='keyV'?'editVoltage':'editCurrent';$(activeInput).focus();replaceDigit=true;return;}
+    if(id==='keyEnter'){submitCommand('set');return;}
+    if(id==='keyUp'||id==='keyDown'||id==='keyEncoder'){step(id==='keyDown'?-1:1);return;}
+    const input=$(activeInput), digit=id==='keyDigitDot'?'.':id.slice(-1);
+    if(id==='keyBack'){digitBuffer=input.value.slice(0,-1);input.value=digitBuffer;}else{
+      // Number inputs normalize trailing decimal points. Keep the editing buffer until a digit follows.
+      if(replaceDigit||!draft)digitBuffer=''; digitBuffer+=digit;input.value=digitBuffer;replaceDigit=false;
+    }
+    editDraft();
+  }
+  let digitBuffer='';
+  physicalKeys.forEach(id=>{const el=$(id);el.addEventListener('click',()=>press(id));el.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();press(id);}else if(event.key==='ArrowUp'||event.key==='ArrowDown'){event.preventDefault();step(event.key==='ArrowUp'?1:-1);}});});
+  $('keyEncoder').addEventListener('wheel',event=>{if(!capabilities()||$('editVoltage').disabled)return;event.preventDefault();step(event.deltaY<0?1:-1);},{passive:false});
+  window.addEventListener('keydown',event=>{
+    if(!capabilities()||$('authDialog').open||$('helpDialog').open||event.target.matches('input,button,select,textarea')||event.ctrlKey||event.metaKey||event.altKey)return;
+    if(/^[0-9.]$/.test(event.key)){event.preventDefault();press(event.key==='.'?'keyDigitDot':'keyDigit'+event.key);}
+    else if(event.key==='ArrowUp'||event.key==='ArrowDown'){event.preventDefault();step(event.key==='ArrowUp'?1:-1);}
+    else if(event.key==='Escape'){resetDraft();updateControl();}
+  });
+  setInterval(updateControl,500);
+}
+let paused=false, frozenAt=null, showingTable=false;
+let activeView = 'instrument', currentStatus = null, supplementBusy = false, supplementEpoch = 0, lastSupplement = 0;
+const views = ['instrument','panel','graphs','stats','diagnostics'];
+const protectionNames = ['Bez aktivní ochrany','OVP','OCP','OTP','OPP','ORP','UVP','UCP','IUVP'];
+const statFields = ['statEnergy','statCharge','statOutputTime','statSamples','statCovered','statGaps','statVmin','statVavg','statVmax','statImin','statIavg','statImax','statPmin','statPavg','statPmax','statOutputChanges','statModeChanges'];
+const diagFields = ['diagSuccess','diagFailures','diagSequence','diagBaud','diagUnit','diagLastCycle','diagCycleRange','diagCrc','diagTimeouts','diagError','diagErrorAge','diagVersion','diagUptime','diagReset','diagHeap','diagFragmentation','diagBlock','diagRssi','diagReconnects','diagOta','diagModel','diagFirmware','diagProtocol'];
+const finite = value => typeof value === 'number' && Number.isFinite(value);
+const fmt = (n, decimals = 0) => n.toLocaleString('cs-CZ',{minimumFractionDigits:decimals,maximumFractionDigits:decimals});
+function put(id, value, kind = '') { const el = $(id); el.textContent = value; el.className = id === 'source' ? `tag ${kind}` : id==='connection' ? `connection ${kind}` : kind; }
+function setText(id, value) { $(id).textContent = value; }
+function validMeasurement(status) {
+  const m = status.measurement;
+  return status.valid === true && ['simulator','uart'].includes(status.source) && finite(status.age_ms) && status.age_ms >= 0 && !!m && numericFields.every(key => finite(m[key])) && ['CV','CC'].includes(m.mode) && typeof m.output === 'boolean';
+}
+function blankMeasurements() { measureFields.forEach(id => put(id,'—')); }
+function renderInstrument(status) {
+  const valid = status && validMeasurement(status);
+  const m = valid ? status.measurement : null;
+  const origin = !status ? 'BEZ SPOJENÍ' : status.local_demo ? 'MÍSTNÍ DEMO' : status.source==='simulator' ? 'SIMULACE' : status.source==='disabled' ? 'UART NEAKTIVNÍ' : valid ? 'UART · LIVE' : 'UART · NEPLATNÉ';
+  const sourceClass = status?.source==='simulator' ? ' demo' : valid ? ' live' : '';
+  $('lcdSource').className='lcd-origin'+sourceClass;
+  setText('lcdSource',origin);
+  const display=(value,decimal,suffix='')=>finite(value)?value.toFixed(decimal)+suffix:'—';
+  setText('lcdVoltage',display(m?.voltage_v,2)); setText('lcdCurrent',display(m?.current_a,3)); setText('lcdPower',display(m?.power_w,2));
+  setText('lcdInput',display(m?.input_v,2,'V')); setText('lcdSetV',display(m?.set_voltage_v,2,'V')); setText('lcdSetI',display(m?.set_current_a,3,'A')); setText('lcdTemp',display(m?.temperature_c,1,'°C'));
+  const output=m?m.output?'ON':'OFF':'—';
+  const outputClass=m?m.output?' on':' off':'';
+  setText('lcdOutput',output); $('lcdOutput').className='lcd-indicator'+outputClass;
+  setText('deviceOutputText',output); $('deviceOutputKey').className='device-output-key'+outputClass;
+  setText('lcdMode',m?.mode || '—');
+  const protection=m?m.protection===0?'OK':status.protocol_raw===8&&protectionNames[m.protection]?protectionNames[m.protection]:'KÓD '+m.protection:'—';
+  setText('lcdProtection',protection); $('lcdProtection').className='lcd-indicator'+(m?m.protection===0?' normal':' alarm':'');
+  setText('lcdAge',valid?`${fmt(status.age_ms/1000,1)} s`:'—');
+  setText('mobileVoltage',readNumber(m?.voltage_v,2)); setText('mobileCurrent',readNumber(m?.current_a,3)); setText('mobilePower',readNumber(m?.power_w,2));
+  put('instOutput',m?(m.output?'Zapnuto':'Vypnuto'):'—',m?.output?'good':'');
+  setText('instMode',m?(m.mode==='CV'?'CV · stabilizace napětí':'CC · stabilizace proudu'):'—');
+  put('instProtection',m?(m.protection===0?protectionNames[0]:status.protocol_raw===8&&protectionNames[m.protection]?`${protectionNames[m.protection]} · kód ${m.protection}`:`Aktivní · kód ${m.protection}`):'—',m?m.protection===0?'good':'warn':'');
+  setText('instSetV',readNumber(m?.set_voltage_v,2,' V')); setText('instSetI',readNumber(m?.set_current_a,3,' A'));
+  setText('instExternalTemp',!m?'—':finite(m.external_temperature_c)?readNumber(m.external_temperature_c,1,' °C'):'Nedostupné');
+}
+function readNumber(value, decimals=0, suffix='') { return finite(value) ? fmt(value,decimals)+suffix : '—'; }
+function readText(value) { return typeof value === 'string' && value.length ? value : finite(value) ? fmt(value) : '—'; }
+function readTime(ms) { return finite(ms) ? (ms < 60000 ? `${fmt(ms/1000,1)} s` : duration(ms/1000)) : '—'; }
+function clearDeviceStatus() { ['version','uptime','rssi','heap','ota'].forEach(id => setText(id,'—')); }
+function duration(s) {
+  const days = Math.floor(s/86400), hours = Math.floor(s/3600)%24, mins = Math.floor(s/60)%60;
+  return `${days ? days+' d ' : ''}${hours} h ${mins} min`;
+}
+function trim(now) {
+  while (history.length && (history[0].time < now-retentionMs || history.length > LIMIT)) history.shift();
+}
+function record(status, now) {
+  const time = now - status.age_ms;
+  const m = status.measurement;
+  if (lastSource !== status.source || (lastSample !== null && time - lastSample > 5000) || (finite(status.uptime_s) && lastUptime !== null && status.uptime_s < lastUptime)) gap = true;
+  if (!gap && finite(status.failures) && lastFailures !== null && status.failures > lastFailures) gap = true;
+  if (!gap && finite(status.sequence) && lastSequence === status.sequence) return;
+  // Repeated fetches can observe the same underlying sample. Tolerate small clock jitter.
+  if (!gap && !finite(status.sequence) && time-lastSample < 500) return;
+  history.push({time, source:status.source, gap, ...m});
+  gap = false;
+  lastSource = status.source;
+  lastSample = time;
+  lastSequence = finite(status.sequence) ? status.sequence : null;
+  lastUptime = finite(status.uptime_s) ? status.uptime_s : null;
+  lastFailures = finite(status.failures) ? status.failures : null;
+  trim(now);
+}
+function applyStatus(status, now = Date.now()) {
+  if (!status || !Object.hasOwn(sourceNames,status.source)) throw new Error('Neplatná odpověď API');
+  if (currentStatus && (currentStatus.source !== status.source || (finite(status.uptime_s) && finite(currentStatus.uptime_s) && status.uptime_s < currentStatus.uptime_s))) invalidateSupplement('Zdroj dat se změnil nebo byl restartován.');
+  currentStatus = status;
+  receivedAt=now;
+  updateControl();
+  if(paused && validMeasurement(status)){record(status,now);return;}
+  renderInstrument(status);
+  put('source',status.local_demo?'MÍSTNÍ DEMO':sourceNames[status.source],status.source === 'uart' ? 'good' : 'warn');
+  setText('version',typeof status.version === 'string' ? status.version : '—');
+  setText('uptime',finite(status.uptime_s) ? duration(status.uptime_s) : '—');
+  setText('rssi',finite(status.rssi_dbm) ? `${fmt(status.rssi_dbm)} dBm` : '—');
+  setText('heap',finite(status.heap_free) ? `${fmt(status.heap_free/1024,1)} KiB` : '—');
+  setText('ota',status.ota_ready === true ? 'Připraveno' : status.ota_ready === false ? 'Nepřipraveno' : '—');
+  if (!validMeasurement(status)) {
+    gap = true;
+    blankMeasurements();
+    put('connection',status.local_demo?'Místní demo · měření neplatné':status.source === 'disabled' ? 'ESP online · UART neaktivní' : 'ESP online · měření neplatné','warn');
+    setText('sample',finite(status.age_ms) ? `Neplatný vzorek · stáří ${fmt(status.age_ms/1000,1)} s` : 'Žádný platný vzorek k zobrazení.');
+    redraw(now);
+    return;
+  }
+  const m = status.measurement;
+  put('connection',status.local_demo?'Místní demo · simulovaná data':status.source === 'simulator' ? 'ESP online · simulovaná data' : 'Připojeno','good');
+  setText('sample',`Stáří vzorku ${fmt(status.age_ms/1000,1)} s · ${new Date(now).toLocaleTimeString('cs-CZ')}`);
+  put('voltage',fmt(m.voltage_v,2)); put('current',fmt(m.current_a,3)); put('power',fmt(m.power_w,2));
+  put('setVoltage',`${fmt(m.set_voltage_v,2)} V`); put('setCurrent',`${fmt(m.set_current_a,3)} A`);
+  put('mode',m.mode); put('regulation',m.mode === 'CV' ? 'CV · stabilizace napětí' : 'CC · stabilizace proudu'); put('output',m.output ? 'Zapnuto' : 'Vypnuto',m.output ? 'good' : '');
+  put('protection',m.protection === 0 ? protectionNames[0] : status.protocol_raw === 8 && protectionNames[m.protection] ? `${protectionNames[m.protection]} · kód ${m.protection}` : `Aktivní · kód ${m.protection}`,m.protection === 0 ? 'good' : 'warn');
+  put('input',`${fmt(m.input_v,2)} V`); put('temperature',`${fmt(m.temperature_c,1)} °C`); put('externalTemperature', finite(m.external_temperature_c) ? `${fmt(m.external_temperature_c,1)} °C` : 'Nedostupná');
+  record(status,now); redraw(now);
+}
+function offline(message, now = Date.now()) {
+  gap = true;
+  currentStatus = null; if(session)renderSession(null); updateControl(); invalidateSupplement('ESP není dostupné.');
+  blankMeasurements(); renderInstrument(null); clearDeviceStatus();
+  put('connection','ESP nedostupné','bad'); put('source','STAV NEOVĚŘEN','warn');
+  setText('sample',message); redraw(now);
+}
+function windowSamples(now, seconds) { return history.filter(s => s.time >= now - seconds*1000 && s.time <= now); }
+function drawChart(id, rangeId, samples, field, now, seconds, unit, decimals, colorVar) {
+  const canvas = $(id), w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return;
+  const ratio = window.devicePixelRatio || 1;
+  canvas.width = Math.round(w*ratio); canvas.height = Math.round(h*ratio);
+  const ctx=canvas.getContext('2d'); ctx.scale(ratio,ratio);
+  const styles=getComputedStyle(document.documentElement);
+  const color=styles.getPropertyValue(colorVar).trim(), muted=styles.getPropertyValue('--muted').trim(), line=styles.getPropertyValue('--line').trim();
+  const left=49,right=9,top=11,bottom=25,plotWidth=w-left-right,plotHeight=h-top-bottom;
+  const values=samples.map(p=>p[field]);
+  const min=values.length ? Math.min(...values) : 0, max=values.length ? Math.max(...values) : 1;
+  const pad=Math.max((max-min)*.1,10**(-decimals),Math.abs(max)*.02);
+  const low=min-pad, high=Math.max(max+pad,low+pad*2);
+  const x = t=>left+((t-(now-seconds*1000))/(seconds*1000))*plotWidth;
+  const y = v=>top+(high-v)/(high-low)*plotHeight;
+  ctx.font='11px system-ui'; ctx.fillStyle=muted; ctx.strokeStyle=line; ctx.lineWidth=1;
+  ctx.textAlign='right';ctx.setLineDash([3,4]);
+  for(let i=0;i<=3;i++) {
+    const yy=top+i*plotHeight/3;
+    ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(w-right,yy);ctx.stroke();
+    ctx.fillText(fmt(high-(high-low)*i/3,decimals),left-6,yy+4);
+  }
+  ctx.textAlign='center';
+  const ticks=w<450?3:6;
+  for(let i=0;i<=ticks;i++){
+    const xx=left+i*plotWidth/ticks;
+    ctx.beginPath();ctx.moveTo(xx,top);ctx.lineTo(xx,top+plotHeight);ctx.stroke();
+    ctx.textAlign=i===0?'left':i===ticks?'right':'center';
+    ctx.fillText(i===ticks?'nyní':seconds>=300?'-'+Math.round(seconds*(ticks-i)/ticks/60)+' min':'-'+Math.round(seconds*(ticks-i)/ticks)+' s',xx,h-4);
+  }
+  ctx.setLineDash([]);
+  setText(rangeId,values.length ? `${fmt(min,decimals)} – ${fmt(max,decimals)} ${unit}` : '—');
+  if (!values.length) {ctx.textAlign='center';ctx.fillText('Bez platných měření',left+plotWidth/2,top+plotHeight/2);return;}
+  ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=2;ctx.lineJoin='round';
+  for(let i=0;i<samples.length;i++) {
+    const p=samples[i], previous=samples[i-1];
+    ctx.setLineDash(p.source==='simulator' ? [4,4] : []);
+    if(previous && !p.gap && previous.source===p.source) {ctx.beginPath();ctx.moveTo(x(previous.time),y(previous[field]));ctx.lineTo(x(p.time),y(p[field]));ctx.stroke();}
+    else {ctx.beginPath();ctx.arc(x(p.time),y(p[field]),2,0,Math.PI*2);ctx.fill();}
+  }
+}
+function redraw(now = Date.now()) {
+  trim(now);
+  if(paused && frozenAt)now=frozenAt;
+  const seconds=Number($('range').value), samples=windowSamples(now,seconds);
+  const channel=$('channel').value||'voltage_v';
+  const field=channel==='all'?'voltage_v':channel, decimals=field==='current_a'?3:2, unit=field==='current_a'?'A':field==='power_w'?'W':'V';
+  const values=samples.map(p=>p[field]), avg=values.length?values.reduce((sum,v)=>sum+v,0)/values.length:0;
+  [Math.min(...values),Math.max(...values),avg,Math.sqrt(values.reduce((sum,v)=>sum+(v-avg)**2,0)/values.length)].forEach((value,i)=>setText(['windowMin','windowMax','windowAvg','windowSd'][i],values.length?fmt(value,decimals)+' '+unit:'—'));
+  [['chartV','voltage_v'],['chartI','current_a'],['chartP','power_w']].forEach(([id,key])=>{$(id).hidden=channel!=='all'&&channel!==key;});
+  if(showingTable)$('historyRows').innerHTML=samples.slice(-200).reverse().map(p=>'<tr><td>'+new Date(p.time).toLocaleTimeString('cs-CZ')+'</td><td>'+fmt(p.voltage_v,2)+'</td><td>'+fmt(p.current_a,3)+'</td><td>'+fmt(p.power_w,2)+'</td><td>'+sourceNames[p.source]+'</td></tr>').join('');
+
+  drawChart('voltageChart','voltageRange',samples,'voltage_v',now,seconds,'V',2,'--voltage');
+  drawChart('currentChart','currentRange',samples,'current_a',now,seconds,'A',3,'--current');
+  drawChart('powerChart','powerRange',samples,'power_w',now,seconds,'W',2,'--good');
+  const sim=samples.filter(p=>p.source==='simulator').length, real=samples.length-sim;
+  setText('historyInfo',samples.length ? `${samples.length} vzorků · UART: ${real} · simulace: ${sim} (čárkovaně)` : 'Zatím žádná platná měření v tomto období.');
+  $('export').disabled=!history.length;
+}
+function csv(rows) {
+  const columns=['time_utc','source','gap',...numericFields,'mode','output','external_temperature_c'];
+  return [columns.join(','),...rows.map(row=>[new Date(row.time).toISOString(),row.source,row.gap?1:0,...numericFields.map(key=>row[key]),row.mode,row.output?1:0,finite(row.external_temperature_c)?row.external_temperature_c:''].join(','))].join('\r\n')+'\r\n';
+}
+function exportHistory() {
+  trim(Date.now());
+  if (!history.length) return;
+  const url=URL.createObjectURL(new Blob([csv(history)],{type:'text/csv;charset=utf-8'}));
+  const a=document.createElement('a');a.href=url;a.download='ridenlink-'+new Date().toISOString().replace(/[:.]/g,'-')+'.csv';a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function clearSupplement(view, message) {
+  const diagnostics = view === 'diagnostics';
+  (diagnostics ? diagFields : statFields).forEach(id => setText(id,'—'));
+  setText(diagnostics ? 'diagNotice' : 'statsNotice',message);
+}
+function invalidateSupplement(message) {
+  supplementEpoch++;
+  lastSupplement=0;
+  clearSupplement('stats',message);
+  clearSupplement('diagnostics',message);
+}
+function renderStatistics(stats, now = Date.now()) {
+  if (!stats || !Object.hasOwn(sourceNames,stats.source) || !currentStatus || stats.source !== currentStatus.source) throw new Error('Zdroj statistik neodpovídá měření.');
+  const values = {
+    statEnergy:readNumber(stats.energy_wh,3,' Wh'),statCharge:readNumber(stats.charge_ah,3,' Ah'),statOutputTime:readTime(stats.output_ms),
+    statSamples:readNumber(stats.samples),statCovered:readTime(stats.covered_ms),statGaps:readNumber(stats.gaps),
+    statOutputChanges:readNumber(stats.output_changes),statModeChanges:readNumber(stats.mode_changes)
+  };
+  [['V','voltage_v',2],['I','current_a',3],['P','power_w',2]].forEach(([prefix,field,decimals])=>{
+    ['min','avg','max'].forEach(key=>{values['stat'+prefix+key]=readNumber(stats[field]?.[key],decimals);});
+  });
+  Object.entries(values).forEach(([id,value])=>setText(id,value));
+  const state=stats.source==='disabled' ? 'UART neaktivní' : stats.samples===0 || stats.samples===null ? 'Bez platných vzorků' : 'Souhrn platných měření';
+  setText('statsNotice',`${sourceNames[stats.source]} · ${state} · aktualizace ${new Date(now).toLocaleTimeString('cs-CZ')}`);
+}
+function renderSystem(system, now = Date.now()) {
+  if (!system || !Object.hasOwn(sourceNames,system.source) || !currentStatus || system.source !== currentStatus.source) throw new Error('Zdroj diagnostiky neodpovídá měření.');
+  const values={diagSuccess:readNumber(system.success_pct,1,' %'),diagFailures:readNumber(system.failures),diagSequence:readNumber(system.sequence),
+    diagBaud:readNumber(system.uart_baud,0,' Bd'),diagUnit:readNumber(system.unit),diagLastCycle:readNumber(system.cycle_last_ms,0,' ms'),
+    diagCycleRange:`${readNumber(system.cycle_min_ms,0,' ms')} / ${readNumber(system.cycle_max_ms,0,' ms')}`,
+    diagCrc:readNumber(system.crc_errors),diagTimeouts:readNumber(system.timeouts),diagError:readText(system.last_error),diagErrorAge:readTime(system.last_error_age_ms),
+    diagVersion:readText(system.version),diagUptime:finite(system.uptime_s)?duration(system.uptime_s):'—',diagReset:readText(system.reset_reason),
+    diagHeap:readNumber(finite(system.heap_free)?system.heap_free/1024:null,1,' KiB'),diagFragmentation:readNumber(system.heap_fragmentation_pct,0,' %'),
+    diagBlock:readNumber(finite(system.heap_max_block)?system.heap_max_block/1024:null,1,' KiB'),diagRssi:readNumber(system.rssi_dbm,0,' dBm'),diagReconnects:readNumber(system.wifi_reconnects),
+    diagOta:system.ota_ready===true?'Připraveno':system.ota_ready===false?'Nepřipraveno':'—',diagModel:readText(system.model_raw),diagFirmware:readText(system.firmware_raw),diagProtocol:readText(system.protocol_raw)};
+  Object.entries(values).forEach(([id,value])=>setText(id,value));
+  setText('diagNotice',`${sourceNames[system.source]} · aktualizace ${new Date(now).toLocaleTimeString('cs-CZ')}`);
+}
+
+function clearNewKey(){
+  $('newKey').value=''; $('newKeyBox').hidden=true;
+}
+function renderSession(identity){
+  const wasAdmin=session?.can_manage===true;
+  session=identity;
+  const admin=session?.can_manage===true;
+  $('adminSettings').hidden=!admin; $('loginForm').hidden=admin;
+  $('defaultWarning').hidden=!(admin&&session.default_password);
+  setText('authOpen',admin?'Správa':'Přihlásit');
+  $('authOpen').title=admin&&session.default_password?'Používáte výchozí heslo. Doporučujeme jej změnit.':'';
+  if(!admin){
+    clearNewKey(); $('keyList').textContent='';
+    if(wasAdmin){$('currentPassword').value='';$('newPassword').value='';}
+  }
+  if(wasAdmin!==admin) setText('authMessage',admin?'Přihlášený správce.':'Veřejné čtení.');
+  if(identity?.storage_ready===false)setText('authMessage','Úložiště přístupu není dostupné.');
+  if(typeof window!=='undefined'&&window.ridenDesktop){
+    const labels={anonymous:'Anonymní čtení',invalid:'Neplatný API klíč · pouze čtení',read:'Klíč pro čtení',write:'Klíč pro čtení a zápis'};
+    setText('desktopMessage',labels[identity?.identity]||'Identitu nelze ověřit.');
+  }
+}
+async function apiMutation(path,method,data){
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),8000);
+  try{
+    const headers={'Content-Type':'application/json'};
+    if(session?.csrf)headers['X-CSRF-Token']=session.csrf;
+    const response=await fetch(path,{method,headers,cache:'no-store',credentials:'same-origin',signal:controller.signal,body:data===undefined?undefined:JSON.stringify(data)});
+    const result=await response.json();
+    if(!response.ok){
+      if(response.status===401)renderSession(null);
+      throw new Error('Požadavek odmítnut · HTTP '+response.status+(result.error?' · '+result.error:''));
+    }
+    return result;
+  }finally{clearTimeout(timeout);}
+}
+async function refreshKeys(){
+  const data=await requestJson('/api/v1/auth/keys');
+  if(!session?.can_manage)return;
+  const list=$('keyList'); list.textContent='';
+  if(!data.keys.length){list.textContent='Žádné klíče.';return;}
+  for(const key of data.keys){
+    const row=document.createElement('p'), label=document.createElement('span'), remove=document.createElement('button');
+    label.textContent=key.name+' · '+key.id+' · '+(key.scope==='write'?'Čtení a zápis':'Čtení');
+    remove.type='button'; remove.textContent='Zrušit';
+    remove.addEventListener('click',()=>{if(window.confirm('Zrušit klíč '+key.name+'?'))manage(async()=>{await apiMutation('/api/v1/auth/keys','DELETE',{id:key.id});await refreshKeys();});});
+    row.append(label,remove); list.append(row);
+  }
+}
+async function manage(action){
+  if(authBusy||controlBusy)return;
+  authBusy=true; connectionEpoch++; updateControl();
+  try{await action();}
+  catch(error){setText('authMessage',error.name==='AbortError'?'Časový limit požadavku.':error.message||'Požadavek se nezdařil.');}
+  finally{authBusy=false;updateControl();}
+}
+function setupAuth(){
+  $('authOpen').hidden=false;
+  $('authOpen').addEventListener('click',()=>{
+    $('authDialog').showModal();
+    manage(async()=>{
+      renderSession(await requestJson('/api/v1/auth/session'));
+      if(session?.can_manage)await refreshKeys();
+      else if(session?.storage_ready!==false)setText('authMessage','Veřejné čtení. Přihlaste se pro správu a ovládání.');
+    });
+  });
+  $('authDialog').addEventListener('close',clearNewKey);
+  $('hideKey').addEventListener('click',clearNewKey);
+  $('loginForm').addEventListener('submit',event=>{
+    event.preventDefault(); const password=$('loginPassword').value; $('loginPassword').value='';
+    manage(async()=>{renderSession(await apiMutation('/api/v1/auth/login','POST',{password}));await refreshKeys();});
+  });
+  $('logout').addEventListener('click',()=>manage(async()=>{
+    try{await apiMutation('/api/v1/auth/logout','POST');}
+    finally{renderSession(null);draft=null;}
+  }));
+  $('passwordForm').addEventListener('submit',event=>{
+    event.preventDefault();
+    const current_password=$('currentPassword').value,new_password=$('newPassword').value;
+    $('currentPassword').value='';$('newPassword').value='';
+    manage(async()=>{
+      await apiMutation('/api/v1/auth/password','POST',{current_password,new_password});
+      renderSession(null);draft=null;
+      setText('authMessage','Heslo změněno. Přihlaste se znovu.');
+    });
+  });
+  $('keyForm').addEventListener('submit',event=>{
+    event.preventDefault();clearNewKey();
+    manage(async()=>{
+      const key=await apiMutation('/api/v1/auth/keys','POST',{name:$('keyName').value.trim(),scope:$('keyScope').value});
+      $('keyName').value='';
+      if($('authDialog').open){$('newKey').value=key.key;$('newKeyBox').hidden=false;}
+      await refreshKeys();
+    });
+  });
+}
+
+async function requestJson(path) {
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),1900);
+  try {
+    const response=await fetch(path,{cache:'no-store',credentials:'same-origin',signal:controller.signal});
+    if(!response.ok) throw new Error(response.status===401 ? 'Je vyžadováno přihlášení.' : `HTTP ${response.status}`);
+    return await response.json();
+  } finally {clearTimeout(timeout);}
+}
+async function refreshSupplement(now=Date.now()) {
+  if (!currentStatus || supplementBusy || !['stats','diagnostics'].includes(activeView) || (lastSupplement && now-lastSupplement<8000)) return;
+  const view=activeView, epoch=supplementEpoch;
+  supplementBusy=true; lastSupplement=now;
+  try {
+    const data=await requestJson(view==='stats'?'/api/v1/statistics':'/api/v1/system');
+    if (view!==activeView || epoch!==supplementEpoch || !currentStatus) return;
+    if (view==='stats') renderStatistics(data); else renderSystem(data);
+  } catch(error) {
+    if (view===activeView && epoch===supplementEpoch && currentStatus) clearSupplement(view,`Data nedostupná · ${error.name==='AbortError'?'časový limit':error.message || 'výpadek spojení'}`);
+  } finally {supplementBusy=false;}
+}
+function selectView(view) {
+  if (!views.includes(view)) return;
+  if (activeView!==view) { activeView=view; supplementEpoch++; lastSupplement=0; saveLocal('view',view); }
+  views.forEach(name=>{
+    $('view-'+name).hidden=name!==view;
+    if (name===view) $('nav-'+name).setAttribute('aria-current','page'); else $('nav-'+name).removeAttribute('aria-current');
+  });
+  $('instrumentDetails').hidden=view!=='instrument';
+  $('sharedHistory').hidden=['stats','diagnostics'].includes(view);
+  if (['stats','diagnostics'].includes(view)) clearSupplement(view,currentStatus?'Načítám data…':'Čekám na připojení k ESP…');
+  redraw();
+  refreshSupplement();
+}
+let themeChoice='system';
+function setTheme(choice) {
+  themeChoice=choice;
+  const theme=choice==='system' ? matchMedia('(prefers-color-scheme: light)').matches?'light':'dark' : choice;
+  document.documentElement.dataset.theme=theme;
+  $('themeChoice').value=choice;
+  $('theme').innerHTML=theme==='dark' ? '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0 M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1.5 1.5 M17.5 17.5 19 19 M5 19l1.5-1.5 M17.5 6.5 19 5"/></svg>' : '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M20.8 13.3A9 9 0 0 1 10.7 3.2a9 9 0 1 0 10.1 10.1Z"/></svg>';
+  redraw();
+}
+function saveLocal(key,value) { try { localStorage.setItem('ridenlink.'+key,value); } catch (_) {} }
+function start() {
+  let saved,range,view; try { saved=localStorage.getItem('ridenlink.theme');range=localStorage.getItem('ridenlink.range');view=localStorage.getItem('ridenlink.view'); } catch (_) {}
+  if (['10','30','60','300','900','3600'].includes(range)) $('range').value=range;
+  setTheme(['system','dark','light'].includes(saved) ? saved : 'system');
+  $('theme').addEventListener('click',()=>{const theme=document.documentElement.dataset.theme==='dark'?'light':'dark';setTheme(theme);saveLocal('theme',theme);});
+  $('themeChoice').addEventListener('change',()=>{setTheme($('themeChoice').value);saveLocal('theme',themeChoice);});
+  const systemTheme=matchMedia('(prefers-color-scheme: light)');systemTheme.addEventListener?.('change',()=>{if(themeChoice==='system')setTheme('system');});
+  views.forEach(view=>$('nav-'+view).addEventListener('click',()=>{if(view!==activeView)selectView(view);}));
+  function chooseRange(){
+    $('longRange').value=Number($('range').value)>60?$('range').value:'';
+    [10,30,60].forEach(value=>$('quick'+value).setAttribute('aria-pressed',String(Number($('range').value)===value)));saveLocal('range',$('range').value);redraw();}
+  [10,30,60].forEach(value=>$('quick'+value).addEventListener('click',()=>{$('range').value=String(value);chooseRange();}));
+  $('longRange').addEventListener('change',()=>{$('range').value=$('longRange').value;chooseRange();});
+  chooseRange();$('range').addEventListener('change',chooseRange); $('export').addEventListener('click',exportHistory);
+  $('statsOpen').addEventListener('click',()=>selectView('stats'));
+  $('diagnosticsOpen').addEventListener('click',()=>selectView('diagnostics'));
+  $('connection').addEventListener('click',()=>selectView('diagnostics'));
+  $('help').addEventListener('click',()=>$('helpDialog').showModal());
+  $('hold').addEventListener('click',()=>{paused=!paused;frozenAt=paused?Date.now():null;$('hold').setAttribute('aria-pressed',String(paused));$('hold').innerHTML=paused?'<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M7 4l12 8-12 8z"/></svg>Pokračovat':'<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M7 5h3v14H7z M14 5h3v14h-3z"/></svg>Pozastavit';if(!paused&&currentStatus)applyStatus(currentStatus);updateControl();redraw();});
+  $('channel').addEventListener('change',()=>redraw());
+  function tableMode(table){showingTable=table;$('historyTableWrap').hidden=!table;$('charts').hidden=table;$('showTable').setAttribute('aria-pressed',String(table));$('showGraph').setAttribute('aria-pressed',String(!table));redraw();}
+  $('showGraph').addEventListener('click',()=>tableMode(false));$('showTable').addEventListener('click',()=>tableMode(true));
+  window.addEventListener('resize',()=>redraw());
+  if(views.includes(view))selectView(view);
+  setupControl();
+  if(window.ridenDesktop)setupDesktop(window.ridenDesktop);else setupAuth();
+  poll();
+}
+function resetConnection() {
+  connectionEpoch++; session=null; history.length=0; lastSample=null; lastSource=null; lastSequence=null; lastUptime=null; lastFailures=null;
+  offline('Čekám na data z nového připojení.');
+}
+async function setupDesktop(bridge) {
+  $('desktopOpen').hidden=false; $('desktopSettings').hidden=false;
+  let settings=null;
+  function showSettings() {
+    selectView('diagnostics');
+    $('desktopSettings').scrollIntoView({block:'start'});
+    $('desktopHost').focus({preventScroll:true});
+  }
+  function loadSettings(data) {
+    settings=data;
+    $('desktopHost').value=data.host || '';
+    $('desktopApiKey').value=''; $('desktopApiKey').placeholder=data.hasKey?'Klíč uložen · změnu zadejte zde':'Bez klíče: veřejné čtení'; $('desktopForget').checked=false;
+    $('desktopDemo').checked=data.demo===true; $('desktopPin').checked=data.pinned===true;
+    setText('desktopMessage',data.demo?'Místní demo bez připojení k ESP.':data.hasKey?'Klíč uložen · práva se ověřují se zdrojem.':'Anonymní čtení ze zdroje.');
+  }
+  $('desktopOpen').addEventListener('click',showSettings);
+  bridge.onSettings(showSettings);
+  $('desktopPin').addEventListener('change',async()=>{
+    const desired=$('desktopPin').checked;
+    try { $('desktopPin').checked=await bridge.setPinned(desired); }
+    catch (_) { $('desktopPin').checked=!desired; setText('desktopMessage','Změnu polohy okna se nepodařilo uložit.'); }
+  });
+  $('desktopForm').addEventListener('submit',async event=>{
+    event.preventDefault();
+    const button=$('desktopSave'); button.disabled=true;
+    const connection={host:$('desktopHost').value.trim(),demo:$('desktopDemo').checked};
+    const key=$('desktopApiKey').value.trim();
+    if($('desktopForget').checked)connection.apiKey='';
+    else if(key)connection.apiKey=key;
+    try { const data=await bridge.saveConnection(connection); resetConnection(); loadSettings(data); }
+    catch (_) { setText('desktopMessage','Připojení se nepodařilo uložit. Zkontrolujte zadané údaje.'); }
+    finally { $('desktopApiKey').value=''; button.disabled=false; }
+  });
+  try { loadSettings(await bridge.getSettings()); if(!settings.demo && !settings.host)showSettings(); }
+  catch (_) { setText('desktopMessage','Nastavení desktopu se nepodařilo načíst.'); }
+}
+async function poll() {
+  const started=Date.now(), epoch=connectionEpoch;
+  try {
+    if(controlBusy)return;
+    const status=await requestJson('/api/v1/status');
+    if(epoch!==connectionEpoch||controlBusy)return;
+    if(!status.local_demo&&typeof window!=='undefined'){
+      let identity=null;
+      try{identity=await requestJson('/api/v1/auth/session');}catch(_){}
+      if(epoch!==connectionEpoch||controlBusy||authBusy)return;
+      renderSession(identity);
+    }
+    applyStatus(status);
+    refreshSupplement();
+  } catch(error) { if(epoch===connectionEpoch)offline(error.name==='AbortError'?'Časový limit požadavku. Čekám na obnovení spojení.':error.message || 'Spojení přerušeno.'); }
+  finally {setTimeout(poll,Math.max(100,2000-(Date.now()-started)));}
+}
+start();
+</script>
+</body>
+</html>

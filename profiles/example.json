@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "loads": [
+    {
+      "load_id": 1,
+      "name": "Fiktivní zátěž",
+      "max_voltage_mv": 12000,
+      "max_current_ma": 2000,
+      "max_power_mw": 10000
+    }
+  ],
+  "profiles": [
+    {
+      "name": "Fiktivní profil 5 V 500 mA",
+      "load_id": 1,
+      "voltage_mv": 5000,
+      "current_ma": 500
+    }
+  ]
+}

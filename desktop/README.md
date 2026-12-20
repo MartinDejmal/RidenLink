@@ -1,0 +1,63 @@
+# RidenLink Desktop 0.6.0-rc3
+
+Samostatný panel pro Windows, Linux a macOS. Electron zobrazuje tentýž `web/index.html` jako firmware a předává pevně povolené požadavky API přímo do ESP v místní síti. Raspberry Pi ani MCP nejsou k provozu potřeba.
+
+## Použití
+
+1. Rozbalte celý distribuční archiv do místní složky. Windows spouští `ridenlink.exe`, Linux `./ridenlink`, macOS aplikaci `RidenLink Desktop.app`.
+2. Po prvním spuštění je zapnuté offline demo, které je na displeji označené „MÍSTNÍ DEMO“ a nekomunikuje s žádným přístrojem.
+3. Klikněte na **Připojení** nebo otevřete **RidenLink → Připojení…**. Zadejte aktuální privátní IPv4 adresu ESP, volitelný API klíč a vypněte offline demo. Port HTTP je 80. V diagnostice lze zapnout **Vždy nahoře**.
+4. Adresa, režim demo, poloha a připnutí okna jsou uložené v aplikačních datech uživatele. API klíč je uložený pomocí Electron safeStorage, při nedostupnosti bezpečného úložiště zůstává pouze v paměti. Změna adresy zruší vazbu dřívějšího klíče, volba zapomenutí klíče zruší jeho uložení. Prázdný klíč umožňuje anonymní čtení.
+
+K dispozici je virtuální čelní panel RD6006, přehled hodnot, grafy U/I/P, statistika a diagnostika. Lokální historie zobrazení obsahuje až poslední hodinu a je dostupný její jednorázový CSV export. Při změně spojení nebo zdroje údajů panel neprezentuje dřívější hodnotu jako aktuální.
+
+## Ovládání v místním demu
+
+Simulace startuje s vypnutým výstupem na 5 V a 500 mA. Při OFF potvrďte U/I a samostatně ON. Při OFF se další zapnutí znovu podmiňuje potvrzením U/I. Model proměnné odporové zátěže okolo 18 Ω umí CV i CC. Meze 12 V, 2 A a 10 W patří jen simulátoru. Při přepnutí připojení se platnost příkazů ruší. Připojený zdroj umožňuje ovládání podle účinných oprávnění a možností vrácených ESP. Každý příkaz musí být potvrzen a vázán na aktuální stav.
+
+## Dlouhý záznam CSV
+
+V menu **Záznam → Zahájit záznam CSV…** vyberte vlastní nový soubor. Po zahájení se v titulku okna ukazuje `Záznam CSV`. Tlačítko **Ukončit záznam CSV** záznam uzavře, stejně jako změna připojení nebo zavření okna. Existující soubor aplikace nepřepisuje a záznam sama nespouští po restartu.
+
+Zaznamenávají se dostupné platné vzorky z pravidelného čtení panelu přibližně po dvou sekundách, bez duplicit opakované sekvence. Záznam pokračuje při minimalizovaném okně a rozlišuje `uart`, `simulator` i místní offline demo (`local_demo=true`). Obsahuje UTC čas odvozený ze stáří vzorku, typ řádku `sample`, `gap` nebo `end`, zdroj, sekvenci, důvod výpadku/ukončení a U/I/P v SI jednotkách včetně nastaveného napětí a proudu. Výpadek nebo neplatný vzorek vytvoří jediný `gap` do obnovení dat. Čas mezery značí okamžik detekce. CSV používá středník a desetinnou tečku. Neobsahuje přihlašovací údaje. Tento záznam doplňuje krátkou historii firmware a hodinové grafy, které zůstávají v paměti panelu.
+
+## Zabezpečení
+
+Renderer načítá pouze lokálně zabalený web prostřednictvím `riden://panel/`; vlastní síťové spojení zakládá hlavní proces. Povolené jsou pouze přesné cesty `/api/v1/status`, `/system`, `/measurement`, `/protection`, `/history` a `/statistics` a `/auth/session` pod `/api/v1/`, vždy metodou GET. Příkazy U/I a výstupu jsou dostupné přes omezené IPC a předávány pouze metodou PUT na `/setpoint` nebo `/output`. Klíč se posílá pouze na zadanou IP v hlavičce Bearer. Adresa musí být privátní IPv4 z RFC 1918 nebo `127.0.0.1`; URL, porty, DNS názvy a přesměrování nejsou podporovány. Příchozí JSON má omezenou velikost a požadavek časový limit. Renderer má aktivní Chromium sandbox, izolovaný kontext, zakázaný Node.js, navigaci a nová okna. CSP povoluje pouze hash lokálního JS, lokální CSS a relativní API. Native menu jediné otevírá dialog pro diskový záznam, renderer nedostane cestu k souboru. Uživatelský webový CSV export je omezený na lokálně vytvořené CSV blob soubory.
+
+HTTP přenos klíče k ESP není šifrovaný. Aplikaci používejte v důvěryhodné lokální síti.
+
+## Sestavení a ověření
+
+Sestavujte z adresáře `desktop` pomocí Node.js 22.12 nebo novějšího a Pythonu 3.9+. Závislosti jsou uzamčené v `package-lock.json`: Electron 45.8.2 a @electron/packager 20.3.1, stejně jako u OWON Link. `npm ci` stáhne závislosti a runtime Electronu. Pro čistě lokální sestavení s připravenou npm/Electron cache lze použít `npm ci --offline`; pokud instalační politiku npm nelze změnit, rozbalení Electronu z cache lze vyvolat `node node_modules/electron/install.js`.
+
+```sh
+npm ci
+npm test
+npm run smoke
+```
+
+`npm test` používá mock HTTP pouze na izolované loopback adrese, testuje nastavení, přenos, demo i diskový záznam. `npm run smoke` načte skutečný Electron v neviditelném okně, používá dočasný profil a simulaci, ověřuje IPC, zabezpečení, pin, diskový i webový CSV export. Test nezapisuje do normálních uživatelských dat a nepřistupuje k ESP. Na Linuxu potřebuje smoke dostupné grafické prostředí, například `xvfb-run -a npm run smoke`.
+
+Distribuce používá skutečný Electron runtime, není potřeba mít Node.js nainstalovaný na cílovém počítači. Sestavení jednotlivých platforem:
+
+```sh
+npm run build -- win32 x64
+python package.py win32 x64
+npm run build -- linux x64
+python package.py linux x64
+npm run build -- linux arm64
+python package.py linux arm64
+npm run build -- darwin arm64
+python package.py darwin arm64
+npm run build -- darwin x64
+python package.py darwin x64
+```
+
+Pro macOS sestavujte na macOS a proveďte následné platformní podepsání/notarizaci podle způsobu distribuce. Linuxový archiv obnovuje spouštěcí příznaky Electronu i při sestavování na Windows. Cílová Linux distribuce musí umožňovat standardní Chromium sandbox. Archiv rozbalte pomocí `tar -xzf`. Nepoužívejte přepínač pro vypnutí sandboxu.
+
+Veškeré balíčky a rozbalená distribuce jsou ve `desktop/dist/`, závislosti v `desktop/node_modules/`; obě cesty jsou ignorované v Gitu. Před vydáním ověřte, že sestavení obsahuje právě aktuální `web/index.html`.
+
+Na Windows 20. 12. 2026 prošlo 16/16 Node testů i skrytý Electron smoke. Windows x64 ZIP a Linux x64 tar.gz vznikly lokálně. Linuxový balíček byl vytvořen a zkontrolován na Windows, na živém Linuxu ani macOS zde nebyl spuštěn. Skryté okno na Windows ověřilo U/I a ON/OFF v demu i čtení z reálného ESP 0.6.0-rc3 pod zátěží včetně zápisu CSV.
+
+Volitelný test na zařízení se spouští pouze proti ověřené adrese vlastního ESP pomocí `npm run smoke -- --live-ip=<IPv4>`. Použije anonymní čtení, kontroluje vypnutý výstup (nebo při `--expect-load` zapnutý výstup a kladná měření) a do `local/web-preview/electron-uart.png` uloží náhled. Bez přepínače běží pouze offline test.

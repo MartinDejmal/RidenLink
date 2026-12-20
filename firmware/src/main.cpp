@@ -1,0 +1,350 @@
+#include <Arduino.h>
+#include <ESP8266WiFi.h>
+#include <ESP8266WebServer.h>
+#include "OtaService.h"
+#include "Network.h"
+#include "ApiJson.h"
+#include "riden_build.h"
+#include "riden_config.h"
+#include "riden_web.h"
+#ifdef ARDUINO
+#include "Access.h"
+#endif
+#if defined(RIDEN_WRITE_SETPOINTS) || defined(RIDEN_WRITE_OUTPUT)
+#if !RIDEN_BAUD || RIDEN_SIM || RIDEN_FIXTURE || RIDEN_BENCH || RIDEN_UNIT != 1
+#error Physical control requires dedicated unit 1 UART
+#endif
+#define LIVE_CONTROL 1
+#include <RidenWriteSession.h>
+#endif
+
+#ifdef RIDEN_WRITE_TEST
+#if RIDEN_BAUD || RIDEN_BENCH || RIDEN_FIXTURE || !RIDEN_SIM
+#error Control lab cannot be connected to UART
+#endif
+#include "ControlLab.h"
+bool labPassed = false;
+#endif
+
+#if RIDEN_SIM || RIDEN_BAUD
+#include <RidenModbus.h>
+
+#if RIDEN_BAUD
+class UartTransport final : public riden::Transport {
+public:
+  bool send(const uint8_t* bytes, size_t length) override {
+    if (!bytes || length != 8 || bytes[0]!=RIDEN_UNIT) return false;
+    if (bytes[1] != 3) {
+#ifdef LIVE_CONTROL
+      if (!riden::allowedWriteRequest(bytes,length)) return false;
+#else
+      return false;
+#endif
+    }
+    return Serial.write(bytes, length) == length;
+  }
+  int receive() override { return Serial.read(); }
+};
+UartTransport transport;
+#else
+#include <RidenSimulator.h>
+riden::SimulatorTransport transport;
+#endif
+riden::Poller poller(transport, RIDEN_UNIT);
+#if RIDEN_SIM || RIDEN_FIXTURE
+#define DATA_SOURCE "simulator"
+#else
+#define DATA_SOURCE "uart"
+#endif
+#else
+#define DATA_SOURCE "disabled"
+#endif
+
+#ifdef LIVE_CONTROL
+#include "DeviceControl.h"
+#endif
+
+namespace {
+constexpr char host[] = "ridenlink";
+ESP8266WebServer server(80);
+#ifdef ARDUINO
+riden::Access permissions(server);
+#endif
+bool online = false, connectedBefore = false;
+uint32_t reconnects = 0;
+
+uint32_t minHeap = UINT32_MAX;
+uint32_t previousMs = 0;
+uint64_t elapsed = 0;
+#if RIDEN_SIM || RIDEN_BAUD
+riden::Telemetry telemetry;
+uint32_t lastSequence = 0, lastFailures = 0;
+void sample() {
+  if (lastFailures != poller.failures) {
+    lastFailures = poller.failures;
+    telemetry.interrupt();
+#ifdef LIVE_CONTROL
+    device::controller->observe({});
+#endif
+  }
+  if (!poller.hasSnapshot() || poller.sequence() == lastSequence) return;
+  lastSequence = poller.sequence();
+  const auto& s = poller.snapshot();
+#ifdef LIVE_CONTROL
+  device::controller->observe(device::convert(s,poller.snapshotTimeMs()));
+#endif
+  telemetry.record(poller.snapshotTimeMs(), s.outputVoltageMv, s.outputCurrentMa,
+                   s.outputPowerMw, s.outputEnabled, s.constantCurrent);
+}
+#endif
+
+void noStore() {
+  server.sendHeader("Cache-Control", "no-store");
+}
+
+void history() {
+  noStore();
+#if RIDEN_SIM || RIDEN_BAUD
+  if (!server.chunkedResponseModeStart(200, "application/json")) {
+    server.send(505, "text/plain", "HTTP/1.1 required");
+    return;
+  }
+  server.sendContent("{\"source\":\"" DATA_SOURCE "\",\"samples\":[");
+  const uint32_t now = millis();
+  String chunk;
+  chunk.reserve(640);
+  for (size_t i = 0; i < telemetry.historySize(); ++i) {
+    const auto& s = telemetry.historyAt(i);
+    if (i) chunk += ',';
+    chunk += F("{\"age_ms\":"); chunk += uint32_t(now - s.timeMs);
+    chunk += F(",\"voltage_v\":"); chunk += String(s.mv/1000.0,3);
+    chunk += F(",\"current_a\":"); chunk += String(s.ma/1000.0,3);
+    chunk += F(",\"power_w\":"); chunk += String(s.mw/1000.0,3);
+    chunk += '}';
+    if (chunk.length() > 480) {
+      server.sendContent(chunk);
+      chunk.clear();
+      yield();
+    }
+  }
+  chunk += F("]}");
+  server.sendContent(chunk);
+  server.chunkedResponseFinalize();
+#else
+  server.send(200, "application/json", "{\"source\":\"disabled\",\"samples\":[]}");
+#endif
+}
+
+void capabilities() {
+  noStore();
+#ifdef RIDEN_WRITE_TEST
+  if (!labPassed) {
+    server.send(500, "application/json", "{\"error\":\"control_lab_failed\"}");
+    return;
+  }
+#endif
+#ifdef LIVE_CONTROL
+  const auto who = permissions.identity();
+  const bool write = who.canWrite() && device::valid();
+  String caps = F("{\"version\":\"" RIDEN_VERSION "\",\"source\":\"uart\",\"memory\":false,"
+    "\"history_capacity\":60,\"statistics\":true,\"diagnostics\":true,\"read_only\":");
+  caps += write ? "false" : "true";
+  caps += F(",\"setpoint\":"); caps += write && device::settingAllowed() ? "true" : "false";
+  caps += F(",\"output\":"); caps += write && device::canOutput ? "true" : "false";
+  caps += F(",\"enable\":"); caps += write && device::settingAllowed() && device::canOutput ? "true}" : "false}";
+  server.send(200, "application/json", caps);
+#else
+  server.send(200, "application/json",
+    "{\"version\":\"" RIDEN_VERSION "\",\"source\":\"" DATA_SOURCE "\","
+#ifdef RIDEN_WRITE_TEST
+    "\"control_lab_passed\":true,"
+#endif
+    "\"control_lock\":\"read_only_build\","
+    "\"read_only\":true,\"setpoint\":false,\"output\":false,\"memory\":false,"
+    "\"history_capacity\":60,\"statistics\":true,\"diagnostics\":true}");
+#endif
+}
+
+#ifndef LIVE_CONTROL
+void denyControl() {
+  noStore();
+#ifdef ARDUINO
+  if (!permissions.requireWrite()) return;
+#endif
+  server.send(403, "application/json", "{\"error\":\"control_disabled\"}");
+}
+
+#endif
+void statistics() {
+  noStore();
+#if RIDEN_SIM || RIDEN_BAUD
+  server.send(200, "application/json", statisticsJson(DATA_SOURCE, telemetry.stats()));
+#else
+  server.send(200, "application/json", statisticsJson("disabled", {}));
+#endif
+}
+
+enum class View { Status, System, Measurement, Protection };
+
+void status(View view) {
+  const bool systemInfo = view == View::System;
+  noStore();
+  String result;
+  result.reserve(systemInfo ? 1536 : 896);
+  result = F("{\"version\":\"" RIDEN_VERSION "\"");
+  if (systemInfo || view == View::Status) {
+    result += F(",\"uptime_s\":");
+    result += uint32_t(elapsed/1000);
+    const uint32_t currentHeap = ESP.getFreeHeap();
+    if (currentHeap < minHeap) minHeap = currentHeap;
+    result += F(",\"heap_free\":"); result += currentHeap;
+    result += F(",\"heap_min\":"); result += minHeap;
+    result += F(",\"rssi_dbm\":"); result += WiFi.RSSI();
+    result += F(",\"ota_ready\":"); result += (riden::otaReady() ? "true" : "false");
+    result += F(",\"ota_space\":"); result += ESP.getFreeSketchSpace();
+  }
+#if RIDEN_SIM || RIDEN_BAUD
+  result += F(",\"source\":\"" DATA_SOURCE "\"");
+  result += F(",\"poll_error\":"); result += static_cast<unsigned>(poller.lastError());
+  result += F(",\"exception\":"); result += poller.exceptionCode();
+  result += F(",\"sequence\":"); result += poller.sequence();
+  result += F(",\"failures\":"); result += poller.failures;
+  if (poller.failures) {
+    result += F(",\"last_failed_register\":"); result += poller.failedRegister;
+  }
+  result += F(",\"model_raw\":"); result += poller.detectedModel;
+  result += F(",\"firmware_raw\":"); result += poller.detectedFirmware;
+  result += F(",\"protocol_raw\":"); result += poller.detectedProtocol;
+  if (systemInfo) appendDiagnostics(result, poller.diagnostics());
+  if (poller.hasSnapshot()) {
+    const auto& s = poller.snapshot();
+    const uint32_t age = millis() - poller.snapshotTimeMs();
+    result += F(",\"valid\":"); result += (age < 3000 && poller.lastError()==riden::Error::None ? "true" : "false");
+    result += F(",\"age_ms\":"); result += age;
+    if (view == View::Protection) {
+      result += F(",\"protection\":"); result += s.protectionState;
+      result += F(",\"limits\":");
+      appendLimits(result, s);
+    } else {
+      result += F(",\"measurement\":{\"voltage_v\":"); result += String(s.outputVoltageMv/1000.0,3);
+      result += F(",\"current_a\":"); result += String(s.outputCurrentMa/1000.0,3);
+      result += F(",\"power_w\":"); result += String(s.outputPowerMw/1000.0,3);
+      result += F(",\"set_voltage_v\":"); result += String(s.setVoltageMv/1000.0,3);
+      result += F(",\"set_current_a\":"); result += String(s.setCurrentMa/1000.0,3);
+      result += F(",\"input_v\":"); result += String(s.inputVoltageMv/1000.0,3);
+      result += F(",\"temperature_c\":"); result += s.temperatureC;
+      result += F(",\"external_temperature_c\":");
+      if (s.externalTemperatureRead && s.externalTemperatureInRange) result += s.externalTemperatureC;
+      else result += F("null");
+      result += F(",\"mode\":"); result += (s.constantCurrent ? "\"CC\"" : "\"CV\"");
+      result += F(",\"output\":"); result += (s.outputEnabled ? "true" : "false");
+      result += F(",\"protection\":"); result += s.protectionState;
+      result += '}';
+    }
+  } else
+#else
+  result += F(",\"source\":\"disabled\"");
+#endif
+  {
+    result += F(",\"valid\":false,\"age_ms\":null");
+    if (view == View::Protection) result += F(",\"protection\":null,\"limits\":null");
+    else result += F(",\"measurement\":null");
+  }
+  if (systemInfo) {
+    result += F(",\"reset_reason\":\""); result += ESP.getResetReason();
+    result += F("\",\"heap_fragmentation_pct\":"); result += ESP.getHeapFragmentation();
+    result += F(",\"heap_max_block\":"); result += ESP.getMaxFreeBlockSize();
+    result += F(",\"wifi_reconnects\":"); result += reconnects;
+    result += F(",\"uart_baud\":"); result += RIDEN_BAUD;
+    result += F(",\"unit\":"); result += RIDEN_UNIT;
+  }
+#ifdef LIVE_CONTROL
+  if (view==View::Status) device::append(result,permissions);
+#endif
+  result += '}';
+  server.send(200, "application/json", result);
+}
+}
+
+void setup() {
+#ifdef RIDEN_WRITE_TEST
+  labPassed = lab::run();
+#endif
+#if RIDEN_BENCH
+  Serial.begin(115200);
+#elif RIDEN_BAUD
+  Serial.begin(RIDEN_BAUD, SERIAL_8N1);
+#endif
+  networkBegin();
+#ifdef ARDUINO
+  permissions.begin(RIDEN_ADMIN_PASSWORD);
+#endif
+#ifdef LIVE_CONTROL
+  device::begin();
+#endif
+  riden::otaBegin(host);
+  server.on("/", HTTP_GET, []() {
+    noStore();
+    server.sendHeader("X-Frame-Options","DENY");
+    server.sendHeader("Content-Encoding","gzip");
+    server.send_P(200, PSTR("text/html; charset=utf-8"), reinterpret_cast<PGM_P>(page), sizeof(page));
+  });
+  server.on("/api/v1/status", HTTP_GET, [](){ status(View::Status); });
+  server.on("/api/v1/system", HTTP_GET, [](){ status(View::System); });
+  server.on("/api/v1/measurement", HTTP_GET, [](){ status(View::Measurement); });
+  server.on("/api/v1/protection", HTTP_GET, [](){ status(View::Protection); });
+  server.on("/api/v1/statistics", HTTP_GET, statistics);
+  server.on("/api/v1/history", HTTP_GET, history);
+  server.on("/api/v1/capabilities", HTTP_GET, capabilities);
+#ifdef LIVE_CONTROL
+  server.on("/api/v1/audit", HTTP_GET, [](){ noStore(); device::audit(server,permissions); });
+  for (bool setpoint : {true,false}) {
+    server.on(setpoint ? "/api/v1/setpoint" : "/api/v1/output", HTTP_PUT, [setpoint](){
+      noStore();
+      if (device::command(server,permissions,setpoint)) {
+        sample();
+        status(View::Status);
+      } else sample();
+    });
+  }
+#else
+  server.on("/api/v1/setpoint", HTTP_PUT, denyControl);
+  server.on("/api/v1/output", HTTP_PUT, denyControl);
+#endif
+  server.onNotFound([](){server.send(404,"text/plain","Not found");});
+}
+
+void loop() {
+  const uint32_t now = millis();
+  elapsed += uint32_t(now - previousMs);
+  previousMs = now;
+  const uint32_t freeHeap = ESP.getFreeHeap();
+  if (freeHeap < minHeap) minHeap = freeHeap;
+  networkHandle();
+  riden::otaHandle();
+  if (WiFi.status() == WL_CONNECTED) {
+    if (!online) {
+      server.begin();
+      if (connectedBefore) ++reconnects;
+      connectedBefore = online = true;
+#if RIDEN_BENCH
+      Serial.printf("RidenLink %s IP %s\n", RIDEN_VERSION, WiFi.localIP().toString().c_str());
+#endif
+    }
+#ifdef LIVE_CONTROL
+    // Do not service a long HTTP handler or hand over UART in the middle of a frame.
+    if (poller.readyForHandoff(millis()) && !riden::otaBusy())
+#endif
+      server.handleClient();
+  } else {
+    if (online) {
+      server.stop();
+      online = false;
+    }
+  }
+#if RIDEN_SIM || RIDEN_BAUD
+  if (elapsed >= 3000) poller.tick(millis());
+  sample();
+#endif
+  yield();
+}

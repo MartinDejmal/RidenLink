@@ -1,0 +1,107 @@
+"""Concurrent Chrome admin, Electron CSV and loopback HTTP MCP. No output commands."""
+import argparse
+import ipaddress
+import json
+from pathlib import Path
+import secrets
+import subprocess
+import sys
+import threading
+import time
+
+import requests
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'mcp'))
+from riden_mcp import Backend, Server
+
+
+class ObservedBackend(Backend):
+    attempts = 0
+
+    def _get_once(self, path, timeout):
+        self.attempts += 1
+        return super()._get_once(path, timeout)
+
+
+def run(host, seconds):
+    target = ROOT / 'local' / time.strftime('soak-%Y%m%d-%H%M%S')
+    target.mkdir()
+    print(target.name, flush=True)
+    key = secrets.token_hex(24)
+    backend = ObservedBackend('http://' + host)
+    with Server(('127.0.0.1', 0), key, backend) as server, requests.Session() as client:
+        client.trust_env = False
+        client.headers.update({'Authorization': 'Bearer ' + key, 'MCP-Protocol-Version': '2025-11-25'})
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+
+        def rpc(n, name):
+            response = client.post(f'http://127.0.0.1:{server.server_port}/mcp', timeout=9,
+                                   allow_redirects=False, json={'jsonrpc': '2.0', 'id': n,
+                                   'method': 'tools/call', 'params': {'name': 'riden_' + name,
+                                   'arguments': {'limit': 60} if name == 'history' else {}}})
+            response.raise_for_status()
+            message = response.json()
+            if 'error' in message:
+                raise RuntimeError('RPC error')
+            if message['result'].get('isError'):
+                raise ConnectionError('MCP tool error')
+            return message['result']['structuredContent']
+
+        initial = rpc(0, 'diagnostics')
+        assert initial['model_raw'] == 60062 and initial['valid'] and initial['source'] == 'uart'
+        print(initial, flush=True)
+        args = {'web': ['node', 'tests/web/live.cjs', host, str(seconds)],
+                'desktop': ['node', 'desktop/node_modules/electron/cli.js', 'desktop/smoke.cjs',
+                            '--live-ip=' + host, '--expect-load', '--soak-seconds=' + str(seconds)]}
+        jobs = {}
+        for name, cmd in args.items():
+            with (target / (name + '.log')).open('wb') as log:
+                jobs[name] = subprocess.Popen(cmd, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
+        start = time.monotonic()
+        failures = count = 0
+        last = initial
+        names = ['diagnostics', 'measure', 'statistics', 'status', 'protection', 'history']
+        with (target / 'mcp.jsonl').open('w', encoding='utf8') as log:
+            while time.monotonic() - start < seconds + 10:
+                name = names[count % len(names)]
+                count += 1
+                now = time.monotonic()
+                before = backend.attempts
+                row = {'s': round(now - start, 2), 'tool': name}
+                try:
+                    data = rpc(count, name)
+                    assert data['source'] == 'uart' and data.get('valid', True)
+                    if name == 'diagnostics':
+                        row.update(data)
+                        assert data['version'] == initial['version'] and data['uptime_s'] >= last['uptime_s']
+                        assert data['sequence'] >= last['sequence'] and data['failures'] == initial['failures']
+                        last = data
+                    if name == 'statistics':
+                        row.update(data)
+                        assert data['gaps'] == 0
+                except Exception as exc:
+                    row['error'] = type(exc).__name__
+                    failures += 1
+                row['attempts'] = backend.attempts - before
+                row['ms'] = round((time.monotonic()-now)*1000)
+                print(json.dumps(row), file=log, flush=True)
+                if count % 30 == 1:
+                    print(count, failures, last['sequence'], last['heap_free'], {k:p.poll() for k,p in jobs.items()}, flush=True)
+                time.sleep(max(0, now + 2 - time.monotonic()))
+        server.shutdown()
+        result = {k:p.wait(timeout=120) for k,p in jobs.items()}
+        result.update(mcp_calls=count, mcp_errors=failures, elapsed_s=round(time.monotonic()-start))
+        (target / 'result.json').write_text(json.dumps(result))
+        print(result, flush=True)
+        return int(bool(failures or result['web'] or result['desktop']))
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('ip', type=ipaddress.IPv4Address)
+    parser.add_argument('seconds', type=int)
+    args = parser.parse_args()
+    if not str(args.ip).startswith(('192.168.', '10.')) or not 30 <= args.seconds <= 10800:
+        parser.error('Expected private LAN address and 30–10800 seconds')
+    sys.exit(run(str(args.ip), args.seconds))

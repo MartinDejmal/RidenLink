@@ -1,0 +1,26 @@
+# QA RC2
+
+Ověření identity a správy klíčů před další fází zkoušek na přístroji. V kořeni RidenLink spusťte Python s balíčkem `requests`.
+
+```powershell
+python tests/rc2/access_live.py <IPv4> 0.6.0-rc2a
+python -m unittest discover -s tests/rc2 -v
+```
+
+Skript přijímá i verze `0.6.0-rc2b`, `0.6.0-rc2c` a `0.6.0-rc2`. Heslo načte z `local/admin-password.txt`, nesmí být součástí argumentů. Vytvoří pojmenované dočasné klíče, ověří jejich oprávnění a zneplatnění, následně je odstraní a odhlásí se. Při chybě během tvorby zkusí vyhledat vlastní klíče podle jedinečných jmen a odstranit je. Potřebuje dva volné sloty klíčů. Pokud úklid selže, vypíše pouze jména dočasných klíčů pro dohledání ve webové správě.
+
+Skript testuje pouze veřejné GET a autentizaci/správu. Všechny pokusy o změnu hesla obsahují prázdné JSON a očekávají odmítnutí. Žádné PUT na přístroj, OTA, restart, změna hesla ani příkaz výkonové části. Otestované jsou také neplatné a kombinované přihlašovací údaje, CSRF, Origin a Host, cache policy a atributy cookie. Výtisk obsahuje pouze stav a popis chyby bez těl odpovědí a tajných údajů.
+
+Expirace čtyřhodinové relace, zachování klíčů po restartu a OTA, porucha úložiště, přesná autorizace fyzického zápisu, odvolání operace ve frontě, souběh a fyzické výkonové zkoušky vyžadují další samostatné ověření podle `docs/RC2.md`. Stávající `tests/installed_idle.py` ověřuje i čtecí MCP v anonymním režimu RC2 při potvrzeném OFF po čistém startu.
+
+## Přihlášení po aktualizaci a souběh od rc3
+
+Na důvěryhodné LAN s vlastním ESP, lokálním výchozím heslem, Chrome nebo Edge, Node.js 24 a nainstalovaným desktopem spusť z kořene projektu tyto testy. Dočasný profil Chrome se přihlašuje přes skutečný formulář. Přepínač `--legacy` simuluje přetrvávající Basic z rc1 pomocí fiktivních údajů. Před testem s přihlášením dokonči rozpracované nastavení U/I, nová relace zruší jeho ověření.
+
+```powershell
+node tests/web/live.cjs <IPv4> 0 --legacy
+node tests/web/live.cjs <IPv4> 0 --outage
+python tests/soak.py <IPv4> 3600
+```
+
+Volba `--outage` simuluje nedostupnost sítě pouze v prohlížeči a kontroluje obnovení bez odeslání PUT. Poslední test očekává trvale zapnutý výstup s malou stabilní zátěží. Ověř ji samostatně. Test výstup nijak neovládá. Po dobu testu nech PC vzhůru. Web v Chromu, skrytý Electron s CSV a lokální MCP přes HTTP čtou stejný zdroj. MCP střídá šest nástrojů po dvou sekundách. Výsledky v `local/soak-*/` zahrnují web.log (sekundy, úspěchy, chyby, zastaralé kontroly, pořadí vzorku), desktop.log, mcp.jsonl a result.json. Nulové kódy klientů a nulové chyby MCP doplň kontrolou vývoje připojení, paměti a latencí. Test neověřuje produkční server MCP.

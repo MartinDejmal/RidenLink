@@ -1,0 +1,75 @@
+const fs=require('node:fs');const cp=require('node:child_process');const path=require('node:path');const os=require('node:os');const assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'../..');
+const chrome=process.env.CHROME_PATH || ['C:/Program Files/Google/Chrome/Application/chrome.exe','C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe','/usr/bin/chromium','/usr/bin/google-chrome'].find(p=>fs.existsSync(p));
+if(!chrome)throw new Error('Zadejte CHROME_PATH k instalaci Chrome nebo Chromium.');
+const profile=fs.mkdtempSync(path.join(os.tmpdir(),'ridenlink-preview-'));
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{let child,ws;try{
+ child=cp.spawn(chrome,['--headless','--disable-gpu','--no-first-run','--disable-extensions','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
+ const portFile=path.join(profile,'DevToolsActivePort');for(let i=0;i<100&&!fs.existsSync(portFile);i++)await delay(100);
+ const port=fs.readFileSync(portFile,'utf8').split(/\r?\n/)[0];const [page]=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();ws=new WebSocket(page.webSocketDebuggerUrl);await new Promise(r=>ws.addEventListener('open',r,{once:true}));let id=0;const calls=new Map();const exceptions=[];
+ ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.method==='Runtime.exceptionThrown')exceptions.push(m.params.exceptionDetails.text);if(calls.has(m.id)){const done=calls.get(m.id);calls.delete(m.id);m.error?done.reject(Error(m.error.message)):done.resolve(m.result);}});
+ const send=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;calls.set(n,{resolve,reject});ws.send(JSON.stringify({id:n,method,params}));});
+ const evaluate=async expression=>(await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true})).result.value;
+ const click=async selector=>evaluate(`document.querySelector('${selector}').click()`);
+const host=process.argv[2],seconds=Number(process.argv[3]||0);
+assert(require('node:net').isIPv4(host)&&/^(192\.168\.|10\.)/.test(host));
+assert(Number.isInteger(seconds)&&seconds>=0&&seconds<=10800);
+const url='http://'+host;
+await send('Network.enable');
+let errors=0,ok=0,forced=false,blocked=0,writes=0;
+ws.addEventListener('message',e=>{
+ const m=JSON.parse(e.data);
+ if(m.method==='Network.responseReceived'&&m.params.response.url.includes('/api/')){
+  const {status,url}=m.params.response;
+  if(status>=400){console.log(status,new URL(url).pathname);errors++;}else ok++;
+ }
+ if(m.method==='Network.requestWillBeSent' && m.params.request.method==='PUT') writes++;
+ if(m.method==='Network.loadingFailed' && forced && m.params.errorText==='net::ERR_INTERNET_DISCONNECTED'){blocked++;return;}
+ if(m.method==='Network.loadingFailed'){errors++;console.log(m.params.errorText)}
+});
+if(process.argv.includes('--legacy'))await send('Network.setExtraHTTPHeaders',{headers:{Authorization:'Basic '+Buffer.from('obsolete:ignored').toString('base64')}});
+await send('Page.navigate',{url});
+await delay(3200);
+assert(await evaluate("location.origin==="+JSON.stringify(url)+" && currentStatus?.model_raw===60062 && currentStatus.source==='uart'"));
+await click('#authOpen');await delay(900);
+const pw=fs.readFileSync(path.join(root,'local/admin-password.txt'),'utf8').trim();
+await evaluate("if(location.origin==="+JSON.stringify(url)+"){document.querySelector('#loginPassword').value="+JSON.stringify(pw)+";document.querySelector('#loginForm').requestSubmit()}");
+await delay(2100);
+console.log('Web login checked');
+assert(await evaluate("document.querySelector('#authOpen').textContent==='Správa'"));
+if(process.argv.includes('--outage')){
+ const before=await evaluate('currentStatus.sequence');
+ const network=offline=>send('Network.emulateNetworkConditions',{offline,latency:0,downloadThroughput:-1,uploadThroughput:-1});
+ forced=true;
+ await network(true);
+ await delay(6500);
+ const locked=await evaluate("currentStatus===null && document.querySelector('#controlEditor').hidden");
+ await network(false);
+ forced=false;
+ await delay(5500);
+ const restored=await evaluate("currentStatus?.valid && currentStatus.sequence>"+before+" && session?.identity==='admin'");
+ console.log({blocked,locked,restored,writes});
+ assert(blocked>0 && locked && restored && writes===0);
+}
+let prev=0,stale=0;
+for(let n=0;n<seconds;n+=5){
+ await delay(5000);
+ const s=await evaluate("({seq:currentStatus?.sequence,valid:currentStatus?.valid,admin:document.querySelector('#authOpen').textContent==='Správa'})");
+ if(!s?.valid||!s.admin||s.seq<=prev)stale++;
+ prev=s?.seq;
+ if(n%60===0)console.log(n,ok,errors,stale,prev);
+}
+await click('#logout');await delay(1600);
+assert(await evaluate("document.querySelector('#authOpen').textContent==='Přihlásit'"));
+console.log({ok,errors,stale});
+assert.equal(errors+stale,0);
+assert.deepEqual(exceptions,[]);
+
+ }catch(e){console.error(e);process.exitCode=1;}finally{if(ws?.readyState===1) ws.send(JSON.stringify({id:999999,method:'Browser.close'}));
+ await delay(1200);
+ ws?.close();
+ if(child?.exitCode===null) child.kill();
+ if(path.dirname(profile)===os.tmpdir() && path.basename(profile).startsWith('ridenlink-preview-')){
+   try{fs.rmSync(profile,{force:true,recursive:true,maxRetries:5});}catch{console.warn('Temporary browser profile still locked');}
+ }}})();

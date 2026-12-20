@@ -1,0 +1,273 @@
+"""Čtecí nástroje MCP nad pevně nakonfigurovaným rozhraním RidenLink."""
+
+import base64
+import http.client
+import json
+import math
+import socket
+from urllib.parse import urlsplit
+
+
+STATUS = "/api/v1/status"
+HISTORY = "/api/v1/history"
+SYSTEM = "/api/v1/system"
+STATISTICS = "/api/v1/statistics"
+FRESH_MS = 3000
+TIMEOUT = 3
+MAX_RESPONSE = 128 * 1024
+
+
+class ToolError(RuntimeError):
+    """Chyba dostupnosti nebo formátu čtecího API."""
+
+
+def _tool(name, description, properties=None):
+    return {
+        "name": name,
+        "description": description,
+        "inputSchema": {
+            "type": "object", "properties": properties or {}, "additionalProperties": False,
+        },
+        "annotations": {
+            "readOnlyHint": True, "destructiveHint": False,
+            "idempotentHint": True, "openWorldHint": False,
+        },
+    }
+
+
+TOOLS = [
+    _tool("riden_statistics", "Souhrn relace ESP včetně mezer a energie, nikoli aktuální odečet."),
+    _tool("riden_diagnostics", "Stav komunikace UART, chybovost, paměť a spojení Wi-Fi."),
+    _tool("riden_status", "Stav služby, připojení, platnost a stáří vzorku, zdroj dat."),
+    _tool("riden_measure", "Platné aktuální hodnoty napětí, proudu, výkonu a nastavení; označená simulace."),
+    _tool("riden_history", "Historické vzorky napětí, proudu a výkonu, včetně stáří a zdroje.", {
+        "limit": {"type": "integer", "minimum": 1, "maximum": 240, "default": 20},
+    }),
+    _tool("riden_protection", "Čtení stavu ochran pouze z platného aktuálního vzorku; označená simulace."),
+]
+
+
+def _invalid_constant(_):
+    raise ValueError("Invalid JSON number")
+
+
+class Backend:
+    """Čtecí klient zařízení, povoluje jen čtyři pevné GET cesty."""
+
+    def __init__(self, url, password=None, *, api_key=None, username="riden"):
+        try:
+            parts = urlsplit(url)
+            if (not isinstance(username, str) or not username or ":" in username
+                    or any(not 33 <= ord(char) <= 126 for char in username)
+                    or parts.scheme not in ("http", "https") or not parts.hostname
+                    or parts.username is not None or parts.password is not None
+                    or parts.path not in ("", "/") or parts.query or parts.fragment
+                    or parts.port == 0 or any(char.isspace() for char in url)
+                    or (password is not None and (not password or any(not 33 <= ord(char) <= 126 for char in password)))
+                    or (api_key is not None and (password is not None or len(api_key) != 64
+                        or any(c not in "0123456789abcdef" for c in api_key)))):
+                raise ValueError
+        except (ValueError, TypeError):
+            raise ValueError("Neplatná konfigurace RidenLink API") from None
+        self._connection_type = (
+            http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
+        )
+        self._host = parts.hostname
+        self._port = parts.port
+        self._authorization = None
+        if password:
+            self._authorization = "Basic " + base64.b64encode(f"{username}:{password}".encode("ascii")).decode("ascii")
+        elif api_key:
+            self._authorization = "Bearer " + api_key
+
+    def get(self, path):
+        if path not in (STATUS, HISTORY, SYSTEM, STATISTICS):
+            raise ValueError("Nepovolená cesta RidenLink API")
+        # Only the allowlisted GET requests above may retry. A fresh TCP
+        # connection avoids reusing a broken response. Never replay HTTP errors.
+        for timeout in (TIMEOUT, 1):
+            try:
+                return self._get_once(path, timeout)
+            except (socket.timeout, TimeoutError, ConnectionError, http.client.IncompleteRead):
+                continue
+            except (OSError, http.client.HTTPException):
+                break
+        raise ToolError("RidenLink API nedostupné") from None
+
+    def _get_once(self, path, timeout):
+        connection = None
+        try:
+            connection = self._connection_type(self._host, self._port, timeout=timeout)
+            headers = {"Accept": "application/json", "Cache-Control": "no-cache", "Connection": "close"}
+            if self._authorization:
+                headers["Authorization"] = self._authorization
+            connection.request("GET", path, headers=headers)
+            response = connection.getresponse()
+            if response.status in (401, 403):
+                raise ToolError("RidenLink API odmítlo přístup")
+            if response.status != 200:
+                raise ToolError(f"RidenLink API vrátilo HTTP {response.status}")
+            raw = response.read(MAX_RESPONSE + 1)
+            if len(raw) > MAX_RESPONSE:
+                raise ToolError("Odpověď RidenLink API příliš velká")
+            data = json.loads(raw.decode("utf-8"), parse_constant=_invalid_constant)
+            if not isinstance(data, dict):
+                raise ToolError("Neplatný formát RidenLink API")
+            return data
+        except (ValueError, UnicodeError, RecursionError):
+            raise ToolError("Neplatný formát RidenLink API") from None
+        finally:
+            if connection is not None:
+                connection.close()
+
+
+def _age(value):
+    return type(value) is int and value >= 0
+
+
+def _number(value):
+    return type(value) is int or (type(value) is float and math.isfinite(value))
+
+
+def _source(data):
+    source = data.get("source")
+    if not isinstance(source, str) or not source:
+        raise ToolError("Odpověď neobsahuje zdroj dat")
+    simulated = (source == "simulator") if source in ("simulator", "uart") else None
+    return {"source": source, "simulated": simulated}
+
+
+def _measurement(data):
+    numeric = ("voltage_v", "current_a", "power_w", "set_voltage_v", "set_current_a", "input_v", "temperature_c")
+    if (not isinstance(data, dict) or any(not _number(data.get(field)) for field in numeric)
+            or data.get("mode") not in ("CV", "CC") or type(data.get("output")) is not bool):
+        raise ToolError("Neplatný formát měření RidenLink")
+    result = {field: data[field] for field in (*numeric, "mode", "output")}
+    if "external_temperature_c" in data:
+        value = data["external_temperature_c"]
+        if value is not None and (not _number(value) or not -10 <= value <= 100):
+            raise ToolError("Neplatná externí teplota")
+        result["external_temperature_c"] = value
+    return result
+
+
+def _snapshot(data):
+    source = _source(data)
+    age = data.get("age_ms")
+    measurement = data.get("measurement")
+    valid = data.get("valid")
+    if (age is not None and not _age(age)) or type(valid) is not bool:
+        raise ToolError("Neplatné stáří nebo platnost měření")
+    if source["simulated"] is None or measurement is None or age is None:
+        state = "unavailable"
+    elif age >= FRESH_MS:
+        state = "stale"
+    elif not valid:
+        state = "invalid"
+    else:
+        _measurement(measurement)
+        state = "fresh"
+    return {**source, "valid": state == "fresh", "age_ms": age, "state": state}
+
+
+def _status(backend, name):
+    data = backend.get(STATUS)
+    result = _snapshot(data)
+    measurement = data.get("measurement") if result["valid"] else None
+    if name == "riden_status":
+        for field in ("version", "uptime_s", "heap_free", "heap_min", "rssi_dbm", "ota_ready", "ota_space"):
+            if field in data:
+                result[field] = data[field]
+    elif name == "riden_measure":
+        result["measurement"] = _measurement(measurement) if measurement is not None else None
+    elif name == "riden_protection":
+        result["protection"] = None
+        if measurement is not None:
+            protection = measurement.get("protection") if isinstance(measurement, dict) else None
+            if type(protection) is not int or not 0 <= protection <= 65535:
+                raise ToolError("Neplatný údaj o ochraně RidenLink")
+            result["protection"] = protection
+    return result
+
+
+def _history(backend, limit):
+    data = backend.get(HISTORY)
+    source = _source(data)
+    samples = data.get("samples")
+    if not isinstance(samples, list):
+        raise ToolError("Neplatný formát historie RidenLink")
+    fields = ("voltage_v", "current_a", "power_w")
+    result = []
+    for sample in samples:
+        if (not isinstance(sample, dict) or not _age(sample.get("age_ms"))
+                or any(not _number(sample.get(field)) for field in fields)):
+            raise ToolError("Neplatný historický vzorek RidenLink")
+        result.append({field: sample[field] for field in ("age_ms", *fields)})
+    # Age is relative to the response; historical samples cannot become current values.
+    result.sort(key=lambda item: item["age_ms"], reverse=True)
+    return {**source, "historical": True, "samples": result[-limit:] if source["simulated"] is not None else []}
+
+
+def _statistics(data):
+    result = {**_source(data), "historical": True}
+    for key in ("samples", "covered_ms", "output_ms", "output_changes", "mode_changes", "gaps"):
+        if not _age(data.get(key)):
+            raise ToolError("Neplatná statistika relace")
+        result[key] = data[key]
+    if result["output_ms"] > result["covered_ms"] or (result["covered_ms"] and result["samples"] < 2):
+        raise ToolError("Neplatné trvání měření")
+    for key in ("energy_wh", "charge_ah"):
+        if not _number(data.get(key)) or data[key] < 0:
+            raise ToolError("Neplatný integrál měření")
+        result[key] = data[key]
+    for key in ("voltage_v", "current_a", "power_w"):
+        channel = data.get(key)
+        if not isinstance(channel, dict):
+            raise ToolError("Chybí statistika veličiny")
+        result[key] = {}
+        for field in ("min", "max", "avg"):
+            expected = result["covered_ms" if field == "avg" else "samples"]
+            if field not in channel or (not _number(channel[field]) if expected else channel[field] is not None):
+                raise ToolError("Neplatný rozsah měření")
+            result[key][field] = channel[field]
+        if result["samples"] and (channel["min"] < 0 or channel["max"] < channel["min"]
+                or (result["covered_ms"] and not channel["min"] <= channel["avg"] <= channel["max"])):
+            raise ToolError("Nesouhlasí statistika veličiny")
+    return result
+
+
+def _diagnostics(data):
+    result = _snapshot(data)
+    for key in ("heap_free", "heap_min", "heap_fragmentation_pct", "heap_max_block",
+                "wifi_reconnects", "uart_baud", "unit", "sequence", "failures", "crc_errors",
+                "timeouts", "cycle_min_ms", "cycle_last_ms", "cycle_max_ms", "last_error",
+                "uptime_s", "protocol_raw", "model_raw", "firmware_raw"):
+        if key in data:
+            if not _age(data[key]):
+                raise ToolError("Neplatný čítač diagnostiky")
+            result[key] = data[key]
+    pct = data.get("success_pct")
+    if pct is not None and (not _number(pct) or not 0 <= pct <= 100):
+        raise ToolError("Neplatná úspěšnost")
+    for key in ("version", "reset_reason"):
+        if not isinstance(data.get(key), str):
+            raise ToolError("Neúplná diagnostika")
+        result[key] = data[key]
+    return {**result, "success_pct": pct}
+
+
+def call(backend, name, arguments):
+    if not arguments and name == "riden_statistics":
+        return _statistics(backend.get(STATISTICS))
+    if not arguments and name == "riden_diagnostics":
+        return _diagnostics(backend.get(SYSTEM))
+    if name == "riden_history":
+        if set(arguments) - {"limit"}:
+            raise ValueError("Unknown arguments")
+        limit = arguments.get("limit", 20)
+        if type(limit) is not int or not 1 <= limit <= 240:
+            raise ValueError("Invalid history limit")
+        return _history(backend, limit)
+    if arguments or name not in ("riden_status", "riden_measure", "riden_protection"):
+        raise ValueError("Invalid tool arguments")
+    return _status(backend, name)

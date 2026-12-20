@@ -1,0 +1,25 @@
+services:
+  riden:
+    image: python:3.12-alpine
+    user: "65534:65534"
+    working_dir: /app
+    command: ["python", "-B", "-u", "riden_mcp.py"]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 128m
+    volumes:
+      - ./riden_mcp.py:/app/riden_mcp.py:ro
+      - ./riden_tools.py:/app/riden_tools.py:ro
+    ports:
+      - "${BIND_IP:?set BIND_IP}:${MCP_PORT:-18768}:8768"
+    environment:
+      RIDEN_MCP_BIND: "0.0.0.0"
+      RIDEN_MCP_PORT: "8768"
+      RIDEN_API_URL: "${RIDEN_API_URL:?set RIDEN_API_URL}"
+      RIDEN_API_USER: "${RIDEN_API_USER:-riden}"
+      RIDEN_API_PASSWORD: "${RIDEN_API_PASSWORD:-}"
+      RIDEN_API_KEY: "${RIDEN_API_KEY:-}"
+      RIDEN_MCP_KEY: "${RIDEN_MCP_KEY:?set RIDEN_MCP_KEY}"

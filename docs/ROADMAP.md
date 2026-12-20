@@ -1,0 +1,64 @@
+# Verze RidenLinku a přejímka
+
+Stav k 20. 12. 2026. Vazby mezi částmi systému popisuje [plán E0–E8](PLAN.md). Čísla verzí určují funkční cíle. Vývoj desktopu, rozhraní a lokálních profilů může pokračovat souběžně s validací příkazů.
+
+| Verze | Cíl a výsledek | Co ještě ověřit |
+| --- | --- | --- |
+| 0.4.0 | Čtení UART, web, statistiky a historie. Zkouška CV pod zátěží, dvě změny stavu, bez chyb při 635 cyklech. | Noční test 839/839 odečtů, 23879 dalších cyklů bez chyb. Zbývá ověřit externí sondu. |
+| 0.5.0 | [Model řízení](CONTROL.md), [HTTP simulátor](../simulator/README.md), čtecí ESP, nový panel a první desktop. | Nasazeno přes OTA bez zátěže. Ověřen desktop, CSV a souběh klientů při OFF. Pod zátěží TR646 ověřeny CV, statistiky a CSV. Při startu jeden timeout registru 512. |
+| 0.6.0 | [ESP a správa klíčů](ACCESS.md), nastavení U/I při OFF a samostatné ON/OFF. | Kandidát rc3. Výsledky a otevřené testy níže. |
+| 0.7.0 | Připraven [formát profilů a kontrola importu](../profiles/README.md). | Doplnit editor, ověřit čtení pamětí, při použití znovu provést veškeré kontroly přímo na ESP. |
+| 0.8.0 | Posílena kontrola cíle v [nástroji OTA](OTA.md). | Webová aktualizace s kontrolou kompatibility, stavem přenosu a ověřením restartu a návratu. Konfigurační AP je v [issue 1](https://github.com/MartinDejmal/RidenLink/issues/1). |
+| 0.9.0 | [Desktop](../desktop/README.md) s CSV a [šest čtecích funkcí MCP](../mcp/README.md) využívají stávající ESP. | Společný pohled s OwonLinkem, Linux a macOS na cílových systémech, ověření nasazeného MCP. Řízení přes MCP závisí na schválené 0.6.0. |
+| 1.0.0 | Stabilní vydání | Nejméně 24 hodin nepřetržitého provozu kandidáta, souběh klientů, výpadky, ruční obsluha, obnova, ochrany, automatické sestavení a dokumentace. |
+
+## Nasazení 0.6.0-rc3 dne 20. 12. 2026
+
+Po aktualizaci rc1 mohl prohlížeč přidávat původní Basic k formuláři. Reprodukováno v Chrome na rc2 jako HTTP 403 ještě před kontrolou hesla. Po podepsané OTA při OFF ověřeno přihlášení i odhlášení se starou hlavičkou i bez ní. Basic nedává žádné oprávnění. Přetrvává kontrola Host, Origin, CSRF a odmítnutí kombinace Bearer s cookie. [Přístup](ACCESS.md) a [postup testu](../tests/rc2/README.md).
+
+Čtyři hodinové běhy bez restartu ESP. Web v Chrome s přihlášením, anonymní Windows Electron s CSV a šest nástrojů lokálního MCP přes HTTP. Testy neodesílají příkazy zdroji.
+
+| Běh | Web, úspěšné požadavky | Desktop | MCP |
+|---|---:|---|---|
+| 1 | 3 606 | 1 800 vzorků, prošel | 1 chyba z 1 804, po 3,016 s |
+| 2 | 3 603 | jedna kontrola bez čerstvého vzorku | 1 804 úspěchů, jeden druhý pokus |
+| 3 | 3 603 | 1 799 vzorků bez mezer, neprošel test trvalé zátěže | 1 805 úspěchů |
+| 4 | 3 606 | 1 800 vzorků, bez mezer a nulových odečtů | 1 804 úspěchů, jeden druhý pokus |
+
+Třetí běh přerušila potvrzená obsluha zdroje. OFF přes web, změna nastavení a ochran, poté ON z panelu. Nulový odběr po dobu 78,255 s byl skutečný stav. Test trvalé zátěže správně neprošel.
+
+Od druhého běhu MCP a od třetího desktop opakují přerušené čtení nejvýše jednou. PUT se neopakuje. V posledním běhu medián MCP 78 ms, p95 110 ms a maximum 3 078 ms. Po čtyřech hodinách 13 877 vzorků ESP, bez chyby UART, mezer či opakovaného připojení Wi-Fi. Minimum volné paměti 20 640 B. Mimo souběh jedno další předčasné zavření HTTP spojení při kontrolním GET, následné čtení uspělo. V Chrome ověřeno 6,5 s bez připojení. Ovládání se uzamklo, po obnovení přišla čerstvá data, bez PUT. Simulace 40 s odpojení prošla bez mezer ve sběru. V testech desktopu a MCP po neúspěšném čtení včetně druhého pokusu následující dotaz získal nová data. Před stabilní verzí zbývá příčina HTTP výpadků, reálné odpojení ESP od Wi-Fi a změna hesla s následným restartem.
+
+## Nasazení 0.6.0-rc2 dne 20. 12. 2026
+
+- [Postup](RC2.md), [přístup](ACCESS.md) a [příkazy](API.md). Podepsaný obraz 470 420 B, funkční OTA po restartu. OFF, 60 vzorků historie, nulové čítače energie a všech šest čtecích nástrojů MCP lokálně.
+- Na ESP prošly veřejné GET, login, správa klíčů, rozsahy, odmítnutí cizího Origin/Host a chybného CSRF, odvolání a logout. Testovací klíče odstraněny.
+- TR646 47 Ω / 50 W. Správce při 5 V / 80 mA dosáhl CC 3,62 V / 76 mA / 0,27 W. OFF 0 V / 0 A. Zápisový klíč obnovil původních 5 V / 1,5 A a ON, CV 4,99 V / 106 mA / 0,52 W. Síťová vrstva desktopu zopakovala OFF, SET, ON. Čtení z přístroje bez nezávislé kalibrace. OVP 7 V, OCP 3 A a OPP 0 beze změny.
+- Windows Electron s živými daty a CSV prošel. Obsah balíčků Windows a Linux x64 porovnán se zdroji. Linux spuštěný nebyl. macOS čeká na sestavení.
+- Před stabilní verzí zbývá dlouhý souběžný test klientů, výpadky a ruční zásah z panelu. Během meziverzí ojedinělé uzavření HTTP spojení, bez potvrzené příčiny. Na zařízení se netestovala změna správcovského hesla, destruktivní chyby úložiště ani vybavení ochran. Návrat na rc1 vyžaduje OFF a původní přístup Basic.
+
+## Nasazení 0.6.0-rc1 dne 20. 12. 2026
+
+Po potvrzení OFF a odpojení zátěže prošla kontrola tří čerstvých odečtů i OTA z 0.5.0. RD60062 zůstal OFF, 5 V / 1,5 A, OVP 7 V, OCP 3 A, OPP 0 W. Po 98 s celkem 89 úspěšných cyklů, bez chyb UART, bez mezer a bez opětovného připojení Wi-Fi. Timeout 512 se při tomto startu neobjevil.
+
+Při prvním čekání na historii bylo jedno HTTP spojení uzavřeno bez odpovědi při GET statistics. Příčina neurčena. Dva další běhy installed_idle prošly včetně autentizace, shody webu, historie 60 vzorků a šesti nástrojů MCP. Tři souběžní klienti dostali 30/30 platných odpovědí. Živý test desktopu používá připojovací formulář, ověřuje odstranění vzorků dema, skrytý editor a záznam CSV. Fyzický zápis zůstává uzamčený.
+
+Čtecí test 0.6.0-rc1 pod zátěží v CV prošel. Ve 14 překrývajících se oknech 183 jedinečných vzorků (1890–2072), z toho 137 s odběrem po ručním zapnutí. Při nastavení 5 V a 1,5 A naměřil zdroj 4,99 V, 105–106 mA a 0,52 W. Za 143,664 s ON evidoval 0,02082752 Wh a 0,00424150 Ah. Integrace z historie ověřila statistiky v přesnosti API. Rozdíl mezi U × I a hlášeným výkonem byl nejvýše 8,94 mW. Bez nezávislé kalibrace. Od restartu 2072/2072 úspěšných cyklů, bez mezer a výpadků Wi-Fi. Prošlo 30/30 GET ze tří klientů, šest místních funkcí MCP, desktop s CSV a přehrání ve webovém panelu. Režim CC a fyzické zápisy nezkoušeny.
+
+## Kontroly 0.6.0-rc1 před OTA
+
+- Ověřený podpis obrazu ESP s UART 115200/001, 413 492 B včetně podpisu. Vložená stránka po dekompresi odpovídá zdroji. V tabulce symbolů produkčního ELF chybí WriteSession, ControlController a laboratorní scénář. Ověřen také podpis původní 0.5.0 pro návrat.
+- Sestavení bez UART, sériová zkušební linka, simulátor, izolovaný řadič a cílový UART prošly překladem. Laboratorní scénář běžel na PC, pro ESP byl pouze přeložen. MSVC 3 testy řadiče a 2 Modbusu, obě verze hostitelského API, 5 HTTP, 4 sestavení a podpisu, 13 MCP a 8 profilů prošly.
+- Web 13 testů, Chrome 320 až 1440 px, přehrání 154 a 183 vzorků ze zátěžových testů. Desktop 12 testů, v Electronu potvrzené nastavení, ON a OFF v demu. Se skutečným ESP 0.5.0 čtení UART a CSV pod zátěží. Archivy Windows a Linux x64 sestaveny na Windows, porovnány soubory v ASAR. Provoz na Linuxu a macOS zbývá.
+- Před fyzickým řízením zůstává [ověření práv k příkazům přes HTTP](RC2.md), ověření limitů, význam OPP 0, fyzická zpětná kontrola a ověření chování při restartu. [Pořadí zkoušek](PLAN-060.md) odděluje OTA čtecí verze od souhlasu s fyzickými příkazy.
+
+## Kontroly verze 0.5.0
+
+- C++ model s frontou jednoho příkazu, rolemi a kontrolou stavu před změnou a po ní. Ověření souběhu a opakování přes lokální HTTP. Výkonový limit sestavy musí být znám nezávisle na mezích zátěže. OPP nula a proud nastavený nad OCP na provozním zařízení nevyhovují pravidlům modelu. Nastavení přístroje se neměnilo.
+- Web sdílený s Electronem vychází z rozvržení [čelního panelu RD6006, s. 5](https://docs.safitech.cz/navody/riden-rd6006_manual_en.pdf#page=5). Měřené hodnoty řídí kreslený LCD a indikaci výstupu. Mechanické prvky jsou ilustrační. Chrome ověřen na šířkách 320, 390, 1180, 1366 a 1440 px. Ověřen výpadek, ochrana, simulace a přehrání 154 vzorků.
+- Čtyři varianty ESP sestaveny pro test. Cílový podepsaný obraz UART 115200/001 má 407524 B. Statická RAM 32340 B, flash 403108 B. Kontrola podpisu a shody vloženého HTML s webem prošla. Ověřen také podpis návratové 0.4.0. Binárky a klíče zůstávají mimo Git.
+- Windows x64 běh Electronu v dočasném profilu s demem a zvlášť se skutečným ESP 0.4.0 a 0.5.0 včetně záznamu CSV. Kontrola obsahu balíčků Windows a Linux x64. macOS má postup sestavení. Testy na běžícím Linuxu a macOS zbývají.
+
+## Sledování stability
+
+`python tools/soak.py <IPv4> --hours 7 --interval 30` čte pouze system a průběžně ukládá řádky samples.jsonl a souhrn summary.json do nové složky v local. Při zapnutí výstupu, nerozpoznaném zařízení nebo pěti chybách spojení v řadě se ukončí. Lze také vytvořit soubor STOP uvnitř této složky. Monitor neupravuje napájení ani uspávání PC. Při vyhodnocení zkontrolovat rozdíly časů a úplnost pokrytí včetně případného spánku počítače. Čítače restartů jsou odvozené z poklesu uptime nebo sekvence. Tento test na 0.4.0 nepokrývá přejímku 1.0.0.

@@ -1,0 +1,118 @@
+"""Local build and signing. Run with the PlatformIO Python interpreter."""
+import argparse
+import gzip
+import json
+from pathlib import Path
+import re
+import secrets
+import struct
+import subprocess
+import sys
+from cryptography.hazmat.primitives import hashes, serialization as ser
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
+
+ROOT = Path(__file__).resolve().parents[1]
+LOCAL = ROOT / 'local'
+FW = ROOT / 'firmware'
+
+
+def put(path, data):
+    if not path.exists() or path.read_bytes() != data:
+        path.write_bytes(data)
+
+
+def credentials():
+    LOCAL.mkdir(exist_ok=True)
+    keyfile, access = LOCAL/'signing.pem', LOCAL/'access.json'
+    if keyfile.exists() != access.exists():
+        raise SystemExit('Incomplete credentials. Restore local backup before building.')
+    if not keyfile.exists():
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        with keyfile.open('xb') as f:
+            f.write(key.private_bytes(ser.Encoding.PEM, ser.PrivateFormat.PKCS8, ser.NoEncryption()))
+        with access.open('x') as f:
+            json.dump(dict(user='riden', password=secrets.token_urlsafe(18),
+                           ota=secrets.token_hex(24)), f, indent=2)
+    return (ser.load_pem_private_key(keyfile.read_bytes(), password=None),
+            json.loads(access.read_text('utf-8-sig')))
+
+
+def sign(data, key):
+    sig = key.sign(data, padding.PKCS1v15(), hashes.SHA256())
+    key.public_key().verify(sig, data, padding.PKCS1v15(), hashes.SHA256())
+    return data + sig + struct.pack('<I', len(sig))
+
+
+def prepare(args):
+    if not re.fullmatch(r'[0-9A-Za-z][0-9A-Za-z._-]{0,39}', args.version):
+        raise SystemExit('Invalid version')
+    key, auth = credentials()
+    pem = key.public_key().public_bytes(ser.Encoding.PEM, ser.PublicFormat.SubjectPublicKeyInfo).decode()
+    # One static initial password per installation, independent of OTA credentials.
+    initial = LOCAL / 'admin-password.txt'
+    if not initial.exists():
+        with initial.open('x', encoding='ascii') as file:
+            file.write(secrets.token_urlsafe(18))
+    password = initial.read_text(encoding='ascii').strip()
+    if not re.fullmatch(r'[!-~]{12,48}', password):
+        raise SystemExit('Invalid initial admin password')
+    values = dict(ADMIN_PASSWORD=password, OTA_PASSWORD=auth['ota'], PUBLIC_KEY_PEM=pem)
+    header = '#pragma once\n'+''.join('#define RIDEN_%s %s\n' % (k,json.dumps(v,ensure_ascii=False)) for k,v in values.items())
+    put(FW/'include/riden_config.h', header.encode())
+    build = ('#pragma once\n#define RIDEN_VERSION "%s"\n#define RIDEN_SIM %d\n#define RIDEN_BENCH %d\n'
+             % (args.version, args.simulator, args.bench))
+    build += f"#define RIDEN_BAUD {args.baud or 0}\n#define RIDEN_UNIT {args.address or 1}\n"
+    build += f"#define RIDEN_FIXTURE {int(args.serial_fixture)}\n"
+    put(FW/'include/riden_build.h', build.encode())
+    web = ROOT/'web/index.html'
+    data = gzip.compress(web.read_bytes() if web.exists() else b'RidenLink', mtime=0)
+    put(FW/'include/riden_web.h', ('#pragma once\nstatic const uint8_t page[] PROGMEM = {'+
+        ','.join(map(str,data))+'};\n').encode())
+    return key
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument('version')
+    p.add_argument('--check',action='store_true',help='Compile and sign without creating release files')
+    p.add_argument('--control-lab', action='store_true', help='Emulator-only control self-test, no release')
+    p.add_argument('--simulator',action='store_true')
+    p.add_argument('--bench',action='store_true',help='Print IP over UART on bench only')
+    p.add_argument('--serial-fixture', action='store_true',help='Use UART to a PC simulator on the bench')
+    p.add_argument('--control', choices=('off', 'set', 'full'),
+                   help='UART capabilities: OFF only, setpoint only, or full control')
+    p.add_argument('--baud',type=int,choices=(9600,19200,38400,57600,115200))
+    p.add_argument('--address',type=int,choices=range(1,248),metavar='1..247')
+    args = p.parse_args()
+    if args.control_lab and (not args.simulator or not args.check or args.bench or args.serial_fixture or args.baud or args.address):
+        p.error('--control-lab requires --simulator --check and no UART')
+    env = 'control_lab' if args.control_lab else 'esp12e'
+    if args.control:
+        if not args.baud or args.address != 1 or args.simulator or args.bench or args.serial_fixture or args.control_lab:
+            p.error('--control requires physical UART, explicit baud and address 1')
+        env = 'uart_' + args.control
+    if args.serial_fixture:
+        if args.baud or args.address:
+            p.error('Serial fixture uses a fixed 115200 baud and unit 1')
+        args.baud, args.address = 115200, 1
+    if bool(args.baud) != bool(args.address) or (args.baud and (args.bench or args.simulator)):
+        p.error('Specify --baud and --address together, without --bench or --simulator')
+    key = prepare(args)
+    subprocess.run([sys.executable,'-m','platformio','run','-d',str(FW),'-e',env,'-j','6'],check=True)
+    data = (FW / '.pio/build' / env / 'firmware.bin').read_bytes()
+    if len(data)+260 > 0xFE000:
+        raise SystemExit('Image exceeds conservative OTA limit')
+    signed = sign(data, key)
+    if not args.check:
+        out = LOCAL / args.version
+        out.mkdir(exist_ok=True)
+        for file, payload in [('serial.bin',data),('ota.bin',signed)]:
+            path = out/file
+            if path.exists() and path.read_bytes()!=payload:
+                raise SystemExit('Use a new version for a different build.')
+            put(path,payload)
+    print('Signed size:',len(signed),'bytes')
+
+
+if __name__ == '__main__':
+    main()

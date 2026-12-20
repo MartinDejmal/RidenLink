@@ -1,0 +1,52 @@
+cmake_minimum_required(VERSION 3.12)
+project(RidenModbusTests LANGUAGES CXX)
+
+enable_testing()
+set(LIB_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../firmware/lib/RidenModbus/src")
+add_executable(riden-modbus-tests
+    test_modbus.cpp
+    "${LIB_DIR}/RidenModbus.cpp"
+    "${LIB_DIR}/RidenSimulator.cpp")
+target_include_directories(riden-modbus-tests PRIVATE "${LIB_DIR}")
+set_target_properties(riden-modbus-tests PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO)
+if(MSVC)
+    target_compile_options(riden-modbus-tests PRIVATE /UNDEBUG /W4)
+else()
+    target_compile_options(riden-modbus-tests PRIVATE -UNDEBUG -Wall -Wextra -Werror -pedantic)
+endif()
+add_test(NAME riden-modbus COMMAND riden-modbus-tests)
+
+add_executable(riden-write-tests
+    test_write.cpp
+    "${LIB_DIR}/RidenModbus.cpp"
+    "${LIB_DIR}/RidenSimulator.cpp"
+    "${LIB_DIR}/RidenWriteSession.cpp")
+target_include_directories(riden-write-tests PRIVATE "${LIB_DIR}")
+target_compile_definitions(riden-write-tests PRIVATE RIDEN_WRITE_TEST)
+set_target_properties(riden-write-tests PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO)
+if(MSVC)
+    target_compile_options(riden-write-tests PRIVATE /UNDEBUG /W4 /WX)
+else()
+    target_compile_options(riden-write-tests PRIVATE -UNDEBUG -Wall -Wextra -Werror -pedantic)
+endif()
+add_test(NAME riden-write COMMAND riden-write-tests)
+
+foreach(mode read set off full)
+    add_executable(riden-gate-${mode} test_write_gate.cpp
+        "${LIB_DIR}/RidenModbus.cpp"
+        "${LIB_DIR}/RidenWriteSession.cpp")
+    target_include_directories(riden-gate-${mode} PRIVATE "${LIB_DIR}")
+    set_target_properties(riden-gate-${mode} PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO)
+    if(mode STREQUAL "set" OR mode STREQUAL "full")
+        target_compile_definitions(riden-gate-${mode} PRIVATE RIDEN_WRITE_SETPOINTS)
+    endif()
+    if(mode STREQUAL "off" OR mode STREQUAL "full")
+        target_compile_definitions(riden-gate-${mode} PRIVATE RIDEN_WRITE_OUTPUT)
+    endif()
+    if(MSVC)
+        target_compile_options(riden-gate-${mode} PRIVATE /UNDEBUG /W4 /WX)
+    else()
+        target_compile_options(riden-gate-${mode} PRIVATE -UNDEBUG -Wall -Wextra -Werror -pedantic)
+    endif()
+    add_test(NAME riden-gate-${mode} COMMAND riden-gate-${mode})
+endforeach()

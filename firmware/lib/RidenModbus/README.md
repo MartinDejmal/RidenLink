@@ -1,0 +1,63 @@
+# Čtecí Modbus pro RD6006 (UniSoft)
+
+Knihovna používá čisté C++11 bez závislosti na Arduino, dynamické alokaci a sériovém portu. Přenos implementuje rozhraní `Transport`. Poller volá `send` pouze s osmibajtovým požadavkem FC03 a z `receive` odebírá dostupné bajty bez čekání. První dvě čtení jsou společná pro protokoly 7 a 8. Vyžadují model 60062 a identifikátor UniSoft 0x1234.
+
+## Mapa 7
+
+Po čtení 0–3 a 512–513 následují tři bloky ze [základní mapy RD6006](https://github.com/morgendagen/riden-dongle/blob/main/include/riden_modbus/riden_modbus_registers.h). Registry 4–5 nesou znaménko a velikost teploty, 8–14 nastavení, výstupní U/I/P a vstupní napětí, 16–18 základní kód ochrany, režim a výstup. Registr 15 se vynechává. Ochrany mají jen souhrnný kód z registru 16. Nepoužívat nulová pole rozšířených mezí v interní struktuře jako naměřené limity. Ověřeno na RD6006 1.41k s vypnutým výstupem.
+
+## Mapa 8
+
+Jeden cyklus obsahuje šest čtení v uvedeném pořadí.
+
+| První registr (desítkově) | Počet | Význam |
+| --- | ---: | --- |
+| 0 | 4 | model, 32bitové sériové číslo, verze |
+| 512 | 2 | signature 0x1234, verze protokolu |
+| 515 | 8 | rozšíření verze, nastavené a měřené U/I, vstupní napětí, výkon |
+| 525 | 1 | stav ochran a výstupu, CV/CC |
+| 527 | 2 | vnitřní a externí teplota se znaménkem |
+| 538 | 8 | nastavení ochran |
+
+Zakódovat lze přesné bloky obou map a původní samostatné čtení 527/1. Registry 523–524 a 563 jsou záměrně vynechány, jelikož jejich čtení ovlivňuje průměrovací statistiku, respektive příznaky událostí.
+
+| Hodnota | Interpretace |
+| --- | --- |
+| U, OVP, UVP | 0,01 V za jednotku, v knihovně mV |
+| I, OCP, UCP | 0,001 A za jednotku, v knihovně mA |
+| P, OPP | 0,01 W za jednotku, v knihovně mW |
+| Vnitřní a externí teplota | signed int16, °C |
+| ORP, UCPT | surové registry do porovnání s panelem |
+| Sériové číslo, výkon a OPP | dvě slova, nejdříve významnější |
+| Jednotlivý registr | dva bajty, nejdřív významnější |
+| CRC-16/MODBUS | dva bajty, nejdřív méně významný |
+
+UniSoft používá stav v registru 525. Bity 0–3 označují 0 = normální stav, 1 = OVP, 2 = OCP, 3 = OTP, 4 = OPP, 5 = ORP, 6 = UVP, 7 = UCP, 8 = IUVP. Bit 8 udává zapnutí výstupu, bit 9 proudovou regulaci CC (0 je CV). Surová hodnota je dostupná pro diagnostiku.
+
+Externí teplota v mapě 8 pochází z registru 528 (UniSoft reference, s. 79). Jde o jedinou externí sondu, kterou lze použít i k měření teploty baterie. Pole externalTemperatureRead potvrzuje přijetí registru. Příznak externalTemperatureInRange vyjadřuje soulad s rozsahem sondy -10 až 100 °C podle [parametrů RD6006](https://joy-it.net/files/files/Produkte/JT-RD6006-C-B/JT-RD6000-Manual_2023-12-20.pdf), s. 21. Jde o nezávislé příznaky. Výrobce ani příručka UniSoft nedefinují kód odpojeného čidla. Surová hodnota je dostupná i mimo rozsah. Hodnotu v rozsahu nelze použít jako důkaz připojení sondy. Bez fyzického porovnání neznáme přesnou hodnotu registru s odpojenou sondou. V mapě 7 oba příznaky zůstávají false.
+
+Jiné protokoly než 7 a 8 se odmítají. Při výjimce o chybějícím registru se celý vzorek zamítne.
+
+Mapa rozšířených registrů pochází z [RD60xx Custom Firmware Reference](https://github.com/wildekek/rdtech-firmware-unisoft/blob/main/RD60xx%20Custom%20Firmware%20Reference.pdf), oddíl 20, s. 75–80. Měřítka základních hodnot vycházejí z [RD60xx Modbus protocol](https://joy-it.net/files/files/Produkte/JT-PS1440-C-Pro/MODBUS_Protocol_RD60xx_PSxx.pdf), s. 4–5. Použití stejných měřítek v rozšířených registrech je předpoklad pro první porovnání se skutečným RD6006. ORP a UCPT zůstávají surové, dokud nebude ověřeno jejich měřítko. Mapa 8 je ověřena na RD6006 s UniSoftem 1.42.1p bez zátěže. Základní a rozšířené registry se shodly při vypnutém výstupu, nenulové hodnoty pod zátěží zbývá porovnat.
+
+`tick(nowMs)` volejte pravidelně bez čekání. Výchozí klidová mezera rámce je 5 ms (pro 9600 Bd a výše), timeout 250 ms včetně mezery na rozpoznání konce rámce, interval 1000 ms od dokončení cyklu. Bajty poprvé dostupné při uplynutí timeoutu nebo později se vyřadí. Rozhraní poskytuje poslední chybu dokončeného pokusu, čas a pořadí posledního úplně přijatého vzorku. Při chybě zůstane tento vzorek zachován. Neúspěšný pokus vyžaduje před novým cyklem rovněž uplynutí nejméně jednoho timeoutu a ticha na lince. Opožděnou odpověď shodné adresy, funkce a délky nelze u RTU po libovolně dlouhém zpoždění jednoznačně přiřadit k požadavku (rámec nemá identifikátor transakce). Zařízení musí být výhradním klientem linky.
+
+`diagnostics()` vrací počty dokončených cyklů, úspěchů, chyb podle typu Error a poslední/minimální/maximální délku cyklu v ms. Doba běží od prvního pokusu o vyslání do přijetí a ověření úplných odpovědí nebo chyby. Čekání na další cyklus se do ní nezapočítává. Error::None v počítadle značí úspěch. Poslední selhání, registr, výjimka a čas zůstávají k dispozici i po obnově spojení. Časové značky používají stejné 32bitové milisekundy jako tick a přetečení je řešeno modulárním odčítáním. Před prvním dokončeným cyklem jsou doby nulové a před první chybou je lastFailure rovno None.
+
+`SimulatorTransport` poskytuje deterministickou odpověď na stejnou sadu požadavků, kterou zpracuje běžný poller. Výsledný vzorek API se při simulaci získává z RTU rámců s CRC. Simulátor nevyužívá žádný sériový port. Volitelný druhý parametr konstruktoru umožňuje simulaci mapy 7 a třetí parametr hodnotu registru 528 v mapě 8. Testy používají i hodnotu mimo rozsah bez předpokladu konkrétního kódu pro odpojenou sondu.
+
+## Testy na PC
+
+Z kořene repozitáře s CMake a C++11 překladačem:
+
+```sh
+cmake -S tests/modbus -B /tmp/riden-modbus-tests
+cmake --build /tmp/riden-modbus-tests
+ctest --test-dir /tmp/riden-modbus-tests --output-on-failure
+```
+
+Na Windows lze místo /tmp použít libovolnou složku pro dočasnou kompilaci mimo Git. Přímý příkaz pro GCC nebo Clang je:
+
+```sh
+g++ -std=c++11 -Wall -Wextra -Werror -pedantic -I firmware/lib/RidenModbus/src tests/modbus/test_modbus.cpp firmware/lib/RidenModbus/src/RidenModbus.cpp firmware/lib/RidenModbus/src/RidenSimulator.cpp -o riden-modbus-tests
+```

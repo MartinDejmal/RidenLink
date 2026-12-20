@@ -1,0 +1,41 @@
+# Přístup na ESP · 0.6.0-rc3
+
+Všechny dosavadní čtecí cesty zůstávají veřejné. Autentizace je nezávislá na tom, zda konkrétní sestavení a stav zdroje dovolují fyzický zápis. Správce webu spravuje přihlašovací údaje. API klíč s rozsahem `write` smí řídit přístroj stejně jako správce webu. Klíč `read` identifikuje klienta. Správce vidí přes `GET /api/v1/audit` posledních 12 událostí řízení v RAM. Čtení telemetrie se neloguje.
+
+## HTTP
+
+Všechny cesty jsou pod `/api/v1/auth/`. Odpovědi autentizace se nesmějí ukládat do cache. Požadavky s JSON mají hlavičku `Content-Type: application/json`. Operace webu používají cookie `riden_session` (HttpOnly, SameSite=Strict, Path=/, čtyři hodiny). Pro změny webového správce je vyžadováno `X-CSRF-Token` z odpovědi session/login, přesný Origin `http://<host>` a Host odpovídající IP přístroje, `ridenlink` nebo `ridenlink.local` (volitelně port 80). Login kontroluje Host a Origin. API klient používá `Authorization: Bearer <key>` bez cookie. Od rc3 ESP ignoruje starou hlavičku Basic z mezipaměti prohlížeče, sama o sobě má jen anonymní čtení. Kombinace Bearer s cookie je stále odmítána. Login vyžaduje správný původ i heslo. Chybné nebo kombinované aktivní údaje mají identitu `invalid` a nesmí řídit zařízení.
+
+| Metoda a cesta | Tělo | Výsledek |
+| --- | --- | --- |
+| GET session | — | 200, identita a oprávnění |
+| POST login | `{"password":"…"}` | 200, relace v cookie a CSRF v odpovědi |
+| POST logout | — | 200, `{"ok":true}`, aktuální relace končí |
+| POST password | `{"current_password":"…","new_password":"…"}` | 200, `{"ok":true}`, všechny webové relace končí |
+| GET keys | — | 200, `{"keys":[{"id":"0123456789abcdef","name":"desktop","scope":"write"}]}` |
+| POST keys | `{"name":"desktop","scope":"write"}` | 201, `{id,name,scope,key}`, tajný klíč pouze v této odpovědi |
+| DELETE keys | `{"id":"0123456789abcdef"}` | 200, `{"ok":true}`, klíč zneplatněn |
+
+Příklad anonymní identity při zdravém úložišti:
+
+```json
+{"identity":"anonymous","authenticated":false,"can_write":false,"can_manage":false,"default_password":true,"storage_ready":true,"id":""}
+```
+
+`identity` může být `anonymous`, `invalid`, `read`, `write`, `admin`. `id` je šestnáctimístné hexadecimální číslo v textu, u neověřených identit prázdné. `csrf` je u správce dostupné pouze přes povolený host/origin. `can_write` zde popisuje přístupové právo, efektivní možnosti sestavení a stav přístroje vyjadřuje capabilities. `default_password` informuje o počátečním hesle. V případě poškození úložiště je `storage_ready:false`, relace ani klíče nelze ověřit, veřejné čtení funguje.
+
+Chybové odpovědi obsahují `{"error":"kód"}`. 400 značí chybné tělo nebo parametry, 401 neplatné přihlášení či údaje, 403 nedostatečná práva nebo chybný CSRF/Origin, 404 neexistující klíč, 409 plnou kapacitu klíčů, 429 omezení přihlášení (minimální odstup tři sekundy mezi začátky pokusů, čtyři současné relace), 503 uzamčené úložiště.
+
+Klíče mají 256 bitů, kódovaných do 64 malých hexadecimálních znaků. Maximálně je možné uložit osm klíčů, jméno do 32 bajtů a nové heslo 8–128 bajtů. Identifikátor klíče není jeho tajnou hodnotou. Kontrolní hash klíče je SHA-256. Heslo se ukládá jako PBKDF2-HMAC-SHA256 s nezávislou 128bitovou solí a 10 000 iteracemi, s využitím BearSSL. Náhoda tokenů, identifikátorů a solí pochází z `ESP.random()` při zapnuté Wi-Fi. HTTP v LAN neposkytuje důvěrnost ani integritu přenosu.
+
+## Integrace ve firmware
+
+`riden::Access access(server);` a v setup `access.begin(RIDEN_ADMIN_PASSWORD)` registrují HTTP cesty. `RIDEN_ADMIN_PASSWORD` je počáteční hodnota z neveřejné konfigurace sestavení. `access.identity()` vrátí `AccessIdentity` s typem, identifikátorem, metodami `authenticated()` a `canWrite()`. Při zápisu se volá `access.requireWrite()`, funkce v případě odmítnutí sama odešle odpověď. `access.generation()` se mění při změně klíčů, relací či hesla a zneplatnění úložiště. `access.isActive(id)` znovu ověřuje aktuální zapisující identitu před provedením čekající operace. Řadič nesmí zaměnit identifikátor za samotný důkaz oprávnění. Audit používá ID, typ a výsledek operace, přenosové hlavičky ani těla autentizace se do něj neukládají.
+
+## Ukládání a přejímka
+
+Výchozí heslo pro tuto instalaci je v lokálním souboru `local/admin-password.txt`. Po změně používej nové heslo. Soubor s počáteční hodnotou se nezmění. Návrat k počátečnímu heslu přes API je zakázán a změna zneplatní webové relace. Přenos je po HTTP v důvěryhodné LAN. Změny přístupů ruší platnost dřívějšího ověření U/I pro ON.
+
+Samostatný svazek o 64 KiB začíná 512 KiB od začátku rezervované oblasti FS. LittleFS má vypnuté automatické formátování. Při prvním startu lze založit identitu výhradně v ověřeně vymazaném svazku. Pokud již obsahuje data, porucha mount nebo chybějící či poškozený záznam uzamknou přístup. Síťová konfigurace v EEPROM zůstává oddělená. Úložiště má dvě samostatné kontrolované kopie `/access-a`, `/access-b`. Změna se zapisuje a kontroluje v dočasném souboru, který je atomicky přejmenován na cílový slot. Obě kopie musí mít platný kontrolní součet a souvislou revizi. Při přerušení mezi aktualizacemi obou se použije vyšší revize a opraví starší kopie. Nečitelný slot může obsahovat novější odvolání oprávnění, proto se při této chybě zápis uzamkne. Obnova z výroby vyžaduje výslovný servisní zásah. OTA musí zachovat oddíl FS. Relace jsou v RAM a restart je ukončuje.
+
+Plán zkoušek (skutečně provedené viz ROADMAP.md): anonymní GET, login a vypršení relace, změna hesla s oběma staršími relacemi, dva rozsahy API klíčů, zrušení klíče při čekajícím příkazu, chybějící a chybné Origin/Host/CSRF, kombinované údaje, plná kapacita klíčů i relací, restart a OTA, poškození jednoho slotu, výpadek mezi zápisy slotů, prázdný oddíl. Fyzické zkoušky spadají do přejímky RC2.md.

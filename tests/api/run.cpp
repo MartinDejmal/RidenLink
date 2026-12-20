@@ -1,0 +1,26 @@
+#include "main.cpp"
+#include <cassert>
+int main() {
+  setup();
+  assert(server.routes.size() == 10);
+  // Reads are public. The host fixture has no physical command path.
+  server.routes.at("/api/v1/capabilities")();
+  for (auto path : {"setpoint", "output"}) {
+    server.routes.at(std::string("/api/v1/") + path)();
+    assert(server.code == 403);
+  }
+  server.routes.at("/api/v1/statistics")();
+  for (; clockMs < 10000; ++clockMs) loop();
+  assert(server.starts == 1 && server.handled > 0);
+  const auto handled = server.handled;
+  WiFi.connected = false;
+  for (; clockMs < 50000; ++clockMs) loop();
+  assert(server.stops == 1 && server.handled == handled);
+  WiFi.connected = true;
+  for (; clockMs < 75000; ++clockMs) loop();
+  assert(server.starts == 2 && server.stops == 1 && server.handled > handled);
+  for (auto path : {"status", "measurement", "protection", "statistics", "system", "history"})
+    server.routes.at(std::string("/api/v1/") + path)();
+  clockMs += 3000;
+  server.routes.at("/api/v1/status")();
+}
