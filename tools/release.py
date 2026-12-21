@@ -18,6 +18,8 @@ def run(command, *, cwd=ROOT, capture=False):
     env = os.environ.copy()
     # The published release test is opt-in and downloads artifacts.
     env.pop('RIDEN_TEST_LIVE_RELEASE', None)
+    if command[:2] != [sys.executable, 'tools/build.py']:
+        env.pop('RIDEN_RELEASE_KEY_FILE', None)
     return subprocess.run(command, cwd=cwd, env=env, check=True,
                           stdout=subprocess.PIPE if capture else None).stdout
 

@@ -1,6 +1,7 @@
 'use strict';
 
 const mdns = require('multicast-dns');
+const { networkInterfaces } = require('node:os');
 const { getJson, normalizeHost } = require('./network.cjs');
 
 const SERVICE = '_ridenlink._tcp.local';
@@ -75,10 +76,21 @@ async function verifyDevice(device, read = getJson) {
   } catch { return null; }
 }
 
-function scan(create = mdns, scanMs = SCAN_MS) {
+function privateInterfaces(interfaces) {
+  const addresses = new Set();
+  for (const entries of Object.values(interfaces)) {
+    for (const entry of entries || []) {
+      if (!entry.internal && (entry.family === 'IPv4' || entry.family === 4) &&
+          privateAddress(entry.address)) addresses.add(entry.address);
+    }
+  }
+  return [...addresses];
+}
+
+function scanInterface(create, scanMs, options) {
   return new Promise((resolve, reject) => {
     const devices = new Map();
-    const socket = create({ type: 'udp4' });
+    const socket = create(options);
     let done = false;
     let timer, retry;
     function finish(error) {
@@ -102,6 +114,32 @@ function scan(create = mdns, scanMs = SCAN_MS) {
     timer = setTimeout(finish, scanMs);
     retry = setTimeout(find, Math.floor(scanMs / 2));
   });
+}
+
+async function scan(create = mdns, scanMs = SCAN_MS, interfaces = networkInterfaces()) {
+  const addresses = privateInterfaces(interfaces);
+  if (!addresses.length) return [];
+  async function attempt(bind) {
+    const sockets = addresses.map(address => scanInterface(create, scanMs, {
+      type: 'udp4', interface: address, ...(bind ? { bind } : {}),
+    }));
+    const results = await Promise.allSettled(sockets);
+    const candidates = new Map();
+    for (const result of results) {
+      if (result.status !== 'fulfilled') continue;
+      for (const device of result.value) candidates.set(device.host, device);
+    }
+    return { candidates: [...candidates.values()].slice(0, MAX_DEVICES), results };
+  }
+  // Binding to the wildcard address while selecting an explicit multicast
+  // interface works across Windows adapters, even when the default route is elsewhere.
+  const first = await attempt('0.0.0.0');
+  if (first.candidates.length) return first.candidates;
+  // Some platforms use an interface-specific bind more reliably.
+  const fallback = await attempt();
+  if (fallback.results.every(result => result.status === 'rejected') &&
+      first.results.every(result => result.status === 'rejected')) throw fallback.results[0].reason;
+  return fallback.candidates;
 }
 
 async function discoverDevices() {

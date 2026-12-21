@@ -57,19 +57,72 @@ test('verification requests only system without credentials and checks address, 
   assert.equal(await verifyDevice({ ...device, target: undefined }, () => assert.fail()), null);
 });
 
-test('scan is bounded and closes mock socket even with no responses', async () => {
+const address = (address, family = 'IPv4', internal = false) => ({ address, family, internal });
+const adapters = {
+  Ethernet: [address('192.168.1.12')],
+  WiFi: [address('10.0.0.12'), address('fe80::a', 'IPv6')],
+  Public: [address('8.8.8.8')],
+  Loopback: [address('127.0.0.1', 'IPv4', true)],
+  duplicate: [address('192.168.1.12')]
+};
+
+function mockSocket(options, responseAddresses = [], error = undefined) {
   const socket = new EventEmitter();
-  let closed = false, queried = false;
+  socket.options = options;
+  socket.closed = false;
+  socket.queried = false;
   socket.query = (questions, callback) => {
-    queried = true;
-    socket.emit('response', advertised, sender('10.0.0.4'));
+    socket.queried = true;
+    for (const host of responseAddresses) socket.emit('response', advertised, sender(host));
     callback(null);
   };
-  socket.destroy = () => { closed = true; };
-  const pending = scan(() => socket, 30);
-  socket.emit('ready');
-  const results = await pending;
-  assert.equal(queried && closed, true);
+  socket.destroy = () => { socket.closed = true; };
+  queueMicrotask(() => error ? socket.emit('error', error) : socket.emit('ready'));
+  return socket;
+}
+
+test('scan binds each private IPv4 interface and deduplicates results across adapters', async () => {
+  const sockets = [];
+  const results = await scan(options => {
+    const hosts = options.interface === '10.0.0.12' ? ['10.0.0.4'] : ['10.0.0.4', '192.168.1.4'];
+    const socket = mockSocket(options, hosts);
+    sockets.push(socket);
+    return socket;
+  }, 30, adapters);
+  assert.deepEqual(sockets.map(socket => socket.options), [
+    { type: 'udp4', interface: '192.168.1.12', bind: '0.0.0.0' },
+    { type: 'udp4', interface: '10.0.0.12', bind: '0.0.0.0' }
+  ]);
+  assert.deepEqual(results.map(device => device.host).sort(), ['10.0.0.4', '192.168.1.4']);
+  assert.ok(sockets.every(socket => socket.closed && socket.queried && socket.listenerCount('response') === 0));
+});
+
+test('failure of one adapter does not hide results from another', async () => {
+  const sockets = [];
+  const results = await scan(options => {
+    const socket = options.interface === '10.0.0.12' ?
+      mockSocket(options, [], new Error('bind')) : mockSocket(options, ['192.168.1.4']);
+    sockets.push(socket);
+    return socket;
+  }, 30, adapters);
   assert.equal(results.length, 1);
-  assert.equal(socket.listenerCount('response'), 0);
+  assert.ok(sockets.every(socket => socket.closed));
+});
+
+test('empty wildcard scan falls back to private interface binds and closes every socket', async () => {
+  const sockets = [];
+  const results = await scan(options => {
+    const socket = mockSocket(options, options.bind ? [] : ['192.168.1.4']);
+    sockets.push(socket);
+    return socket;
+  }, 30, adapters);
+  assert.equal(results.length, 1);
+  assert.equal(sockets.length, 4);
+  assert.ok(sockets.every(socket => socket.closed));
+  assert.ok(sockets.slice(2).every(socket => !Object.hasOwn(socket.options, 'bind')));
+});
+
+test('scan does not open sockets without private LAN adapters and reports failed binds', async () => {
+  assert.deepEqual(await scan(() => assert.fail(), 30, { Public: adapters.Public }), []);
+  await assert.rejects(scan(options => mockSocket(options, [], new Error('bind')), 30, adapters), /bind/);
 });

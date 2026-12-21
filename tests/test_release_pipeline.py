@@ -93,6 +93,7 @@ class PipelineTests(unittest.TestCase):
             sign.assert_not_called()
         self.assertEqual(list(self.root.iterdir()), [lock])
 
+    @patch.dict('os.environ', {}, clear=True)
     def test_release_builder_refuses_missing_or_wrong_private_key(self):
         trusted_key = self.root / 'trusted.pem'
         trusted_key.write_bytes(self.pem)
@@ -111,6 +112,14 @@ class PipelineTests(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, 'Publisher key does not match'):
                 build.prepare(args)
             self.assertEqual(private_key.read_bytes(), original)
+            external = self.root / 'external.pem'
+            with patch.dict('os.environ', {'RIDEN_RELEASE_KEY_FILE': str(external)}):
+                with self.assertRaises(FileNotFoundError):
+                    build.prepare(args)
+                external.write_bytes(original)
+                with self.assertRaisesRegex(SystemExit, 'Publisher key does not match'):
+                    build.prepare(args)
+                self.assertEqual(external.read_bytes(), original)
             credentials.assert_not_called()
 
     def test_failed_desktop_verification_leaves_no_release(self):

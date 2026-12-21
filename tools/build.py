@@ -1,6 +1,7 @@
 """Local build and signing. Run with the PlatformIO Python interpreter."""
 import argparse
 import gzip
+import os
 import json
 from pathlib import Path
 import re
@@ -62,7 +63,8 @@ def prepare(args):
     if release_key:
         # A release uses the already established publisher key. Never generate
         # or replace a missing or different one.
-        key = ser.load_pem_private_key((LOCAL / 'signing.pem').read_bytes(), password=None)
+        key_path = Path(os.environ.get('RIDEN_RELEASE_KEY_FILE', LOCAL / 'signing.pem'))
+        key = ser.load_pem_private_key(key_path.read_bytes(), password=None)
         trusted = ser.load_pem_public_key(release_key.read_bytes())
         if (not isinstance(key, rsa.RSAPrivateKey) or key.key_size != 2048 or
                 key.public_key().public_bytes(ser.Encoding.DER, ser.PublicFormat.SubjectPublicKeyInfo) !=
