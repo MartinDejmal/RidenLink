@@ -2,6 +2,7 @@
 #include <Arduino.h>
 #include <ESP8266WebServer.h>
 #include <ArduinoJson.h>
+#include <bearssl/bearssl.h>
 
 namespace riden {
 enum class AccessKind { Anonymous, Invalid, ReadKey, WriteKey, Admin };
@@ -17,6 +18,8 @@ class Access {
   explicit Access(ESP8266WebServer& server) : server_(server) {}
   void begin(const char* initialPassword);
   AccessIdentity identity();
+  void serviceLogin(bool online);
+  uint32_t maxLoginSliceMs() const { return maxSliceMs_; }
   void describeSession(JsonDocument& doc);
   bool requireWrite();
   bool isActive(uint64_t id);
@@ -51,6 +54,16 @@ class Access {
   const char* initialPassword_ = nullptr;
   uint32_t generation_ = 1, nextLogin_ = 0;
   bool loginLimited_ = false;
+  struct PendingLogin {
+    WiFiClient client;
+    br_hmac_key_context key{};
+    uint8_t block[32]{}, hash[32]{};
+    uint32_t rounds = 0, started = 0, revision = 0;
+    uint64_t previous = 0;
+  } pending_;
+  uint32_t maxSliceMs_ = 0;
+  void finishLogin();
+  bool replyLogin(const char* status, const String& body, const String& cookie = String());
 
   bool load();
   bool initialize();

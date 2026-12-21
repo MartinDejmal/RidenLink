@@ -14,6 +14,7 @@
 
 struct String : std::string {
   using std::string::string;
+  bool reserve(size_t n) { std::string::reserve(n); return true; }
   String(const std::string& value) : std::string(value) {}
   bool startsWith(const std::string& prefix) const { return find(prefix) == 0; }
   bool endsWith(const std::string& suffix) const {
@@ -60,7 +61,16 @@ struct {
   }
 } ESP;
 
+struct WiFiClient {
+  std::shared_ptr<String> wire;
+  bool connected() { return bool(wire); }
+  void setTimeout(unsigned) {}
+  size_t write(const uint8_t* bytes,size_t length) { return wire->write(bytes,length); }
+  void stop(unsigned) { wire.reset(); }
+};
 struct ESP8266WebServer {
+  WiFiClient socket;
+  WiFiClient& client() { return socket; }
   std::map<std::pair<int,String>,std::function<void()>> routes;
   std::map<String,String> headers, response;
   String body, result;

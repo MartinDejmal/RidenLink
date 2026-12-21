@@ -29,23 +29,32 @@ bool equal(const uint8_t* a, const uint8_t* b, size_t count) {
   for (size_t i = 0; i < count; ++i) difference |= a[i] ^ b[i];
   return difference == 0;
 }
-void passwordHash(const char* password, const uint8_t* salt, uint8_t* hash) {
-  // PBKDF2-HMAC-SHA256. One block, 10000 iterations, 16-byte salt.
-  br_hmac_key_context key;
-  br_hmac_context ctx;
+// The same PBKDF2-HMAC-SHA256 block and iteration count for every credential.
+constexpr uint32_t Rounds = 10000;
+void firstRound(const char* password, const uint8_t* salt, br_hmac_key_context& key,
+                uint8_t* block, uint8_t* hash) {
   br_hmac_key_init(&key, &br_sha256_vtable, password, strlen(password));
-  uint8_t block[32];
+  br_hmac_context ctx;
   const uint8_t index[] = {0, 0, 0, 1};
-  br_hmac_init(&ctx, &key, sizeof(block));
+  br_hmac_init(&ctx, &key, 32);
   br_hmac_update(&ctx, salt, 16);
   br_hmac_update(&ctx, index, sizeof(index));
   br_hmac_out(&ctx, block);
-  memcpy(hash, block, sizeof(block));
-  for (uint32_t i = 1; i < 10000; ++i) {
-    br_hmac_init(&ctx, &key, sizeof(block));
-    br_hmac_update(&ctx, block, sizeof(block));
-    br_hmac_out(&ctx, block);
-    for (size_t j = 0; j < sizeof(block); ++j) hash[j] ^= block[j];
+  memcpy(hash, block, 32);
+}
+void nextRound(const br_hmac_key_context& key, uint8_t* block, uint8_t* hash) {
+  br_hmac_context ctx;
+  br_hmac_init(&ctx, &key, 32);
+  br_hmac_update(&ctx, block, 32);
+  br_hmac_out(&ctx, block);
+  for (size_t j = 0; j < 32; ++j) hash[j] ^= block[j];
+}
+void passwordHash(const char* password, const uint8_t* salt, uint8_t* hash) {
+  br_hmac_key_context key;
+  uint8_t block[32];
+  firstRound(password, salt, key, block, hash);
+  for (uint32_t i = 1; i < Rounds; ++i) {
+    nextRound(key, block, hash);
     if (!(i % 64)) yield();
   }
 }
@@ -353,27 +362,85 @@ void Access::login() {
   if (!sameOrigin(true)) { error(403, "origin_mismatch"); return; }
   if (currentAuthorization(server_).length()) { error(403, "unexpected_authorization"); return; }
   if (!ensureReady()) { error(503, "storage_locked"); return; }
-  if (loginLimited_ && int32_t(millis() - nextLogin_) < 0) { error(429, "login_rate_limited"); return; }
+  if (pending_.rounds || (loginLimited_ && int32_t(millis() - nextLogin_) < 0)) {
+    error(429, "login_rate_limited"); return;
+  }
   loginLimited_ = true;
   nextLogin_ = millis() + 3000;
   StaticJsonDocument<320> input;
   if (!jsonBody(input)) return;
   const char* password = input["password"] | "";
-  uint8_t hash[32];
   if (!*password || strlen(password) > 128) { error(401, "invalid_password"); return; }
-  passwordHash(password, store_.salt, hash);
-  if (!equal(hash, store_.password, sizeof(hash))) { error(401, "invalid_password"); return; }
   const auto previous = identity();
-  if (previous.kind == AccessKind::Admin) if (auto* old = findSession(previous.id)) *old = {};
-  Session* slot = nullptr;
-  for (auto& session : sessions_) if (!session.id) { slot = &session; break; }
-  if (!slot) { error(429, "session_limit"); return; }
+  pending_.previous = previous.kind == AccessKind::Admin ? previous.id : 0;
+  pending_.revision = store_.revision;
+  pending_.started = millis();
+  firstRound(password, store_.salt, pending_.key, pending_.block, pending_.hash);
+  pending_.rounds = 1;
+  // Retain just this TCP connection. The server may immediately accept other
+  // clients. Never consult its mutable headers or send through it on completion.
+  server_.keepAlive(false);
+  pending_.client = server_.client();
+  server_.client() = WiFiClient();
+}
+
+void Access::serviceLogin(bool online) {
+  if (!pending_.rounds) return;
+  const uint32_t start = millis();
+  if (online && pending_.client.connected() && start - pending_.started < 7000) {
+    if (!ready_ || store_.revision != pending_.revision) {
+      replyLogin("409 Conflict", "{\"error\":\"storage_changed\"}");
+    } else {
+      for (unsigned n = 0; n < 24 && pending_.rounds < Rounds; ++n) {
+        nextRound(pending_.key, pending_.block, pending_.hash);
+        ++pending_.rounds;
+      }
+      const uint32_t duration = millis() - start;
+      if (duration > maxSliceMs_) maxSliceMs_ = duration;
+      if (pending_.rounds < Rounds) return;
+      finishLogin();
+    }
+  }
+  pending_.client.stop(50);
+  pending_ = PendingLogin{};
+}
+
+bool Access::replyLogin(const char* status, const String& body, const String& cookie) {
+  String response;
+  if (!response.reserve(170 + body.length() + cookie.length())) return false;
+  response = "HTTP/1.1 ";
+  response += status;
+  response += "\r\nContent-Type: application/json\r\nCache-Control: no-store\r\nConnection: close\r\n";
+  if (cookie.length()) {
+    response += "Set-Cookie: ";
+    response += cookie;
+    response += "\r\n";
+  }
+  char length[32];
+  snprintf(length, sizeof(length), "Content-Length: %u\r\n\r\n", unsigned(body.length()));
+  response += length;
+  response += body;
+  pending_.client.setTimeout(150);
+  return pending_.client.write(reinterpret_cast<const uint8_t*>(response.c_str()), response.length()) == response.length();
+}
+
+void Access::finishLogin() {
+  if (!equal(pending_.hash, store_.password, sizeof(pending_.hash))) {
+    replyLogin("401 Unauthorized", "{\"error\":\"invalid_password\"}"); return;
+  }
+  Session* slot = findSession(pending_.previous);
+  if (pending_.previous && !slot) {
+    replyLogin("409 Conflict", "{\"error\":\"session_changed\"}"); return;
+  }
+  if (!slot) for (auto& session : sessions_) if (!session.id) { slot = &session; break; }
+  if (!slot) { replyLogin("429 Too Many Requests", "{\"error\":\"session_limit\"}"); return; }
+  const Session original = *slot;
   slot->id = newId();
   slot->expires = millis() + Lifetime;
   ESP.random(slot->token, sizeof(slot->token));
   ESP.random(slot->csrf, sizeof(slot->csrf));
   ++generation_;
-  server_.sendHeader("Set-Cookie", String(Cookie) + "=" + hex(slot->token, sizeof(slot->token)) + "; Path=/; HttpOnly; SameSite=Strict; Max-Age=14400");
+  const String cookie = String(Cookie) + "=" + hex(slot->token, sizeof(slot->token)) + "; Path=/; HttpOnly; SameSite=Strict; Max-Age=14400";
   DynamicJsonDocument doc(512);
   doc["identity"] = "admin";
   doc["authenticated"] = true;
@@ -383,7 +450,9 @@ void Access::login() {
   doc["default_password"] = defaultPassword();
   doc["id"] = idText(slot->id);
   doc["csrf"] = hex(slot->csrf, sizeof(slot->csrf));
-  sendJson(200, doc);
+  String body;
+  serializeJson(doc, body);
+  if (doc.overflowed() || !body.length() || !replyLogin("200 OK", body, cookie)) *slot = original;
 }
 
 void Access::logout() {

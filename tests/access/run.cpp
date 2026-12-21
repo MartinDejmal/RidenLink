@@ -17,11 +17,36 @@ struct Board {
       server.headers["Cookie"]=session.cookie;
       server.headers["X-CSRF-Token"]=session.csrf;
     }
+    auto wire=std::make_shared<String>();
+    server.socket.wire=wire;
     server.code=0;
     server.persistent=true;
     server.body=body;
     server.response.clear();
     server.routes.at({method,"/api/v1/auth/"+route})();
+    if (!server.code && route=="login") {
+      assert(!server.socket.connected());
+      access.serviceLogin(true);
+      assert(wire->empty());
+      // An unrelated HTTP client must not inherit the login or receive its reply.
+      auto unrelated=std::make_shared<String>();
+      server.socket.wire=unrelated;
+      server.headers.clear();
+      assert(!access.identity().authenticated());
+      for(int i=0;i<500 && wire->empty();i++) access.serviceLogin(true);
+      assert(unrelated->empty() && wire->startsWith("HTTP/1.1 "));
+      server.code=std::stoi(wire->substr(9,3));
+      const size_t split=wire->find("\r\n\r\n");
+      assert(split!=String::npos && wire->find("Connection: close\r\n")!=String::npos);
+      server.result=wire->substr(split+4);
+      assert(std::stoul(wire->substr(wire->find("Content-Length: ")+16))==server.result.length());
+      for(String key: {"Cache-Control","Set-Cookie"}) {
+        const auto start=wire->find(key+": ");
+        if(start==String::npos) continue;
+        auto value=start+key.size()+2;
+        server.response[key]=wire->substr(value,wire->find("\r\n",value)-value);
+      }
+    }
     if(server.code!=expected)
       fprintf(stderr,"%s: expected %d, received %d\n",route.c_str(),expected,server.code);
     assert(server.code==expected && !server.persistent);
@@ -98,6 +123,27 @@ int main() {
   repaired.identity(nearWrap,"admin");
   ++clockMs;
   repaired.identity(nearWrap,"invalid");
+
+  // At most one deferred login. Aborted clients must not consume session slots.
+  auto startLogin=[&]() {
+    clockMs+=3100;
+    auto wire=std::make_shared<String>();
+    repaired.server.socket.wire=wire;
+    repaired.server.headers={{"Origin","http://192.0.2.10"},{"Content-Type","application/json"}};
+    repaired.server.body=String("{\"password\":\"")+changed+"\"}";
+    repaired.server.routes.at({HTTP_POST,"/api/v1/auth/login"})();
+    assert(!repaired.server.socket.connected());
+    return wire;
+  };
+  auto cancelled=startLogin();
+  clockMs+=3100;
+  repaired.request(HTTP_POST,"login","{}",429);
+  repaired.access.serviceLogin(false);
+  assert(cancelled->empty());
+  auto late=startLogin();
+  clockMs+=7000;
+  repaired.access.serviceLogin(true);
+  assert(late->empty());
 
   // Check capacity, revocation and cookie/bearer separation with fresh sessions.
   auto admin=repaired.login(changed);

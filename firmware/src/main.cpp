@@ -291,6 +291,7 @@ void status(View view) {
 #ifdef ARDUINO
     result += F(",\"http_requests\":"); result += httpRequests;
     result += F(",\"http_max_ms\":"); result += httpMaxMs;
+    result += F(",\"login_slice_max_ms\":"); result += permissions.maxLoginSliceMs();
     result += F(",\"http_restarts\":"); result += httpRestarts;
 #endif
   }
@@ -400,6 +401,9 @@ void loop() {
 #ifdef ARDUINO
       const uint32_t started = millis(), before = httpRequests;
 #endif
+#ifdef ARDUINO
+      permissions.serviceLogin(true);
+#endif
       server.handleClient();
 #ifdef ARDUINO
       const uint32_t duration = millis() - started;
@@ -412,6 +416,9 @@ void loop() {
 #endif
     }
   } else {
+#ifdef ARDUINO
+    permissions.serviceLogin(false);
+#endif
     if (online) {
       httpGuard.reset();
       server.stop();
