@@ -79,6 +79,24 @@ Při zkoušce připojení k nedostupnému náhodnému SSID se ESP skutečně odp
 
 Zkouška návratu z chybné konfigurace nepokrývá výpadek AP ani změnu adresy DHCP. Zbývá též ověřit hodiny fyzického panelu podle postupu výše.
 
+### 0.8.2-rc2 · RD6006 s UniSoft 1.42.1p · 21. 12. 2026
+
+Podepsaný OTA obraz 531 700 B má SHA-256 `c37da19b38e3ac1083e3041acc53ac57f9a28eefdee894ba1c08bc375e2472d6`. Příprava vydání při nesouladu klíče správně skončila před podpisem. S vydavatelským klíčem prošla včetně ověření desktopem. Připraveny lokální balíčky Windows a Linux x64. V obou ověřena verze, web, spustitelný soubor a licenční informace. V Electronu na Windows prošly testy instalátoru a profilů včetně restartu. Linuxový balíček nebyl spuštěn. Lokálně prošlo 29 testů Pythonu, 31 webu a profilů, 55 offline testů desktopu, samostatný test skutečného vydání 0.8.0, hostové testy OTA, sítě a hodin a sedm testů Modbus.
+
+Před OTA se změnil nastavený proud ze 6 A na 0,5 A. Kontrola zastavila první pokus před zápisem. Po potvrzení nového stavu byl výstup vypnut, dvakrát ověřeny nulové hodnoty a proveden jediný upload (HTTP 200). Po restartu zůstalo OFF, 5 V / 0,5 A, UTC bez NTP a shodný seznam API klíčů. Ověřeno čtení všech deseti pamětí.
+
+Při testu nedostupné sítě přišlo celé HTTP 202 za 171 ms. Za 43,98 s od požadavku mělo ESP opět funkční API, stav reverted, původní SSID, IP a hostname. Po 17 nedostupných sondách bylo evidováno jedno obnovení Wi-Fi, identifikátor startu se nezměnil. Vyhledání přes mDNS i odhlášení původní relace prošly. Jde o jeden fyzický test přechodu na nedostupnou síť.
+
+Hodiny panelu vrátily přes FC03 48/6 datum 3. 1. 2020 a časy 12:29:58 a 12:30:02. Obsluha potvrdila shodu data i času s panelem. Kalendář zdroje neodpovídá skutečnému datu. Hodiny nebyly přenastaveny. Anonymní požadavek vrátil 401, chybný CSRF 403, nadbytečné pole 400 a zapnutý výstup 409.
+
+Pět přihlášení v řadě včetně dvou záměrných výjimek skončilo ověřeným odhlášením. Limit čtyř souběžných relací zůstává stejný. Pokud se ztratí odpověď ještě před přijetím cookie, klient nemá jak tuto relaci odhlásit.
+
+Po návratu na ON při 5 V / 0,5 A do 47 Ω / 50 W byl odečet 4,99 V, 106 mA a 0,52 W v CV. Souběh přihlášeného webu, desktopu a místního serveru MCP trval 180,172 s. MCP zvládlo 90 z 90 volání osmi čtecích nástrojů bez opakování, medián 94 ms, p95 141 ms. Web včetně přesahu zaznamenal 120 odpovědí bez chyb a zastaralých odečtů, desktop 109 nenulových vzorků CSV bez mezer. Ve společném intervalu přibylo 171 cyklů a 482 HTTP požadavků bez chyb UART, restartů nebo obnovení Wi-Fi. Počítadlo mezer ESP již před souběhem ukazovalo jednu mezeru a nezvýšilo se. Minimum volné haldy 15 832 B. Maximum výkonu 0,52 W.
+
+Před stabilním vydáním zopakovat hodinový souběh na rc2, ověřit výpadek AP, změnu DHCP, dva přístroje, síť bez multicastu, nedostupný NTP a přechod letního času. První instalace a konfigurační AP na prázdném modulu zůstávají samostatným bodem. Electron při testech hlásil zastaralé synchronní metody safeStorage. Přechod na asynchronní rozhraní ověřit při údržbě desktopu.
+
+### Původní zadání 0.8.2
+
 Uživatel najde zdroj v desktopu i bez znalosti IP adresy.
 
 Na ESP navázat na mDNS používané ArduinoOTA. Zveřejnit _http._tcp a _ridenlink._tcp s modelem, verzí API a funkcemi. V desktopu zachovat ruční IP, rozlišit shodná jména a ověřit identitu přes API. Přidat volitelný NTP server, časové pásmo a synchronizaci z PC. U časových značek rozlišit UTC, dobu od startu a neověřený čas.
