@@ -34,7 +34,19 @@ Výchozí volba síťového adaptéru na Windows nezachytila mDNS odpovědi. Po 
 
 Při krátkém souběhu s výstupem OFF prošlo 60 volání lokální implementace nástrojů MCP za 120 s. Desktop zapsal 62 vzorků bez mezer. Web zaznamenal 72 úspěšných odpovědí bez neplánovaných chyb a zastaralých odečtů. Při simulovaném odpojení prohlížeče bylo šest požadavků záměrně zablokováno, ovládání se zamklo a spojení se obnovilo bez PUT. Po 255 s od startu bylo evidováno 237 cyklů bez chyb UART, bez restartu HTTP a bez obnovení Wi-Fi. Minimum volné haldy 15 448 B.
 
-Zbývá delší souběh, skutečný výpadek Wi-Fi a změna DHCP, ověření trvalého nastavení po restartu a ověření registrů hodin panelu. Test při OFF nepokrývá zátěž.
+### Hodinový souběh 0.8.2-rc1 při OFF · 21. 12. 2026
+
+Na fyzickém RD6006 s UniSoft 1.42.1p běžely současně přihlášený web v Chromu, anonymní desktop v Electronu se záznamem CSV a místní server MCP přes HTTP. Souběh trval 3 600,188 s podle monotónních hodin. Web a desktop začaly před měřeným intervalem a skončily po něm, jejich součty zahrnují i tento přesah.
+
+| Klient | Výsledek |
+| --- | --- |
+| Web | 1 820 úspěšných odpovědí, žádné chyby ani zastaralé odečty. Přihlášení a M0–M9 ověřeny. |
+| Desktop | 1 816 vzorků CSV, žádná mezera, všechny vzorky s nulovým výstupem. |
+| MCP | 1 800 z 1 800 volání všech osmi čtecích nástrojů po dvou sekundách. Medián 78 ms, p95 125 ms. Jedno čtení riden_status po 376 s uspělo na druhý pokus za celkem 1 422 ms. Příčina prvního neúspěchu nebyla určena. |
+
+Za 3 600 s provozu ESP přibylo 3 413 měřicích cyklů a 9 650 HTTP požadavků. Žádné chyby UART ani CRC, timeouty UART, restarty HTTP či ESP nebo obnovení Wi-Fi. Minimum volné haldy 14 488 B. Výstup zůstal OFF při nastavení 5 V / 6 A, nejvyšší zaznamenaný výkon 0 W. Test neověřuje spínání ani provoz pod zátěží.
+
+Zbývá skutečný výpadek Wi-Fi a změna DHCP, ověření trvalého nastavení po restartu a ověření registrů hodin panelu.
 
 Uživatel najde zdroj v desktopu i bez znalosti IP adresy.
 
