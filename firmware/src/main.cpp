@@ -35,7 +35,10 @@ class UartTransport final : public riden::Transport {
 public:
   bool send(const uint8_t* bytes, size_t length) override {
     if (!bytes || length != 8 || bytes[0]!=RIDEN_UNIT) return false;
-    if (bytes[1] != 3) {
+    if (bytes[1] == 3) {
+      if (!riden::allowedRead(uint16_t(bytes[2]) << 8 | bytes[3], uint16_t(bytes[4]) << 8 | bytes[5]) ||
+          riden::crc16(bytes,6) != (uint16_t(bytes[7]) << 8 | bytes[6])) return false;
+    } else {
 #ifdef LIVE_CONTROL
       if (!riden::allowedWriteRequest(bytes,length)) return false;
 #else
@@ -351,6 +354,10 @@ void setup() {
   for (bool setpoint : {true,false}) {
     server.on(setpoint ? "/api/v1/setpoint" : "/api/v1/output", HTTP_PUT, [setpoint](){
       noStore();
+      if (!memoryReader.readyForHandoff()) {
+        server.send(503, "application/json", "{\"error\":\"uart_busy\"}");
+        return;
+      }
       if (device::command(server,permissions,setpoint)) {
         sample();
         status(View::Status);
@@ -374,11 +381,7 @@ void loop() {
   riden::otaHandle();
 #if RIDEN_SIM || RIDEN_BAUD
   // A failed memory read owns RX until late bytes have been drained.
-  if (!memoryReader.readyForHandoff()) {
-    memoryReader.recover();
-    yield();
-    return;
-  }
+  if (!memoryReader.readyForHandoff()) memoryReader.recover();
 #endif
   if (WiFi.status() == WL_CONNECTED) {
     if (!online) {

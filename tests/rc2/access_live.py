@@ -73,7 +73,7 @@ def verify_identity(document, kind):
 
 def check_public(get, version, kind):
     get('GET', '/', 200)
-    if version in ('0.6.0-rc5', '0.6.0'):
+    if version.startswith('0.7.0') or version in ('0.6.0-rc5', '0.6.0'):
         panel = get('GET', '/api/v1/status?panel=1', 200)
         verify_identity(panel['session'], kind)
         if kind not in ('write', 'admin'):
@@ -212,7 +212,7 @@ def exercise(base, version, password, session_factory=requests.Session, pause=ti
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('ip', type=ipaddress.IPv4Address)
-    parser.add_argument('version', choices=['0.6.0-rc2a.1', '0.6.0-rc2a', '0.6.0-rc2b', '0.6.0-rc2c', '0.6.0-rc2', '0.6.0-rc3', '0.6.0-rc4', '0.6.0-rc5', '0.6.0'])
+    parser.add_argument('version', choices=['0.6.0-rc2a.1', '0.6.0-rc2a', '0.6.0-rc2b', '0.6.0-rc2c', '0.6.0-rc2', '0.6.0-rc3', '0.6.0-rc4', '0.6.0-rc5', '0.6.0', '0.7.0-rc1', '0.7.0-rc2', '0.7.0'])
     args = parser.parse_args()
     if not args.ip.is_private or args.ip.is_loopback or args.ip.is_unspecified:
         parser.error('Expected private LAN IPv4 address')
