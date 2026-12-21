@@ -52,6 +52,7 @@ def run_api(lab):
         assert protection['protection'] == 0
         assert system['success_pct'] == 100 and system['last_error_age_ms'] is None
         assert system['wifi_reconnects'] == 1
+        assert 3250 <= system['poll_start_ms'] <= 3251 and system['poll_start_max_gap_ms'] == 2, system
         assert stats['samples'] == system['sequence'] > 60 and stats['gaps'] == 0
         power = 0 if lab else 15.23
         assert stats['power_w']['avg'] == power

@@ -12,12 +12,12 @@ for face, suffix in [('R', ''), ('B', '-Bold')]:
     file = next(p / font for p in (here.parents[1] / 'local', Path('/usr/share/fonts/truetype/dejavu'),
                                    Path('C:/Windows/Fonts')) if (p / font).exists())
     pdfmetrics.registerFont(TTFont(face, str(file)))
-c = Canvas(str(here.parent / 'RidenLink-0.8.0-cs.pdf'), pagesize=A4, invariant=True)
-c.setTitle('RidenLink 0.8.0 | Uživatelská příručka')
+c = Canvas(str(here.parent / 'RidenLink-0.8.2-cs.pdf'), pagesize=A4, invariant=True)
+c.setTitle('RidenLink 0.8.2 | Uživatelská příručka')
 c.setAuthor('RidenLink')
 W, H = A4
 ink, blue, teal, grey = '#142B44', '#125DCA', '#006E68', '#455C72'
-url = 'https://github.com/MartinDejmal/RidenLink/blob/v0.8.0/'
+url = 'https://github.com/MartinDejmal/RidenLink/blob/bd2a7b77cd08a8fd151333893934486b77a50a76/'
 width = W - 88
 
 
@@ -47,13 +47,13 @@ def page(n, title, lead):
              [(3,13,8,13),(8,13,11,5),(11,5,15,20),(15,20,18,11),(18,11,22,11)]])
     text(77, 49, 'RIDEN', 15, 'B')
     text(132, 49, 'Link', 15, 'R', blue)
-    text(367, 48, 'UŽIVATELSKÁ PŘÍRUČKA   /   0.8.0', 9, 'B', grey)
+    text(367, 48, 'UŽIVATELSKÁ PŘÍRUČKA   /   0.8.2', 9, 'B', grey)
     text(44, 105, title, 26, 'B')
     c.setStrokeColor('#CAD8E6')
     c.setLineWidth(.8)
     c.line(44, 51, W-44, 51)
     text(44, 810, 'RD6006     /     Web a desktop', 9, 'B', grey)
-    text(503, 810, f'{n:02}  /  08', 9, 'B', blue)
+    text(503, 810, f'{n:02}  /  09', 9, 'B', blue)
     return block(133, lead, size=12, color=teal)+12
 
 
@@ -92,7 +92,7 @@ y = shot(y, 'panel')
 text(44, y-6, 'Ukázka z místního dema. Hodnoty na obrazovce jsou simulované.', 9, 'R', grey)
 y = section(y+19, '01    Najděte zdroj v síti', 'V seznamu klientů routeru zjistěte IPv4 adresu modulu. Na počítači ve stejné síti otevřete http://<IP-ESP>/ a místo <IP-ESP> doplňte adresu. Pro samotné sledování se nemusíte přihlašovat.')
 y = section(y, '02    Porovnejte údaje s panelem', 'Na kartě Přístroj ověřte spojení, stav výstupu a hodnoty U a I. Nastavené napětí a proudový limit mohou být nenulové i při vypnutém výstupu. V diagnostice ověřte živá data z UART.')
-y = section(y, '03    Zvolte další krok', 'Přístup a instalaci najdete na straně 2, řízení na straně 3. Pro opakované měření použijte profily na straně 4 nebo paměti na straně 5. Záznam dat najdete na straně 6, správu a výběr firmwaru na stranách 7–8.')
+y = section(y, '03    Zvolte další krok', 'Přístup a instalaci najdete na straně 2, řízení na straně 3. Pro opakované měření použijte profily na straně 4 nebo paměti na straně 5. Záznam je na straně 6, aktualizace na stranách 7–8 a vyhledání zdroje a čas na straně 9.')
 note(y, 'Než začnete', 'Příručka předpokládá osazený modul s RidenLinkem. Ověřená sestava používá RD6006 s UniSoftem 1.42.1p, mapou 8 a nastavením TTL+EN, 115200 Bd, adresa 001.')
 
 y = page(2, 'Přístup a instalace', 'Web se hodí k prvnímu připojení a správě přístupu. Desktop přidává samostatné okno a dlouhý záznam CSV.')
@@ -143,12 +143,20 @@ y = section(y, 'Příprava aktualizace', 'Zastavte záznam CSV. Vypněte výstup
 y = section(y, 'Nahrání a ověření', 'Vyberte soubor a zvolte Nahrát a restartovat. Potvrďte verzi. Během přenosu neměňte nastavení na panelu a nevypínejte napájení. Počkejte na ověření restartu, nové verze a živého měření. Po restartu obnovte stránku a přihlaste se znovu.')
 link(44,y+8,'Instalace, přechod z 0.7.0 a možnosti obnovy','docs/INSTALL-080.md')
 note(y+24, 'Při ztrátě spojení', 'Počkejte alespoň 90 sekund. Ověřte adresu, stav panelu a verzi v diagnostice. Nahrání automaticky neopakujte. Pokud modul nenaběhne, může být nutná sériová obnova.')
-y = page(8, 'Který soubor potřebuji?', 'Vydání 0.8.0 obsahuje dva obrazy pro ESP8266 se 4 MB flash. Před instalací porovnejte SHA-256 souboru s hodnotou v SHA256SUMS.txt.')
-y = section(y, 'Funkční web s volbou aktualizace', 'Použijte ridenlink-0.8.0-esp8266-ota.bin. Modul musí důvěřovat podpisovému klíči tohoto vydání a mít shodnou konfiguraci. Vlastní sestavení může vyžadovat jiný klíč. Při odmítnutí souboru nejprve ověřte jeho původ a cílové zařízení.')
+y = page(8, 'Který soubor potřebuji?', 'Vydání 0.8.2 obsahuje dva obrazy pro ESP8266 se 4 MB flash. Před instalací porovnejte SHA-256 souboru s hodnotou v SHA256SUMS.txt.')
+y = section(y, 'Funkční web s volbou aktualizace', 'Použijte ridenlink-0.8.2-esp8266-ota.bin. Modul musí důvěřovat podpisovému klíči tohoto vydání a mít shodnou konfiguraci. Vlastní sestavení může vyžadovat jiný klíč. Při odmítnutí souboru nejprve ověřte jeho původ a cílové zařízení.')
 y = section(y, 'Přechod ze soukromé verze 0.7.0', 'Nejdřív potřebujete soukromý přechodový obraz sestavený v původním prostředí. Přenese konfiguraci do trvalého úložiště. Ověřte přihlášení a stav zařízení a teprve poté použijte webovou aktualizaci. Podrobný postup najdete v odkazu níže.')
-y = section(y, 'Prázdný modul na stole', 'Použijte ridenlink-0.8.0-esp8266-factory.bin a vlastní device.bin. Na počítači se zdroji projektu spusťte python tools/device_config.py local/new-device. Příkaz vytvoří soukromou složku pro jediný modul. Zálohujte ji včetně hesel. Sériový postup je určen pro izolovaný modul mimo zdroj.')
+y = section(y, 'Prázdný modul na stole', 'Použijte ridenlink-0.8.2-esp8266-factory.bin a vlastní device.bin. Na počítači se zdroji projektu spusťte python tools/device_config.py local/new-device. Příkaz vytvoří soukromou složku pro jediný modul. Zálohujte ji včetně hesel. Sériový postup je určen pro izolovaný modul mimo zdroj.')
 y = section(y, 'Aplikace pro počítač', 'Pro Windows x64 stáhněte ZIP, pro Linux x64 archiv tar.gz. Aplikaci rozbalte podle strany 2. Z nabídky RidenLink můžete otevřít web připojeného ESP. Přihlášení správce probíhá přímo v prohlížeči.')
 link(44,y+8,'Podrobný postup instalace a migrace', 'docs/INSTALL-080.md')
 link(308,y+8,'Zapojení a sériová obnova', 'docs/HARDWARE.md')
 note(y+24,'Co si ponechat v soukromí', 'Nesdílejte device.bin, soubory s hesly, soukromý klíč ani přechodový obraz. Při aktualizaci funkčního modulu zachovejte jeho instalační záznam.')
+y = page(9, 'Vyhledání přístroje a čas', 'Po změně adresy v routeru můžete zdroj znovu najít v desktopu. Hodiny modulu ESP a hodiny na panelu RD6006 jsou nezávislé.')
+y = section(y, 'Najděte správný modul', 'V nabídce RidenLink otevřete Připojení a zvolte Vyhledat přístroje v síti. Porovnejte nalezený model a adresu s údaji v routeru. Vyberte modul a uložte připojení. Pokud síť nepřenáší multicast, zadejte IPv4 ručně.')
+y = section(y, 'První instalace z desktopu', 'Pouze pro samostatný ESP8266EX se 4 MB prázdné flash mimo zdroj. V nabídce RidenLink zvolte Instalace firmwaru, vyberte sériový port a ověřte identitu modulu. Zálohujte individuální hesla. Fyzické ověření instalátoru a prvního připojení přes AP ještě čeká na náhradní modul.')
+y = section(y, 'Hodiny ESP', 'Při vypnutém výstupu se přihlaste jako správce na webu a otevřete nastavení. Čas lze jednorázově převzít z počítače nebo zadat server NTP a pásmo UTC či Praha. Uložte nastavení času. Prázdné pole serveru vypne NTP. Po restartu se načte nastavení, nikoli poslední čas.')
+y = section(y, 'Když čas není dostupný', 'Do první synchronizace není známé datum ani čas. Při ztrátě spojení ESP pokračuje od poslední známé hodnoty. Po dvou hodinách bez obnovení se může stav synchronizace změnit na zastaralý. Délka měření vychází z doby běhu modulu.')
+link(44,y+10,'Průvodce instalací','docs/DESKTOP-INSTALLER.md')
+link(263,y+10,'Rozhraní API a čtení hodin panelu','docs/API.md')
+note(y+24, 'Při startu zdroje', 'Počkejte na první platné měření. Před zapnutím výstupu porovnejte nastavení s panelem. Synchronizace ESP nemění čas RD6006.')
 c.save()

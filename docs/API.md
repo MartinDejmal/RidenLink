@@ -69,6 +69,12 @@ Veřejné `GET /api/v1/memories` vrací pole `memories`, `GET /api/v1/memories/{
 
 Při `profile_set` lze do požadavku na setpoint přidat [meze zátěže](PROFILE-CONTROL.md) v objektu `load`. Výstup musí být OFF. Tato operace nemění ochrany ani předvolby M1–M9.
 
+### První čtení po restartu od 0.8.2-rc3
+
+GET `/api/v1/system` uvádí `poll_start_ms` (čas prvního spuštění Modbus polleru od startu ESP, do té doby 0) a `poll_start_max_gap_ms` (nejdelší mezera mezi kontrolami před tímto spuštěním). Druhá hodnota nezahrnuje dobu před první kontrolou. Obě jsou v milisekundách. Dokud není platný vzorek, čekejte na `valid: true`.
+
+První čtení začne nejdříve ve 3 250 ms a po 250 ms bez mezery delší než 50 ms. Od 5 000 ms se při nejbližší příležitosti pokračuje i bez ustálení. Inicializace ESP či údržba mohou první příležitost posunout. Start nezávisí na přidělení IP. Po prvním spuštění se podmínka znovu neuplatňuje. Časový limit jednotlivých rámců zůstává 250 ms.
+
 ## Spojení HTTP od verze 0.6.0
 
 Vestavěný web čte každé dvě sekundy `GET /api/v1/status?panel=1`. Dostane běžný stav a navíc objekt `session` se stejnými oprávněními jako při samostatném čtení `/api/v1/auth/session`. Odpověď správce může obsahovat CSRF token. Neukládejte ji do historie měření ani do logů. Samostatný stav bez parametru zůstává beze změny. Desktop používá původní dvě cesty.

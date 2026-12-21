@@ -4,6 +4,8 @@ Web a REST API pro laboratorní zdroj RIDEN RD6006 běží přímo na ESP-12F. P
 
 **[Stabilní vydání 0.8.0](https://github.com/MartinDejmal/RidenLink/releases/tag/v0.8.0)** obsahuje [uživatelskou příručku v PDF](docs/RidenLink-0.8.0-cs.pdf), obrazy ESP8266 pro instalaci a OTA, zdroje a desktopové balíčky pro Windows a Linux x64. Ověřeno na RD6006 s UniSoftem 1.42.1p, mapou 8 a ESP8266 se 4 MB flash. Jiné varianty hardwaru mohou mít odlišné zapojení. [Výsledky zkoušek a otevřené body](docs/ROADMAP.md).
 
+**Příprava 0.8.2** zahrnuje vyhledání přes mDNS, čas ESP, diagnostiku hodin RD6006 a úpravu prvního čtení UART. Viz [příručka 0.8.2](docs/RidenLink-0.8.2-cs.pdf), [výsledky testů](docs/ETAPY.md#v082) a [příprava vydání](docs/RELEASE.md).
+
 ## Začínáme
 
 1. **Bez přístroje** spusťte v adresáři [desktop](desktop/README.md) příkazy `npm ci` a `npm start`. První spuštění otevře místní demo. Pro vývoj je k dispozici také [HTTP simulátor](simulator/README.md).
