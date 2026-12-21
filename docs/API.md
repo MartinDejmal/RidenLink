@@ -1,6 +1,6 @@
 # RidenLink · rozhraní ESP
 
-## 0.8.2-alpha.1 · vyhledávání a čas
+## 0.8.2 · vyhledávání a čas
 
 Po zahájení ArduinoOTA přidá ESP do mDNS služby `_http._tcp` a `_ridenlink._tcp` na portu 80. TXT pro RidenLink obsahuje `api=1`, `model=RD6006` a `version`. Desktop ověřuje privátní adresu odesílatele anonymním GET na `/api/v1/system`. Porovnává hostname, IP a verzi, ověřuje zdroj UART, kód modelu 60062, formát MAC a přítomnost boot_id. Jde o výběr zařízení v důvěryhodné LAN bez ověření vlastníka pomocí certifikátu. Pro starší firmware a sítě bez multicastu zůstává ruční IP.
 
@@ -13,6 +13,24 @@ Hodiny ESP se spravují v prohlížeči v nastavení přístroje po přihlášen
 | POST `/api/v1/clock` s `{"utc":1792890000}` | Jednorázově nastaví čas ESP z počítače v rozsahu let 2000 až 2099. Nastavení může přepsat další synchronizace. |
 
 Stav `ntpStatus` nabývá hodnot `disabled`, `waiting`, `synchronized` nebo po dvou hodinách bez obnovení `stale`. Uložení konfigurace potvrzuje `configPersistent`. Samotný čas se do flash nezapisuje. Hodiny panelu RD6006 nejsou touto verzí měněny.
+
+### Diagnostika hodin RD6006 od 0.8.2-rc2
+
+Přihlášený správce odešle `POST /api/v1/clock/panel` s tělem `{}`, platným Origin a CSRF. Požadavek vyvolá samostatné čtení UART. Použijte ho při vypnutém výstupu, mimo probíhající aktualizaci nebo změnu sítě. Nikdy nezadávejte číslo registru. Příklad skutečné odpovědi při HTTP 200 je níže.
+
+```json
+{"year":2020,"month":1,"day":3,"hour":12,"minute":30,"second":2}
+```
+
+Jde o hodnoty z hodin panelu bez informace o pásmu. Mohou být platné a přitom nesprávně nastavené. Neovlivňují synchronizaci ESP. Čtení je omezené na podporovaný fyzický RD6006 s UniSoft 1.42.1p, protokol 8, blok FC03 od 48 v délce šesti slov. Zápis hodin není dostupný.
+
+| HTTP | Význam |
+|---|---|
+| 400 | Neplatné tělo nebo nadbytečné parametry |
+| 401 / 403 | Chybí přihlášení správce, platný Origin nebo CSRF |
+| 409 | Nepodařilo se potvrdit OFF a nulové hodnoty bez aktivní ochrany |
+| 502 | Selhalo čtení, kontrola rámce nebo ověření kalendáře |
+| 503 | Nedostupný fyzický přístroj nebo nepodporovaná mapa |
 
 ## Základní rozhraní od 0.8.0
 
@@ -40,6 +58,8 @@ Následující cesty vyžadují relaci správce. POST musí obsahovat odpovídaj
 | POST /api/v1/network | JSON s řetězci ssid, password a hostname. Prázdné heslo zachová původní jen pro stejnou síť. 202 značí přijetí ke zkoušce. |
 | POST /api/v1/restart | JSON s jediným polem confirm nastaveným na true. 202 před restartem. |
 | POST /api/v1/ota | Multipart s jediným souborem firmware a délkou přenosu. 200 po kontrole podpisu. Po restartu ověřit nové boot_id, verzi a čerstvá data UART. |
+
+Od 0.8.2-rc2 čeká ESP po odeslání 202 na potvrzení přenosu nejvýše sekundu a změnu sítě odloží o další sekundu. Přijetí požadavku ještě nepotvrzuje uložení sítě. Po návratu spojení čtěte jako správce GET /api/v1/network a ověřte jméno sítě i stav. Při reverted se obnovila původní konfigurace, storage_error značí chybu úložiště. Při nejasném výsledku web blokuje další ovládání do načtení stavu.
 
 Viz [instalace a obnova](INSTALL-080.md). Při výpadku odpovědi se POST automaticky neopakuje.
 

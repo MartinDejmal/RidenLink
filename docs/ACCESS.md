@@ -10,6 +10,24 @@ Na webu ESP zvolte **Přihlásit**. Vyplňuje se pouze heslo. Pro první přihl�
 - Při HTTP 403 s chybou `origin_mismatch` otevřete stránku přímo na IP adrese ESP v důvěryhodné LAN.
 - Po HTTP 429 s chybou `login_rate_limited` počkejte alespoň tři sekundy. Při `session_limit` odhlaste jinou relaci.
 
+### Živé testy zařízení
+
+Od 0.8.2-rc2 používejte pro jednu testovací sekvenci jednu relaci. V Pythonu 3.11+ s modulem `requests` nabízí [AdminSession](../tests/admin_session.py) správu přihlášení, Origin, CSRF a kontrolu odhlášení. Následující příklad spusťte z adresáře `tests` na důvěryhodné lokální síti.
+
+```python
+from getpass import getpass
+from admin_session import AdminSession
+
+with AdminSession(input("IPv4 ESP: "), getpass("Heslo správce: ")) as admin:
+    response = admin.request("POST", "clock/panel", json={})
+    response.raise_for_status()
+    print(response.json())
+```
+
+Při výpadku ověřuje pomocník stav původní relace po návratu sítě. Odhlášení odešle nejvýše jednou. Stejnou kontrolu používají webové testy live.cjs a ota-live.cjs. Pokud klient vůbec neobdržel cookie, nedokáže touto cestou serverovou relaci ukončit. Další pokusy o přihlášení mohou zaplnit čtyři dostupná místa. Neaktivní relace vyprší čtyři hodiny od přihlášení.
+
+Z kořene repozitáře spustí `python tests/session_turnover.py <IP_ESP>` pět přihlášení v řadě. Heslo se zadává skrytě. Druhá a čtvrtá zkouška záměrně ukončí práci výjimkou. Po každé zkoušce musí ESP označit původní relaci jako neplatnou. Test neovládá výstup.
+
 ## Souběh přihlášení od 0.7.0-rc2
 
 Přihlášení stále používá jeden POST a jednu odpověď. ESP ponechá otevřené původní spojení a provádí stejných 10 000 iterací PBKDF2 po částech. Mezi dávkami nejvýše po 24 iteracích může obsloužit další HTTP požadavky a měření. Nejdelší výpočetní úsek v milisekundách ukazuje `login_slice_max_ms` v `/api/v1/system`. Celková doba přihlášení je delší než jeden úsek.

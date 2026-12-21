@@ -48,7 +48,7 @@ Mapa rozšířených registrů pochází z [RD60xx Custom Firmware Reference](ht
 
 ## Diagnostika hodin panelu
 
-`MemoryReader::readPanelClock` posílá jediné čtení FC03 48/6 podle příručky UniSoft, s. 77. Vyžaduje čerstvý stav RD6006 1.42.1p s protokolem 8 a potvrzeným OFF bez ochrany i nenulových U/I/P. Výsledkem je šest slov roku, měsíce, dne, hodiny, minuty a sekundy. Knihovna očekává úplný rok 2000–2099 a platný gregoriánský kalendář. Sdílí karanténu linky s čtením banky pamětí. Platný rámec ani platné datum samy nepotvrzují správnost času. Shodu s displejem a formát roku zbývá ověřit na přístroji. Zápis hodin není implementován.
+`MemoryReader::readPanelClock` posílá jediné čtení FC03 48/6 podle příručky UniSoft, s. 77. Vyžaduje čerstvý stav RD6006 1.42.1p s protokolem 8 a potvrzeným OFF bez ochrany i nenulových U/I/P. Výsledkem je šest slov roku, měsíce, dne, hodiny, minuty a sekundy. Knihovna očekává úplný rok 2000–2099 a platný gregoriánský kalendář. Sdílí karanténu linky s čtením banky pamětí. Platný rámec ani platné datum samy nepotvrzují správnost času. Na RD6006 s UniSoft 1.42.1p byl v 0.8.2-rc2 potvrzen čtyřmístný rok i shoda data a času s displejem. Zápis hodin není implementován.
 
 ## Testy na PC
 
