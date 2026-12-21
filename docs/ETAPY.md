@@ -22,6 +22,10 @@ Po restartu ověřit QR kód, první připojení k AP, chybnou a správnou Wi-Fi
 
 ## 0.8.2 · Vyhledání přístroje a čas
 
+**Alpha 1** implementuje [vyhledání a čas na ESP](API.md) a [automatizovanou přípravu vydání](RELEASE.md). Lokálně prošlo 25 testů Pythonu, 27 webu a profilů, 53 desktopu, 13 scénářů C++ a zkoušky Electronu včetně restartu profilů a instalátoru. Při zkoušce vydání v oddělené kopii s dočasnou testovací dvojicí klíčů a odpovídajícími testovacími otisky vznikl podepsaný OTA obraz 530 196 B. Tento obraz není určený k nasazení.
+
+Zbývá fyzická zkouška mDNS, NTP, opakovaného připojení a souběhu klientů. Registry hodin panelu RD6006 čekají na ověření pro UniSoft 1.42.1p. Do té doby se synchronizuje jen ESP.
+
 Uživatel najde zdroj v desktopu i bez znalosti IP adresy.
 
 Na ESP navázat na mDNS používané ArduinoOTA. Zveřejnit _http._tcp a _ridenlink._tcp s modelem, verzí API a funkcemi. V desktopu zachovat ruční IP, rozlišit shodná jména a ověřit identitu přes API. Přidat volitelný NTP server, časové pásmo a synchronizaci z PC. U časových značek rozlišit UTC, dobu od startu a neověřený čas.

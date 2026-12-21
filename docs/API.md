@@ -1,4 +1,20 @@
-# RidenLink 0.8.0 · rozhraní ESP
+# RidenLink · rozhraní ESP
+
+## 0.8.2-alpha.1 · vyhledávání a čas
+
+Po zahájení ArduinoOTA přidá ESP do mDNS služby `_http._tcp` a `_ridenlink._tcp` na portu 80. TXT pro RidenLink obsahuje `api=1`, `model=RD6006` a `version`. Desktop ověřuje privátní adresu odesílatele anonymním GET na `/api/v1/system`. Porovnává hostname, IP a verzi, ověřuje zdroj UART, kód modelu 60062, formát MAC a přítomnost boot_id. Jde o výběr zařízení v důvěryhodné LAN bez ověření vlastníka pomocí certifikátu. Pro starší firmware a sítě bez multicastu zůstává ruční IP.
+
+Hodiny ESP se spravují v prohlížeči v nastavení přístroje po přihlášení správce. Zápis vyžaduje platný Origin, CSRF a ověřené OFF jako změna sítě. NTP je po čisté instalaci vypnuté. Přenos času není autentizovaný. Nepoužívá se pro řízení zdroje, délku měření ani expiraci relací.
+
+| Požadavek | Význam |
+| --- | --- |
+| GET `/api/v1/clock` | Vrací server, pásmo, zdroj času `uptime`, `pc` či `ntp`, unixové sekundy UTC a místní čas včetně posunu. Před synchronizací jsou `utc`, `local` a `syncAgeSeconds` null. |
+| POST `/api/v1/clock` s `{"ntpServer":"pool.ntp.org","timeZone":"Europe/Prague"}` | Uloží dvojici do síťového svazku. Pásmo může být i `UTC`. Prázdný server vypne NTP. Jméno serveru může mít až 127 ASCII znaků. |
+| POST `/api/v1/clock` s `{"utc":1792890000}` | Jednorázově nastaví čas ESP z počítače v rozsahu let 2000 až 2099. Nastavení může přepsat další synchronizace. |
+
+Stav `ntpStatus` nabývá hodnot `disabled`, `waiting`, `synchronized` nebo po dvou hodinách bez obnovení `stale`. Uložení konfigurace potvrzuje `configPersistent`. Samotný čas se do flash nezapisuje. Hodiny panelu RD6006 nejsou touto verzí měněny.
+
+## Základní rozhraní od 0.8.0
 
 Veřejné GET včetně webu používají HTTP bez přihlášení. [Přístup](ACCESS.md) popisuje relace a klíče. Klient s oprávněním write načte z `GET /api/v1/status` objekt `control`. Před každou operací převezme aktuální `epoch`, `revision` a `request_id`. Tělo je JSON s těmito třemi poli, `confirm: true` a následujícími údaji.
 
