@@ -6,4 +6,6 @@ const char* networkSsid();
 const char* networkState();
 bool networkSetupActive();
 bool networkTestActive();
+bool networkChangeQueued();
+void networkResponseSent();
 bool networkChange(const char* ssid, const char* password, const char* hostname);

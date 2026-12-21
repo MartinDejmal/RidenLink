@@ -4,18 +4,30 @@ const chrome=process.env.CHROME_PATH || ['C:/Program Files/Google/Chrome/Applica
 if(!chrome)throw new Error('Zadejte CHROME_PATH k instalaci Chrome nebo Chromium.');
 const profile=fs.mkdtempSync(path.join(os.tmpdir(),'ridenlink-preview-'));
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
-(async()=>{let child,ws;try{
+(async()=>{let child,ws,send,url,sessionCookie,loginAttempted=false;
+const captureSession=async()=>{
+ if(!send||!url)return;
+ const {cookies}=await send('Network.getCookies',{urls:[url+'/']});
+ const cookie=cookies.find(c=>c.name==='riden_session');
+ if(cookie)sessionCookie=cookie.value;
+};
+try{
  child=cp.spawn(chrome,['--headless','--disable-gpu','--no-first-run','--disable-extensions','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
  const portFile=path.join(profile,'DevToolsActivePort');for(let i=0;i<100&&!fs.existsSync(portFile);i++)await delay(100);
  const port=fs.readFileSync(portFile,'utf8').split(/\r?\n/)[0];const [page]=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();ws=new WebSocket(page.webSocketDebuggerUrl);await new Promise(r=>ws.addEventListener('open',r,{once:true}));let id=0;const calls=new Map();const exceptions=[];
  ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.method==='Runtime.exceptionThrown')exceptions.push(m.params.exceptionDetails.text);if(calls.has(m.id)){const done=calls.get(m.id);calls.delete(m.id);m.error?done.reject(Error(m.error.message)):done.resolve(m.result);}});
- const send=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;calls.set(n,{resolve,reject});ws.send(JSON.stringify({id:n,method,params}));});
+ send=(method,params={})=>new Promise((resolve,reject)=>{
+ const n=++id;
+ const timer=setTimeout(()=>{calls.delete(n);reject(Error('CDP timeout: '+method));},15000);
+ calls.set(n,{resolve:value=>{clearTimeout(timer);resolve(value);},reject:error=>{clearTimeout(timer);reject(error);}});
+ try{ws.send(JSON.stringify({id:n,method,params}));}catch(error){calls.delete(n);clearTimeout(timer);reject(error);}
+});
  const evaluate=async expression=>(await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true})).result.value;
  const click=async selector=>evaluate(`document.querySelector('${selector}').click()`);
 const host=process.argv[2],seconds=Number(process.argv[3]||0);
 assert(require('node:net').isIPv4(host)&&/^(192\.168\.|10\.)/.test(host));
 assert(Number.isInteger(seconds)&&seconds>=0&&seconds<=10800);
-const url='http://'+host;
+url='http://'+host;
 await send('Network.enable');
 const observeReads=require('./observe-reads.cjs')(url);
 let errors=0,ok=0,forced=false,blocked=0,writes=0;
@@ -65,8 +77,11 @@ const anonymous=process.argv.includes('--anonymous');
 if(!anonymous){
 await click('#authOpen');await delay(900);
 const pw=fs.readFileSync(process.env.RIDEN_TEST_PASSWORD_FILE || path.join(root,'local/admin-password.txt'),'utf8').trim();
+loginAttempted=true;
 await evaluate("if(location.origin==="+JSON.stringify(url)+"){document.querySelector('#loginPassword').value="+JSON.stringify(pw)+";document.querySelector('#loginForm').requestSubmit()}");
 await delay(2100);
+await captureSession();
+assert(sessionCookie,'Login cookie missing');
 console.log('Web login checked');
 assert(await evaluate("document.querySelector('#authOpen').textContent==='Správa'"));
 if(process.argv.includes('--clock')){
@@ -115,7 +130,23 @@ console.log({ok,errors,stale});
 assert.equal(errors+stale,0);
 assert.deepEqual(exceptions,[]);
 
- }catch(e){console.error(e);process.exitCode=1;}finally{if(ws?.readyState===1) ws.send(JSON.stringify({id:999999,method:'Browser.close'}));
+ }catch(e){console.error(e);process.exitCode=1;}finally{
+ if(loginAttempted){
+  try{
+   // A check may fail while asynchronous login is still delivering its cookie.
+   const deadline=Date.now()+8000;
+   while(ws?.readyState===1){
+    await captureSession();
+    if(sessionCookie||Date.now()>=deadline)break;
+    await delay(250);
+   }
+  }catch(_){if(!sessionCookie){console.error('Could not recover browser session cookie');process.exitCode=1;}}
+  try{
+   if(!sessionCookie)throw new Error('No session cookie available to verify logout');
+   await require('./close-session.cjs')(url,sessionCookie);
+  }catch(e){console.error(e.message);process.exitCode=1;}
+ }
+ if(ws?.readyState===1) ws.send(JSON.stringify({id:999999,method:'Browser.close'}));
  await delay(1200);
  ws?.close();
  if(child?.exitCode===null) child.kill();

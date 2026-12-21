@@ -10,6 +10,7 @@ function displayClock(data,fill){
   }
 }
 let settingsBusy=false, pollBusy=false, settingsReadBusy=false, networkLoaded=false;
+let networkAwaitingState=false;
 let settingsSystem=null, settingsLastRead=0, settingsScanBusy=false, releaseCheckBusy=false;
 function browserAdmin(){return typeof window!=='undefined'&&!window.ridenDesktop&&session?.can_manage===true&&typeof session.csrf==='string'&&session.csrf.length>0;}
 function parseReleaseVersion(value){
@@ -68,10 +69,10 @@ function refreshSettingsControls(){
   $('settingsAdmin').hidden=!admin&&!settingsBusy; $('settingsAdminHint').hidden=desktop||admin||settingsBusy;
   $('settingsDesktop').hidden=!desktop;
   if(!admin&&!settingsBusy){clockLoaded=false;networkLoaded=false;$('networkPassword').value='';}
-  const ready=admin&&!settingsBusy&&!settingsScanBusy&&!authBusy&&!controlBusy&&!paused&&safeDeviceStatus()&&typeof settingsSystem?.boot_id==='string';
+  const ready=admin&&!settingsBusy&&!networkAwaitingState&&!settingsScanBusy&&!authBusy&&!controlBusy&&!paused&&safeDeviceStatus()&&typeof settingsSystem?.boot_id==='string';
   $('clockFields').disabled=!ready||!clockLoaded;
   $('networkFields').disabled=!ready||!networkLoaded;
-  setText('networkSafety',ready?'Výstup a měření jsou v bezpečném stavu.':'Změny a vyhledávání vyžadují čerstvé reálné měření OFF · 0 V / 0 A / 0 W a neaktivní ochrany.');
+  setText('networkSafety',networkAwaitingState?'Čekám na ověření stavu sítě před dalšími změnami.':ready?'Výstup a měření jsou v bezpečném stavu.':'Změny a vyhledávání vyžadují čerstvé reálné měření OFF · 0 V / 0 A / 0 W a neaktivní ochrany.');
   $('otaFile').disabled=settingsBusy;
   $('otaUpload').disabled=!ready||settingsSystem?.installation_saved!==true||settingsSystem?.ota_ready!==true||!firmwareTarget($('otaFile').files?.[0]);
   $('restartDevice').disabled=!ready;
@@ -97,6 +98,32 @@ function displaySettingsSystem(system){
   setText('settingsOta',system.ota_ready===true?'Připraveno':system.ota_ready===false?'Nepřipraveno':'—');
   setText('settingsStatus',`Informace o zařízení · ${new Date().toLocaleTimeString('cs-CZ')}`);
 }
+function displayNetworkState(data){
+  $('networkSsid').value=data.ssid||'';$('networkHostname').value=data.hostname||'';
+  setText('networkMask',readText(data.mask));setText('networkGateway',readText(data.gateway));
+  networkLoaded=['configured','reverted','storage_error'].includes(data.state)&&typeof data.ssid==='string'&&typeof data.hostname==='string';
+  networkAwaitingState=!networkLoaded;
+  setText('networkMessage','Síť: '+readText(data.state));
+  updateControl();
+}
+async function refreshNetworkState(epoch=connectionEpoch){
+  try{
+    const data=await requestJson('/api/v1/network');
+    if(epoch!==connectionEpoch||settingsBusy||!browserAdmin())return;
+    displayNetworkState(data);
+  }catch(error){setText('networkMessage',networkAwaitingState?'Výsledek změny zatím nelze ověřit. Zkontrolujte připojení a adresu ESP.':'Konfigurace není dostupná · '+error.message);}
+}
+async function submitNetworkChange(data){
+  await freshDeviceForMaintenance();
+  networkAwaitingState=true;networkLoaded=false;
+  try{
+    const result=await apiMutation('/api/v1/network','POST',data);
+    if(result?.ok!==true)throw new Error('Neplatná odpověď');
+    setText('networkMessage','Změna přijata. Ověřte adresu a dostupnost ESP.');
+  }catch(_){
+    setText('networkMessage','Výsledek změny sítě není potvrzen. Ověřte stav a adresu ESP před opakováním.');
+  }
+}
 async function refreshDeviceSettings(){
   if(settingsBusy||settingsReadBusy||settingsScanBusy||!$('settingsDialog').open||Date.now()-settingsLastRead<5000)return;
   settingsReadBusy=true;settingsLastRead=Date.now();const epoch=connectionEpoch;
@@ -113,20 +140,14 @@ async function refreshDeviceSettings(){
       }catch(_){clockLoaded=false;setText('clockStatus','Čas ESP není dostupný.');}
     }
     if(browserAdmin()&&!networkLoaded){
-      try{
-        const data=await requestJson('/api/v1/network');
-        if(epoch!==connectionEpoch||settingsBusy||!browserAdmin()||!$('settingsDialog').open)return;
-        $('networkSsid').value=data.ssid||'';$('networkHostname').value=data.hostname||'';
-        setText('networkMask',readText(data.mask));setText('networkGateway',readText(data.gateway));
-        networkLoaded=true;setText('networkMessage','Síť: '+readText(data.state));
-      }catch(error){setText('networkMessage','Konfigurace není dostupná · '+error.message);}
+      await refreshNetworkState(epoch);
     }
   }catch(error){if(epoch===connectionEpoch){clearDeviceSettings();setText('settingsStatus','Zařízení není dostupné · '+error.message);}}
   finally{settingsReadBusy=false;refreshSettingsControls();}
 }
 const waitSettings=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function exclusiveSettings(action, messageId){
-  if(!browserAdmin()||settingsBusy||settingsScanBusy||authBusy||controlBusy)return;
+  if(!browserAdmin()||settingsBusy||networkAwaitingState||settingsScanBusy||authBusy||controlBusy)return;
   settingsBusy=true;connectionEpoch++;setText('maintenanceResult','');updateControl();
   try{
     while(pollBusy||supplementBusy||settingsReadBusy)await waitSettings(100);
@@ -218,12 +239,12 @@ function setupDeviceSettings(){
     const data={ssid:$('networkSsid').value,password:$('networkPassword').value,hostname:$('networkHostname').value};
     if(!networkLoaded||settingsScanBusy||!browserAdmin()||!safeDeviceStatus()||paused||!window.confirm(`Připojit ESP k síti ${data.ssid} pod názvem ${data.hostname}? Adresa zařízení se může změnit.`))return;
     await exclusiveSettings(async()=>{
-      try{await freshDeviceForMaintenance();await apiMutation('/api/v1/network','POST',data);networkLoaded=false;setText('networkMessage','Změna přijata. ESP se připojí k nové síti; ověřte jeho adresu a dostupnost.');}
+      try{await submitNetworkChange(data);}
       finally{$('networkPassword').value='';}
     },'networkMessage');
   });
   $('networkScan').addEventListener('click',async()=>{
-    if(!browserAdmin()||settingsBusy||settingsScanBusy||!safeDeviceStatus()||paused)return;
+    if(!browserAdmin()||settingsBusy||networkAwaitingState||settingsScanBusy||!safeDeviceStatus()||paused)return;
     settingsScanBusy=true;refreshSettingsControls();setText('networkMessage','Vyhledávám Wi-Fi…');
     try{
       for(let attempt=0;attempt<15;attempt++){

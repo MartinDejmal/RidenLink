@@ -64,6 +64,51 @@ private:
     uint32_t availableAt = 0;
 };
 
+class PanelFixture : public Transport {
+public:
+    bool send(const uint8_t* bytes, size_t size) override {
+        ++requests;
+        assert(size == 8 && bytes[0] == 1 && bytes[1] == 3);
+        assert(bytes[2] == 0 && bytes[3] == 48 && bytes[4] == 0 && bytes[5] == 6);
+        assert(crc16(bytes,6) == (uint16_t(bytes[7]) << 8 | bytes[6]));
+        frame[0] = 1; frame[1] = 3; frame[2] = 12;
+        for (size_t i = 0; i < 6; ++i) {
+            frame[3+2*i] = static_cast<uint8_t>(words[i] >> 8);
+            frame[4+2*i] = static_cast<uint8_t>(words[i]);
+        }
+        length = 17;
+        if (fault == Fault::Exception) { frame[1] = 0x83; frame[2] = 2; length = 5; }
+        const uint16_t crc = crc16(frame, length - 2);
+        frame[length-2] = static_cast<uint8_t>(crc);
+        frame[length-1] = static_cast<uint8_t>(crc >> 8);
+        offset = 0;
+        availableAt = clockMs;
+        switch (fault) {
+        case Fault::Corrupt: frame[length-1] ^= 1; break;
+        case Fault::Timeout: length = 0; break;
+        case Fault::Late: availableAt += 260; break;
+        case Fault::Extra: frame[length++] = 0; break;
+        case Fault::Truncated: --length; break;
+        case Fault::Noise: noise = true; break;
+        default: break;
+        }
+        return true;
+    }
+    int receive() override {
+        if (noise) return 0;
+        if (uint32_t(clockMs - availableAt) >= 0x80000000u) return -1;
+        return offset < length ? frame[offset++] : -1;
+    }
+    uint16_t words[6] = {2024, 2, 29, 23, 59, 59};
+    unsigned requests = 0;
+    Fault fault = Fault::None;
+    bool noise = false;
+private:
+    uint8_t frame[18]{};
+    size_t length = 0, offset = 0;
+    uint32_t availableAt = 0;
+};
+
 Snapshot identity() {
     Snapshot id{};
     id.model = 60062;
@@ -138,4 +183,59 @@ int main() {
     fixture.fault = Fault::None;
     assert(reader.read(valid, bank) == Error::None);
     assert(bank.slots[0].voltageMv == 12500);
+
+    PanelFixture panel;
+    MemoryReader readerPanel(panel, now, wait);
+    PanelClock clock{};
+    assert(allowedRead(48, 6));
+    assert(!allowedRead(48, 5) && !allowedRead(48, 7) && !allowedRead(49, 5));
+    wrong = valid;
+    wrong.firmwareExtension = 0;
+    assert(readerPanel.readPanelClock(wrong, clock) == Error::UnsupportedDevice);
+    wrong = valid;
+    wrong.outputEnabled = true;
+    assert(readerPanel.readPanelClock(wrong, clock) == Error::InvalidData);
+    wrong.outputEnabled = false;
+    wrong.outputPowerMw = 1;
+    assert(readerPanel.readPanelClock(wrong, clock) == Error::InvalidData);
+    assert(panel.requests == 0);
+    clockMs = UINT32_MAX - 10;
+    assert(readerPanel.readPanelClock(valid, clock) == Error::None);
+    assert(clock.year == 2024 && clock.month == 2 && clock.day == 29 &&
+           clock.hour == 23 && clock.minute == 59 && clock.second == 59);
+    assert(readerPanel.readyForHandoff());
+
+    const uint16_t invalid[][6] = {
+        {1999,2,28,12,30,30}, {2100,2,28,12,30,30}, {2026,0,1,12,30,30},
+        {2026,13,1,12,30,30}, {2026,2,29,12,30,30}, {2026,4,31,12,30,30},
+        {2026,12,0,12,30,30}, {2026,12,21,24,30,30}, {2026,12,21,12,60,30},
+        {2026,12,21,12,30,60}
+    };
+    for (const auto& words : invalid) {
+        for (size_t i = 0; i < 6; ++i) panel.words[i] = words[i];
+        assert(readerPanel.readPanelClock(valid, clock) == Error::InvalidData);
+        assert(clock.year == 2024 && clock.day == 29);
+        assert(readerPanel.readyForHandoff());
+    }
+    panel.words[5] = 30;
+    for (const FaultCase& test : cases) {
+        if (test.fault == Fault::Overflow) continue;
+        const uint32_t start = clockMs;
+        panel.fault = test.fault;
+        assert(readerPanel.readPanelClock(valid, clock) == test.error);
+        assert(clockMs - start >= 250);
+        assert(readerPanel.readyForHandoff());
+        assert(clock.year == 2024);
+        assert(readerPanel.exceptionCode() == (test.fault == Fault::Exception ? 2 : 0));
+    }
+    panel.fault = Fault::Noise;
+    assert(readerPanel.readPanelClock(valid, clock) == Error::Length);
+    assert(!readerPanel.readyForHandoff());
+    assert(!readerPanel.recover());
+    panel.noise = false;
+    assert(readerPanel.recover());
+    panel.fault = Fault::None;
+    assert(readerPanel.readPanelClock(valid, clock) == Error::None);
+    assert(clock.year == 2026 && clock.second == 30);
+
 }

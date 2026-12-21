@@ -2,7 +2,7 @@
 # POSIX test harness including the ESP clock's libc timezone simulation.
 set -eu
 out=$(mktemp -d)
-trap 'rm -f "$out/trailer" "$out/transport" "$out/network" "$out/clock"; rmdir "$out"' EXIT
+trap 'rm -f "$out/trailer" "$out/transport" "$out/network" "$out/clock" "$out/memory"; rmdir "$out"' EXIT
 compile() {
     g++ -std=c++11 -Wall -Wextra -Werror "$@" -Ifirmware/include
 }
@@ -17,4 +17,8 @@ done
 compile -Itests/clock -Ifirmware/src tests/clock/test_clock.cpp firmware/src/ClockService.cpp -o "$out/clock"
 "$out/clock"
 "$out/clock" restored
-echo "Host OTA, network and clock checks passed"
+modbus=firmware/lib/RidenModbus/src
+compile -I"$modbus" tests/modbus/test_memories.cpp "$modbus/RidenModbus.cpp" \
+    "$modbus/RidenMemories.cpp" "$modbus/RidenSimulator.cpp" -o "$out/memory"
+"$out/memory"
+echo "Host OTA, network, clock and Modbus memory checks passed"

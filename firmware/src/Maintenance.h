@@ -59,6 +59,38 @@ void maintenanceRoutes() {
     server.send(200, "application/json", riden::clockJson());
   });
 
+  server.on("/api/v1/clock/panel", HTTP_POST, []() {
+    noStore();
+    if (!permissions.requireAdmin(true)) return;
+    StaticJsonDocument<64> input;
+    if (!permissions.readObject(input)) return;
+    if (input.size()) return server.send(400,"application/json","{\"error\":\"invalid_clock\"}");
+#if RIDEN_BAUD && !RIDEN_FIXTURE
+    if (!poller.hasSnapshot() || !riden::supportsMemories(poller.snapshot()))
+      return server.send(503,"application/json","{\"error\":\"panel_clock_unavailable\"}");
+    if (!verifiedOff()) {
+      // A failed fresh identity read may have left late bytes in RX.
+      if (poller.readyForHandoff(millis()) && memoryReader.readyForHandoff()) memoryReader.recover();
+      return server.send(409,"application/json","{\"error\":\"output_not_verified_off\"}");
+    }
+    riden::PanelClock clock{};
+    if (memoryReader.readPanelClock(poller.snapshot(), clock) != riden::Error::None)
+      return server.send(502,"application/json","{\"error\":\"panel_clock_read_failed\"}");
+    StaticJsonDocument<192> doc;
+    doc["year"] = clock.year;
+    doc["month"] = clock.month;
+    doc["day"] = clock.day;
+    doc["hour"] = clock.hour;
+    doc["minute"] = clock.minute;
+    doc["second"] = clock.second;
+    String body;
+    serializeJson(doc,body);
+    server.send(200,"application/json",body);
+#else
+    server.send(503,"application/json","{\"error\":\"panel_clock_unavailable\"}");
+#endif
+  });
+
   server.on("/api/v1/network", HTTP_GET, []() {
     noStore();
     if (!permissions.requireAdmin(false)) return;
@@ -113,6 +145,8 @@ void maintenanceRoutes() {
     if (!networkChange(ssid.c_str(), pass.size() ? pass.c_str() : nullptr, name.c_str()))
       return server.send(400,"application/json","{\"error\":\"invalid_network\"}");
     server.send(202,"application/json","{\"ok\":true}");
+    server.client().flush(1000);
+    networkResponseSent();
   });
   server.on("/api/v1/restart", HTTP_POST, []() {
     noStore();

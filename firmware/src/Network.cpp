@@ -42,7 +42,8 @@ NetworkConfig active{}, candidate{};
 std::unique_ptr<ESP8266WebServer> setupServer;
 bool storageReady = false, configured = false, setupActive = false, freshVolume = false;
 bool testing = false, queued = false, rebooting = false;
-uint32_t lastRetry = 0, started = 0, connectedSince = 0;
+constexpr uint32_t ResponseGraceMs = 1000;
+uint32_t lastRetry = 0, started = 0, connectedSince = 0, queuedAt = 0;
 bool settling = false;
 const char* state = "setup";
 char csrf[33]{};
@@ -168,6 +169,8 @@ void startSetup() {
       setupResponse(400, F("Invalid configuration or test already running. <a href=/>Back</a>")); return;
     }
     setupResponse(202, F("Ověřuji síť. Po připojení se modul restartuje. <a href=/>Zkontrolovat stav</a>"));
+    setupServer->client().flush(ResponseGraceMs);
+    networkResponseSent();
   });
   setupServer->begin();
   setupActive = true;
@@ -197,10 +200,13 @@ const char* networkSsid() { return configured ? active.ssid : ""; }
 const char* networkState() { return state; }
 bool networkSetupActive() { return setupActive; }
 bool networkTestActive() { return testing || queued || rebooting; }
+bool networkChangeQueued() { return queued; }
+void networkResponseSent() { if (queued) queuedAt = millis(); }
 bool networkChange(const char* ssid, const char* password, const char* hostname) {
   if (networkTestActive() || !storageReady || (!password && !configured)) return false;
   if (!makeNetwork(candidate, ssid, password ? password : active.password, hostname)) return false;
   queued = true;
+  queuedAt = millis();
   state = "testing";
   return true;
 }
@@ -254,6 +260,7 @@ void networkHandle() {
     return;
   }
   if (queued) {
+    if (uint32_t(millis()-queuedAt) < ResponseGraceMs) return;
     queued = false;
     testing = true;
     settling = false;

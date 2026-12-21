@@ -90,6 +90,8 @@ extern FakeWiFi WiFi;
 
 struct FakeClient {
     IPAddress local{0};
+    unsigned flushed = 0;
+    bool flush(unsigned timeout) { assert(timeout > 0); ++flushed; return true; }
     IPAddress localIP() const { return local; }
 };
 struct ESP8266WebServer {

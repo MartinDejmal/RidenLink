@@ -364,3 +364,44 @@ test('clock edits require fresh OFF, browser admin and successful configuration 
   assert.equal(p.elements.get('clockFields').disabled,true);
   assert.equal(calls.length,1);
 });
+
+test('network change waits for a new state after either acknowledgement or lost response',async()=>{
+  for(const outcome of ['accepted','lost','invalid']){
+    const p=panel(), now=Date.now();
+    p.context.window={confirm:()=>true};
+    p.elements.get('settingsDialog').open=true;
+    p.elements.get('otaFile').files=[{name:'ridenlink-0.8.2-rc2-esp8266-ota.bin',size:123}];
+    const real={...sample,source:'uart',measurement:{...sample.measurement,output:false,voltage_v:0,current_a:0,power_w:0}};
+    p.run('setupDeviceSettings();settingsSystem={boot_id:"a",installation_saved:true,ota_ready:true};renderSession({identity:"admin",can_manage:true,csrf:"fixture"})');
+    invoke(p,real,now);
+    p.run('displayNetworkState({ssid:"old",hostname:"device",state:"configured"})');
+    p.elements.get('networkSsid').value='candidate';
+    p.elements.get('networkPassword').value='fixture-password';
+    p.run('freshDeviceForMaintenance=async()=>({})');
+    p.context.fetch=async(path,options)=>{
+      p.requests.push({path,options});
+      if(outcome==='lost')throw new TypeError('network');
+      return {ok:true,json:async()=>outcome==='accepted'?{ok:true}:({})};
+    };
+    const submit=()=>p.elements.get('networkForm').listeners.submit({preventDefault(){}});
+    await submit();
+    assert.equal(p.elements.get('networkPassword').value,'');
+    assert.equal(p.run('networkAwaitingState'),true);
+    assert.equal(p.elements.get('networkFields').disabled,true);
+    assert.equal(p.elements.get('restartDevice').disabled,true);
+    assert.equal(p.elements.get('otaUpload').disabled,true);
+    assert.match(p.elements.get('networkMessage').textContent,outcome==='accepted'?/přijata/:/není potvrzen/);
+    await submit();
+    assert.equal(p.requests.length,1);
+    assert.equal(p.requests[0].options.method,'POST');
+    p.context.fetch=async(path,options)=>{p.requests.push({path,options});return {ok:true,json:async()=>({state:'testing'})};};
+    await p.run('refreshNetworkState()');
+    assert.equal(p.run('networkAwaitingState'),true);
+    p.context.fetch=async(path,options)=>{p.requests.push({path,options});return {ok:true,json:async()=>({ssid:'old',hostname:'device',state:'reverted'})};};
+    await p.run('refreshNetworkState()');
+    assert.equal(p.run('networkAwaitingState'),false);
+    assert.equal(p.elements.get('networkFields').disabled,false);
+    assert.equal(p.elements.get('networkSsid').value,'old');
+    assert.equal(p.requests.filter(r=>r.options.method==='POST').length,1);
+  }
+});

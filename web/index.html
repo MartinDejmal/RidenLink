@@ -129,7 +129,7 @@ let session=null, authBusy=false, recoveringRead=false;
 const physicalKeys=['keyV','keyI','keyUp','keyDown','keyEnter','keyEncoder','keyBack','deviceOutputKey',...Array.from('0123456789',digit=>'keyDigit'+digit),'keyDigitDot'];
 function capabilities() {
   const c=currentStatus?.control;
-  if(typeof window==='undefined'||authBusy||settingsBusy||recoveringRead||!currentStatus||!validMeasurement(currentStatus)||!c||typeof c.epoch!=='string'||!Number.isSafeInteger(c.revision)||!Number.isSafeInteger(c.request_id)||currentStatus.age_ms + Date.now()-receivedAt>4000) return null;
+  if(typeof window==='undefined'||authBusy||settingsBusy||networkAwaitingState||recoveringRead||!currentStatus||!validMeasurement(currentStatus)||!c||typeof c.epoch!=='string'||!Number.isSafeInteger(c.revision)||!Number.isSafeInteger(c.request_id)||currentStatus.age_ms + Date.now()-receivedAt>4000) return null;
   if(currentStatus.local_demo===true ? typeof window.ridenDesktop?.command!=='function'||currentStatus.source!=='simulator' : session?.can_write!==true) return null;
   if(![c.max_voltage_mv,c.max_current_ma,c.max_power_mw].every(value=>Number.isSafeInteger(value)&&value>0))return null;
   return c;
@@ -744,6 +744,7 @@ async function poll() {
     applyStatus(status,sampledAt);
     refreshSupplement();
     if($('settingsDialog').open)refreshDeviceSettings();
+    else if(networkAwaitingState&&browserAdmin())await refreshNetworkState(epoch);
   } catch(error) { if(epoch===connectionEpoch)offline(error.name==='AbortError'?'Časový limit požadavku. Čekám na obnovení spojení.':error.message || 'Spojení přerušeno.'); }
   finally {pollBusy=false;setTimeout(poll,Math.max(100,2000-(Date.now()-started)));}
 }

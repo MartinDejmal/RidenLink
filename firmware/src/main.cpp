@@ -407,6 +407,12 @@ void loop() {
   riden::clockTick();
   riden::webOtaHandle();
   if (restartQueued && int32_t(millis()-restartAt) >= 0) ESP.restart();
+  // Keep the accepted response's TCP connection alive during the Wi-Fi grace
+  // period, without accepting any subsequent request or handing over UART.
+  if (networkChangeQueued()) {
+    yield();
+    return;
+  }
   if (restartQueued || networkSetupActive() || networkTestActive()) {
     if (online) {
       permissions.serviceLogin(false);

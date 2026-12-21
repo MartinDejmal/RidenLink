@@ -19,7 +19,7 @@ Jeden cyklus obsahuje šest čtení v uvedeném pořadí.
 | 527 | 2 | vnitřní a externí teplota se znaménkem |
 | 538 | 8 | nastavení ochran |
 
-Zakódovat lze přesné bloky obou map a původní samostatné čtení 527/1. Registry 523–524 a 563 jsou záměrně vynechány, jelikož jejich čtení ovlivňuje průměrovací statistiku, respektive příznaky událostí.
+Zakódovat lze přesné bloky obou map, původní samostatné čtení 527/1 a dva pevné servisní bloky 920/60 (paměti) a 48/6 (hodiny panelu). Registry 523–524 a 563 jsou záměrně vynechány, jelikož jejich čtení ovlivňuje průměrovací statistiku, respektive příznaky událostí.
 
 | Hodnota | Interpretace |
 | --- | --- |
@@ -45,6 +45,10 @@ Mapa rozšířených registrů pochází z [RD60xx Custom Firmware Reference](ht
 `diagnostics()` vrací počty dokončených cyklů, úspěchů, chyb podle typu Error a poslední/minimální/maximální délku cyklu v ms. Doba běží od prvního pokusu o vyslání do přijetí a ověření úplných odpovědí nebo chyby. Čekání na další cyklus se do ní nezapočítává. Error::None v počítadle značí úspěch. Poslední selhání, registr, výjimka a čas zůstávají k dispozici i po obnově spojení. Časové značky používají stejné 32bitové milisekundy jako tick a přetečení je řešeno modulárním odčítáním. Před prvním dokončeným cyklem jsou doby nulové a před první chybou je lastFailure rovno None.
 
 `SimulatorTransport` poskytuje deterministickou odpověď na stejnou sadu požadavků, kterou zpracuje běžný poller. Výsledný vzorek API se při simulaci získává z RTU rámců s CRC. Simulátor nevyužívá žádný sériový port. Volitelný druhý parametr konstruktoru umožňuje simulaci mapy 7 a třetí parametr hodnotu registru 528 v mapě 8. Testy používají i hodnotu mimo rozsah bez předpokladu konkrétního kódu pro odpojenou sondu.
+
+## Diagnostika hodin panelu
+
+`MemoryReader::readPanelClock` posílá jediné čtení FC03 48/6 podle příručky UniSoft, s. 77. Vyžaduje čerstvý stav RD6006 1.42.1p s protokolem 8 a potvrzeným OFF bez ochrany i nenulových U/I/P. Výsledkem je šest slov roku, měsíce, dne, hodiny, minuty a sekundy. Knihovna očekává úplný rok 2000–2099 a platný gregoriánský kalendář. Sdílí karanténu linky s čtením banky pamětí. Platný rámec ani platné datum samy nepotvrzují správnost času. Shodu s displejem a formát roku zbývá ověřit na přístroji. Zápis hodin není implementován.
 
 ## Testy na PC
 

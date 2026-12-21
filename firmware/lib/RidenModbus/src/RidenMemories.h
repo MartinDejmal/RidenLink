@@ -7,6 +7,12 @@ namespace riden {
 constexpr uint16_t MemoryFirstRegister = 920;
 constexpr uint16_t MemoryRegisterCount = 60;
 constexpr size_t MemorySlotCount = 10;
+constexpr uint16_t PanelClockFirstRegister = 48;
+constexpr uint16_t PanelClockRegisterCount = 6;
+
+struct PanelClock {
+    uint16_t year, month, day, hour, minute, second;
+};
 
 struct MemorySlot {
     uint32_t voltageMv, currentMa, ovpMv, ocpMa, oppMw;
@@ -25,6 +31,8 @@ public:
     MemoryReader(Transport& transport, uint32_t (*millisFn)(), void (*yieldFn)(),
                  uint8_t address = 1);
     Error read(const Snapshot& identity, MemoryBank& bank);
+    // Shares the memory reader quarantine. The caller must pass a fresh OFF snapshot.
+    Error readPanelClock(const Snapshot& identity, PanelClock& clock);
     uint8_t exceptionCode() const { return exceptionCode_; }
     bool readyForHandoff() const { return ready_; }
     // Retry quiet/drain after an unsuccessful quarantine; sends no frames.
@@ -32,7 +40,8 @@ public:
 
 private:
     bool drain(uint32_t minimumMs);
-    Error receive(MemoryBank& bank);
+    Error receive(uint16_t count, uint16_t* words);
+    Error readWords(uint16_t first, uint16_t count, uint16_t* words);
 
     Transport& transport_;
     uint32_t (*millisFn_)();

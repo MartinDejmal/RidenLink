@@ -14,7 +14,7 @@ static void reboot() {
     setupServer.reset();
     storageReady = configured = setupActive = freshVolume = false;
     testing = queued = rebooting = settling = false;
-    lastRetry = started = connectedSince = 0;
+    lastRetry = started = connectedSince = queuedAt = 0;
     state = "setup";
     memset(csrf, 0, sizeof(csrf));
     WiFi = FakeWiFi();
@@ -58,7 +58,14 @@ static void change() {
     assert(networkChange("fixture-new", "new-password", "fixture-new-device"));
     assert(networkTestActive() && String(networkState()) == "testing");
     assert(!networkChange("fixture-other", "other-password", "fixture-other"));
-    networkHandle();
+    advance(ResponseGraceMs-1);
+    assert(networkChangeQueued() && networkTestActive() && WiFi.ssid == "fixture-legacy");
+    // Account for time consumed in the HTTP response, then allow its ACK to drain.
+    networkResponseSent();
+    advance(ResponseGraceMs-1);
+    assert(networkChangeQueued() && WiFi.ssid == "fixture-legacy");
+    advance(1);
+    assert(!networkChangeQueued() && networkTestActive());
     assert(WiFi.ssid == "fixture-new" && String(stored().ssid) == "fixture-legacy");
     WiFi.connect();
     advance(100);
@@ -78,7 +85,7 @@ static void change() {
 static void timeout() {
     migration();
     assert(networkChange("fixture-invalid", "bad-password", "fixture-invalid"));
-    networkHandle();
+    advance(ResponseGraceMs);
     advance(34999);
     assert(networkTestActive() && String(stored().ssid) == "fixture-legacy");
     advance(1);
@@ -105,13 +112,17 @@ static void setup() {
     assert(setupServer->request(HTTP_POST, WiFi.ip, values) == 403);
     assert(!networkTestActive());
     assert(setupServer->request(HTTP_POST, WiFi.setupIP, values) == 202);
-    networkHandle();
+    assert(setupServer->connection.flushed == 1);
+    advance(ResponseGraceMs-1);
+    assert(networkChangeQueued() && WiFi.connections == 0 && WiFi.APenabled);
+    assert(setupServer->request(HTTP_POST, WiFi.setupIP, values) == 400);
+    advance(1);
     assert(networkTestActive() && WiFi.APenabled && WiFi.currentMode == WIFI_AP_STA);
     advance(35000);
     assert(String(networkState()) == "reverted" && WiFi.APenabled && !networkTestActive());
     assert(!networkFS.exists(Current));
     assert(setupServer->request(HTTP_POST, WiFi.setupIP, values) == 202);
-    networkHandle();
+    advance(ResponseGraceMs);
     WiFi.connect();
     networkHandle();
     advance(3000);
@@ -149,7 +160,7 @@ static void failedSave() {
     migration();
     networkFS.failRename = true;
     assert(networkChange("fixture-new", "new-password", "fixture-new"));
-    networkHandle();
+    advance(ResponseGraceMs);
     WiFi.connect();
     networkHandle();
     advance(3000);
