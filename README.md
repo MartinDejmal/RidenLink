@@ -11,6 +11,12 @@ Web a REST API pro laboratorní zdroj RIDEN RD6006 běží přímo na ESP-12F. P
 3. **Osazený modul** otevřete na `http://<IP-ESP>/`. Adresu zjistíte v DHCP podle jména `ridenlink`. Měření, grafy, historie a export CSV fungují bez přihlášení. Web a API používejte jen v důvěryhodné oddělené LAN. HTTP přenáší údaje bez šifrování.
 4. **Správce** se přihlásí prvním heslem z `local/admin-password.txt` z původní instalace ESP. Při HTTP 401 ověřte, že používáte tento soubor. Údaje z `access.json` pro přihlášení do webu od rc2 neplatí. Ve správě lze heslo změnit a vytvořit či odvolat klíč pro čtení nebo čtení a zápis. Desktop potřebuje IP a volitelný klíč. [Pravidla přístupu](docs/ACCESS.md).
 
+## Vývojová větev 0.8.0
+
+[Plán a přejímka](docs/PLAN-080.md) · [Instalace a obnova](docs/INSTALL-080.md) · [Příručka pro RC2](docs/RidenLink-0.8.0-rc2-cs.pdf)
+
+Webové nastavení přidává správu Wi-Fi, restart a aktualizaci firmwaru. Ověřená cesta ze starší soukromé instalace vyžaduje původní klíč a jednorázovou migraci.
+
 ## Ovládání
 
 Před zapnutím zkontrolujte zátěž, napájení a ochrany na přístroji. V režimu OFF potvrďte napětí a proud, zkontrolujte zpětný odečet a samostatně potvrďte ON. ESP nezná výkonové meze konkrétní vestavby ani zátěže. Ochrany se přes API nemění. Ztráta spojení sama výstup nevypíná. Při nejasném výsledku ověřte stav na panelu před dalším příkazem.

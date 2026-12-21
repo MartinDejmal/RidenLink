@@ -12,12 +12,12 @@ for face, suffix in [('R', ''), ('B', '-Bold')]:
     file = next(p / font for p in (here.parents[1] / 'local', Path('/usr/share/fonts/truetype/dejavu'),
                                    Path('C:/Windows/Fonts')) if (p / font).exists())
     pdfmetrics.registerFont(TTFont(face, str(file)))
-c = Canvas(str(here.parent / 'RidenLink-0.7.0-cs.pdf'), pagesize=A4, invariant=True)
-c.setTitle('RidenLink 0.7.0 | Uživatelská příručka')
+c = Canvas(str(here.parent / 'RidenLink-0.8.0-rc2-cs.pdf'), pagesize=A4, invariant=True)
+c.setTitle('RidenLink 0.8.0-rc2 | Uživatelská příručka')
 c.setAuthor('RidenLink')
 W, H = A4
 ink, blue, teal, grey = '#142B44', '#125DCA', '#006E68', '#455C72'
-url = 'https://github.com/MartinDejmal/RidenLink/blob/v0.7.0/'
+url = 'https://github.com/MartinDejmal/RidenLink/blob/codex/0.8.0/'
 width = W - 88
 
 
@@ -47,13 +47,13 @@ def page(n, title, lead):
              [(3,13,8,13),(8,13,11,5),(11,5,15,20),(15,20,18,11),(18,11,22,11)]])
     text(77, 49, 'RIDEN', 15, 'B')
     text(132, 49, 'Link', 15, 'R', blue)
-    text(367, 48, 'UŽIVATELSKÁ PŘÍRUČKA   /   0.7.0', 9, 'B', grey)
+    text(347, 48, 'UŽIVATELSKÁ PŘÍRUČKA   /   0.8.0-rc2', 9, 'B', grey)
     text(44, 105, title, 26, 'B')
     c.setStrokeColor('#CAD8E6')
     c.setLineWidth(.8)
     c.line(44, 51, W-44, 51)
     text(44, 810, 'RD6006     /     Web a desktop', 9, 'B', grey)
-    text(503, 810, f'{n:02}  /  06', 9, 'B', blue)
+    text(503, 810, f'{n:02}  /  07', 9, 'B', blue)
     return block(133, lead, size=12, color=teal)+12
 
 
@@ -98,7 +98,7 @@ note(y, 'Než začnete', 'Příručka předpokládá osazený modul s RidenLinke
 y = page(2, 'Přístup a instalace', 'Web se hodí k prvnímu připojení a správě přístupu. Desktop přidává samostatné okno a dlouhý záznam CSV.')
 y = section(y, 'Přihlášení správce na webu', 'Zvolte Přihlásit a zadejte heslo správce. Při prvním přihlášení ho získáte ze souboru local/admin-password.txt na počítači, kde se přístup původně nastavoval. Po změně používejte nové heslo. Vytvoření klíče heslo nemění.')
 y = section(y, 'Klíč pro jednu aplikaci', 'V části Správce → API klíče vyplňte název klienta. Zvolte Čtení nebo Čtení a zápis a stiskněte Vytvořit. Klíč se zobrazí jen jednou. Uložte ho do správce hesel. Při ztrátě klíč odvolejte a vytvořte nový. Pro anonymní sledování nechte pole klíče prázdné.')
-y = section(y, 'Rozbalení balíčku pro x64', 'Z vydání 0.7.0 stáhněte archiv pro svůj systém. Porovnejte jeho SHA-256 se souborem SHA256SUMS.txt. Ve Windows rozbalte celý ZIP a spusťte ridenlink.exe. V Linuxu rozbalte tar.gz pomocí tar -xzf podle názvu archivu a ve vzniklé složce spusťte ./ridenlink.')
+y = section(y, 'Rozbalení balíčku pro x64', 'Z dostupného vydání stáhněte archiv pro svůj systém. Porovnejte jeho SHA-256 se souborem SHA256SUMS.txt. Ve Windows rozbalte celý ZIP a spusťte ridenlink.exe. V Linuxu rozbalte tar.gz pomocí tar -xzf podle názvu archivu a ve vzniklé složce spusťte ./ridenlink.')
 y = section(y, 'Přepnutí dema na skutečný zdroj', 'Otevřete Připojení. Do pole Adresa ESP vložte samotnou privátní IPv4 adresu bez http:// a bez portu. Podle potřeby doplňte API klíč. Vypněte Offline demo a zvolte Uložit připojení. Zkontrolujte, že zmizelo označení MÍSTNÍ DEMO a údaje souhlasí s panelem.')
 text(44,y+8,'Pokyny pro instalaci modulu na GitHubu',11,'B')
 for x,label,file in [(44,'Hardware','HARDWARE'),(160,'Sestavení','BUILD'),(285,'Přístupy','ACCESS'),(398,'Aktualizace OTA','OTA')]:
@@ -135,5 +135,12 @@ y = section(y, 'Průběžný záznam v desktopu', 'V menu Záznam → Zahájit z
 y = section(y, 'Chybí data nebo ovládání', 'V Diagnostice zkontrolujte spojení a stáří vzorků. Ověřte IP adresu, vypnuté demo a nastavení UART na straně 1. Pokud lze jen číst, zkontrolujte oprávnění, režim firmwaru a stav výstupu.')
 y = section(y, '401 nebo 403 při přihlášení', 'U 401 zkontrolujte uložené heslo. Staré údaje z access.json ani heslo OTA k přihlášení neslouží. U 403 otevřete web přímo přes IPv4 adresu ESP, povolte cookies a použijte odpovídající způsob přihlášení ze strany 2.')
 y = section(y, '409 nebo zastaralé hodnoty', 'Mezitím mohl někdo změnit nastavení na panelu nebo v jiném klientu. Zvolte Ověřit stav. Porovnejte údaje s panelem a znovu posuďte, zda je původní příkaz ještě vhodný.')
-note(y, 'Aktualizace a integrace', 'Před OTA ukončete záznam a ověřte OFF. Použijte vlastní podepsaný obraz podle návodu na straně 2. Volitelný server MCP umožňuje pouze čtení a běží mimo ESP.')
+note(y, 'Aktualizace a integrace', 'Před OTA ukončete záznam a ověřte OFF. Webovou aktualizaci popisuje strana 7. Volitelný server MCP umožňuje pouze čtení a běží mimo ESP.')
+y = page(7, 'Správa zařízení a aktualizace', 'Novinky ve zkušební verzi 0.8.0-rc2. Pro správu se přihlaste v prohlížeči a otevřete ozubené kolo. API klíč nestačí.')
+y = section(y, 'První připojení nového modulu', 'Při první instalaci potřebujete také soukromý soubor device.bin pro svůj modul. Postup je v odkazu níže. Připojte se k síti RidenLink-XXXXXX s heslem ze setup-password.txt. Na http://192.168.4.1/ vyberte Wi-Fi 2,4 GHz, doplňte heslo sítě a název zařízení. Po připojení najděte novou IP v routeru.')
+y = section(y, 'Změna Wi-Fi', 'Při vypnutém výstupu zvolte Vyhledat Wi-Fi, vyberte síť a zadejte heslo. Volbou Uložit síť zahájíte zkoušku připojení. Po úspěchu se ESP restartuje. Při neúspěchu se do 35 sekund začne vracet k původní konfiguraci. Připojení může mít jinou IP.')
+y = section(y, 'Příprava aktualizace', 'Zastavte záznam CSV. Vypněte výstup na panelu a ověřte nulové hodnoty. Zkontrolovat aktualizace se dotáže GitHubu na stabilní vydání. Pro aktualizaci použijte soubor končící na -esp8266-ota.bin určený pro vaši instalaci. Ponechte původní název.')
+y = section(y, 'Nahrání a ověření', 'Vyberte soubor a zvolte Nahrát a restartovat. Potvrďte verzi. Během přenosu neměňte nastavení na panelu a nevypínejte napájení. Počkejte na ověření restartu, nové verze a živého měření. Po restartu se přihlaste znovu.')
+link(44,y+8,'Instalace, přechod z 0.7.0 a možnosti obnovy','docs/INSTALL-080.md')
+note(y+24, 'Při ztrátě spojení', 'Počkejte alespoň 90 sekund. Ověřte adresu, stav panelu a verzi v diagnostice. Nahrání automaticky neopakujte. Pokud modul nenaběhne, může být nutná sériová obnova.')
 c.save()

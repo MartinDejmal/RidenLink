@@ -1,4 +1,4 @@
-# RidenLink 0.7.0 · rozhraní ESP
+# RidenLink 0.8.0-rc2 · rozhraní ESP
 
 Veřejné GET včetně webu používají HTTP bez přihlášení. [Přístup](ACCESS.md) popisuje relace a klíče. Klient s oprávněním write načte z `GET /api/v1/status` objekt `control`. Před každou operací převezme aktuální `epoch`, `revision` a `request_id`. Tělo je JSON s těmito třemi poli, `confirm: true` a následujícími údaji.
 
@@ -10,6 +10,22 @@ Veřejné GET včetně webu používají HTTP bez přihlášení. [Přístup](AC
 | output | reconcile | žádná, kontrola stavu po nejistém výsledku |
 
 Akce jsou samostatné. Při ztrátě odpovědi čti stav a ověř výsledek, neopakuj příkaz naslepo. Přístup k auditu má pouze správce. Ochrany se pouze čtou.
+
+## Správa ESP od 0.8.0
+
+`GET /api/v1/system` nově uvádí boot_id, hostname, ip, mac a installation_saved. Veřejný `GET /api/v1/ota` vrací ready, busy a max_size. Pro webové nahrání je navíc potřeba uložený instalační záznam a funkční konfigurace sítě.
+
+Následující cesty vyžadují relaci správce. POST musí obsahovat odpovídající Origin a X-CSRF-Token. Webové řízení správy vyžaduje u fyzické sestavy ověřený vypnutý výstup s nulovým U/I/P a bez aktivní ochrany, kromě čtení konfigurace.
+
+| Metoda a cesta | Chování |
+|---|---|
+| GET /api/v1/network | SSID, hostname, IP, maska, brána, MAC a stav. Bez hesla. |
+| GET /api/v1/networks | 202 při vyhledávání, poté 200 s polem networks, až 16 položek ssid/rssi. |
+| POST /api/v1/network | JSON s řetězci ssid, password a hostname. Prázdné heslo zachová původní jen pro stejnou síť. 202 značí přijetí ke zkoušce. |
+| POST /api/v1/restart | JSON s jediným polem confirm nastaveným na true. 202 před restartem. |
+| POST /api/v1/ota | Multipart s jediným souborem firmware a délkou přenosu. 200 po kontrole podpisu. Po restartu ověřit nové boot_id, verzi a čerstvá data UART. |
+
+Viz [instalace a obnova](INSTALL-080.md). Při výpadku odpovědi se POST automaticky neopakuje.
 
 ## Paměti a profily od 0.7.0
 
