@@ -16,3 +16,15 @@ Knihovna je místní pro daný prohlížeč nebo instalaci desktopu. Přenáší
 3. RC1. Po kontrole výstupu a zapojení nahrát podepsaný kandidát s připraveným návratem na 0.6.0. Ověřit čtení M0–M9 proti panelu, nedostupný UART, historii, paměť ESP a souběh klientů.
 4. RC2. Ověřit nastavení U/I s vypnutým výstupem, ruční zásah, ztrátu relace, zamítnutí nepovolených hodnot a zvlášť řízenou zkoušku s ověřenou zátěží. Uložené údaje neprokazují fyzické zapojení.
 5. Vydání po dokončení fyzické přejímky, kontrole balíčků, dokumentace a regresí. Soukromé obrazy a konfigurace zůstávají mimo Git.
+
+## Čtecí přejímka RC1
+
+Po OTA při vypnutém výstupu ponechte nastavení a paměti beze změny. Testy spouštějte z kořene odpovídající verze zdrojů. Pro souběh potřebujete také Chrome, Node.js, závislosti desktopu a Python s requests. Nastavte RIDEN_TEST_PASSWORD_FILE na cestu k soukromému souboru s heslem správce dané instalace. Bez této proměnné použije test local/admin-password.txt z aktuálního klonu, který může patřit jiné sestavě.
+
+```sh
+python tests/memory_live.py <IPv4> 0.7.0-rc1
+python tests/installed_idle.py <IPv4> 0.7.0-rc1
+python tests/soak.py <IPv4> 170 --idle --memories
+```
+
+První test porovnává seznam M0–M9 a jednotlivé sloty s průběžnou kontrolou výstupu, M0 také s nastavením a ochranami. Druhý vyžaduje čisté statistiky od startu, úplnou historii a shodu obsluhované stránky. S přepínačem `--anonymous` prohlížeč heslo nepoužije a zůstane nepřihlášený. Výchozí souběh přihlašuje a odhlašuje správce v dočasném prohlížeči, čte paměti tlačítkem MEM a sleduje Electron s CSV. Lokální MCP střídá osm čtecích nástrojů po dvou sekundách. Při běžné odezvě pokryje za 160 sekund deset detailů. V local/soak-*/mcp.jsonl ověřte pokrytí všech čísel slotů i případná opakování transportu. Žádný z těchto testů neposílá příkazy SET ani ON/OFF.

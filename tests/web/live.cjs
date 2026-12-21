@@ -44,6 +44,25 @@ if(candidate){
 }else await send('Page.navigate',{url});
 await delay(3200);
 assert(await evaluate("location.origin==="+JSON.stringify(url)+" && currentStatus?.model_raw===60062 && currentStatus.source==='uart'"));
+if(process.argv.includes('--memories')){
+ for(let i=0;i<50;i++){
+   if(await evaluate("currentStatus?.valid && !document.querySelector('#profileMemoryRefresh').disabled"))break;
+   await delay(100);
+ }
+ assert(await evaluate("!document.querySelector('#profileMemoryRefresh').disabled"));
+ await click('#keyMem');
+ for(let i=0;i<30;i++){
+   if(await evaluate("document.querySelectorAll('#profileMemoryList .profile-memory-card:enabled').length===10"))break;
+   await delay(100);
+ }
+ console.log('Memory view',await evaluate("({view:activeView,notice:document.querySelector('#profileMemoryNotice').textContent,online:profileBridge().state().online})"));
+ assert(await evaluate("!document.querySelector('#view-profiles').hidden && document.querySelectorAll('#profileMemoryList .profile-memory-safeguards').length===10"));
+ console.log('MEM opened all ten slots with protections');
+ await click('#nav-instrument');
+ assert.equal(writes,0);
+}
+const anonymous=process.argv.includes('--anonymous');
+if(!anonymous){
 await click('#authOpen');await delay(900);
 const pw=fs.readFileSync(process.env.RIDEN_TEST_PASSWORD_FILE || path.join(root,'local/admin-password.txt'),'utf8').trim();
 await evaluate("if(location.origin==="+JSON.stringify(url)+"){document.querySelector('#loginPassword').value="+JSON.stringify(pw)+";document.querySelector('#loginForm').requestSubmit()}");
@@ -64,11 +83,12 @@ if(process.argv.includes('--outage')){
  console.log({blocked,locked,restored,writes});
  assert(blocked>0 && locked && restored && writes===0);
 }
+}
 let prev=0,stale=0;
 for(let n=0;n<seconds;n+=5){
  await delay(5000);
  const s=await evaluate("({seq:currentStatus?.sequence,valid:currentStatus?.valid,admin:document.querySelector('#authOpen').textContent==='Správa'})");
- if(!s?.valid||!s.admin||s.seq<=prev){
+ if(!s?.valid||s.admin===anonymous||s.seq<=prev){
    stale++;
    console.log('stale check',n,{valid:s?.valid,admin:s?.admin,seq:s?.seq,prev});
  }
@@ -76,7 +96,7 @@ for(let n=0;n<seconds;n+=5){
  if(n%60===0)console.log(n,ok,errors,stale,prev);
 }
 assert.equal(writes,0);
-await click('#logout');await delay(1600);
+if(!anonymous){await click('#logout');await delay(1600);}
 assert(await evaluate("document.querySelector('#authOpen').textContent==='Přihlásit'"));
 console.log({ok,errors,stale});
 assert.equal(errors+stale,0);

@@ -1,7 +1,7 @@
 'use strict';
 
 // Log only known GET paths, never headers, query strings, bodies or device addresses.
-const reads = new Set(['status', 'system', 'statistics', 'auth/session', 'auth/keys']
+const reads = new Set(['status', 'system', 'statistics', 'memories', 'auth/session', 'auth/keys']
   .map(name => '/api/v1/' + name));
 
 module.exports = function observeReads(origin, log = console.log) {

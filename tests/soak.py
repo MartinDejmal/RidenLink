@@ -32,7 +32,7 @@ class ObservedBackend(Backend):
         return super()._get_once(path, timeout)
 
 
-def run(host, seconds, idle=False, candidate=False):
+def run(host, seconds, idle=False, candidate=False, memories=False, anonymous=False):
     target = ROOT / 'local' / time.strftime('soak-%Y%m%d-%H%M%S')
     target.mkdir()
     print(target.name, flush=True)
@@ -43,11 +43,14 @@ def run(host, seconds, idle=False, candidate=False):
         client.headers.update({'Authorization': 'Bearer ' + key, 'MCP-Protocol-Version': '2025-11-25'})
         threading.Thread(target=server.serve_forever, daemon=True).start()
 
-        def rpc(n, name):
+        def rpc(n, name, slot=None):
+            arguments = {'limit': 60} if name == 'history' else {}
+            if name == 'get_memory':
+                arguments = {'id': slot}
             response = client.post(f'http://127.0.0.1:{server.server_port}/mcp', timeout=9,
                                    allow_redirects=False, json={'jsonrpc': '2.0', 'id': n,
                                    'method': 'tools/call', 'params': {'name': 'riden_' + name,
-                                   'arguments': {'limit': 60} if name == 'history' else {}}})
+                                   'arguments': arguments}})
             response.raise_for_status()
             message = response.json()
             if 'error' in message:
@@ -66,6 +69,10 @@ def run(host, seconds, idle=False, candidate=False):
             args['web'].append('--candidate')
         if idle:
             args['desktop'].remove('--expect-load')
+        if memories:
+            args['web'].append('--memories')
+        if anonymous:
+            args['web'].append('--anonymous')
         jobs = {}
         for name, cmd in args.items():
             with (target / (name + '.log')).open('wb') as log:
@@ -74,6 +81,11 @@ def run(host, seconds, idle=False, candidate=False):
         failures = count = 0
         last = initial
         names = ['diagnostics', 'measure', 'statistics', 'status', 'protection', 'history']
+        slots_seen = set()
+        bank = None
+        slot = 0
+        if memories:
+            names.extend(['list_memories', 'get_memory'])
         with (target / 'mcp.jsonl').open('w', encoding='utf8') as log:
             while time.monotonic() - start < seconds + 10:
                 name = names[count % len(names)]
@@ -83,7 +95,15 @@ def run(host, seconds, idle=False, candidate=False):
                 before = backend.attempts
                 row = {'s': round(now - start, 2), 'tool': name}
                 try:
-                    data = rpc(count, name)
+                    data = rpc(count, name, slot)
+                    if name == 'list_memories':
+                        bank = data['memories']
+                        assert [item['id'] for item in bank] == list(range(10))
+                    if name == 'get_memory':
+                        row['slot'] = slot
+                        assert bank and data['memory'] == bank[slot]
+                        slots_seen.add(slot)
+                        slot = (slot + 1) % 10
                     assert data['source'] == 'uart' and data.get('valid', True)
                     if idle and name == 'measure':
                         m = data['measurement']
@@ -112,10 +132,14 @@ def run(host, seconds, idle=False, candidate=False):
                 time.sleep(max(0, now + 2 - time.monotonic()))
         server.shutdown()
         result = {k:p.wait(timeout=120) for k,p in jobs.items()}
+        if memories:
+            result.update(memory_slots=sorted(slots_seen))
+            if len(slots_seen) != 10:
+                print('Incomplete MCP memory coverage', sorted(slots_seen))
         result.update(mcp_calls=count, mcp_errors=failures, elapsed_s=round(time.monotonic()-start))
         (target / 'result.json').write_text(json.dumps(result))
         print(result, flush=True)
-        return int(bool(failures or result['web'] or result['desktop']))
+        return int(bool(failures or result['web'] or result['desktop'] or (memories and len(slots_seen) != 10)))
 
 
 if __name__ == '__main__':
@@ -124,7 +148,12 @@ if __name__ == '__main__':
     parser.add_argument('seconds', type=int)
     parser.add_argument('--idle', action='store_true', help='Require OFF and zero readings throughout')
     parser.add_argument('--candidate', action='store_true', help='Load local web HTML in test Chrome only')
+    parser.add_argument('--memories', action='store_true',
+                        help='Read all slots via Chrome and cycle through MCP memory details')
+    parser.add_argument('--anonymous', action='store_true', help='Do not log Chrome into an admin session')
     args = parser.parse_args()
     if not str(args.ip).startswith(('192.168.', '10.')) or not 30 <= args.seconds <= 10800:
         parser.error('Expected private LAN address and 30–10800 seconds')
-    sys.exit(run(str(args.ip), args.seconds, args.idle, args.candidate))
+    if args.memories and args.seconds < 160:
+        parser.error('Allow at least 160 seconds for all ten MCP memory slots')
+    sys.exit(run(str(args.ip), args.seconds, args.idle, args.candidate, args.memories, args.anonymous))
