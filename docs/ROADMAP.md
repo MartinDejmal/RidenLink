@@ -1,16 +1,36 @@
 # Verze RidenLinku a přejímka
 
-Stav k 20. 12. 2026. Vazby mezi částmi systému popisuje [plán E0–E8](PLAN.md). Čísla verzí určují funkční cíle. Vývoj desktopu, rozhraní a lokálních profilů může pokračovat souběžně s validací příkazů.
+Stav k 21. 12. 2026. Vazby mezi částmi systému popisuje [plán E0–E8](PLAN.md). Čísla verzí určují funkční cíle. Vývoj desktopu, rozhraní a lokálních profilů může pokračovat souběžně s validací příkazů.
 
 | Verze | Cíl a výsledek | Co ještě ověřit |
 | --- | --- | --- |
 | 0.4.0 | Čtení UART, web, statistiky a historie. Zkouška CV pod zátěží, dvě změny stavu, bez chyb při 635 cyklech. | Noční test 839/839 odečtů, 23879 dalších cyklů bez chyb. Zbývá ověřit externí sondu. |
 | 0.5.0 | [Model řízení](CONTROL.md), [HTTP simulátor](../simulator/README.md), čtecí ESP, nový panel a první desktop. | Nasazeno přes OTA bez zátěže. Ověřen desktop, CSV a souběh klientů při OFF. Pod zátěží TR646 ověřeny CV, statistiky a CSV. Při startu jeden timeout registru 512. |
-| 0.6.0 | [ESP a správa klíčů](ACCESS.md), nastavení U/I při OFF a samostatné ON/OFF. | Kandidát rc5 nasazen. Hodinové souběhy při OFF i s TR646 prošly. MCP čtyřikrát úspěšně opakovalo spojení. Výsledky a otevřené testy níže. |
+| 0.6.0 | [ESP a správa klíčů](ACCESS.md), nastavení U/I při OFF a samostatné ON/OFF. | Stabilní vydání. Přejímka rc5 a omezení níže. |
 | 0.7.0 | Připraven [formát profilů a kontrola importu](../profiles/README.md). | Doplnit editor, ověřit čtení pamětí, při použití znovu provést veškeré kontroly přímo na ESP. |
 | 0.8.0 | Posílena kontrola cíle v [nástroji OTA](OTA.md). | Webová aktualizace s kontrolou kompatibility, stavem přenosu a ověřením restartu a návratu. Konfigurační AP je v [issue 1](https://github.com/MartinDejmal/RidenLink/issues/1). |
 | 0.9.0 | [Desktop](../desktop/README.md) s CSV a [šest čtecích funkcí MCP](../mcp/README.md) využívají stávající ESP. | Společný pohled s OwonLinkem, Linux a macOS na cílových systémech, ověření nasazeného MCP. Řízení přes MCP závisí na schválené 0.6.0. |
 | 1.0.0 | Stabilní vydání | Nejméně 24 hodin nepřetržitého provozu kandidáta, souběh klientů, výpadky, ruční obsluha, obnova, ochrany, automatické sestavení a dokumentace. |
+
+## Stabilní 0.6.0 · 21. 12. 2026
+
+Zdrojový kód ESP, webu a čtecího MCP je stejný jako v ověřené rc5. Na skutečném RD6006 proběhly zkoušky s označením rc5. Finální verze 0.6.0 prošla kontrolním překladem v šesti konfiguracích. Výpadek Wi-Fi sám o sobě nevypne výstup.
+
+### Čtení ze dvou počítačů
+
+[Stejný test šesti nástrojů](../tests/rc2/README.md) běžel na Windows a Raspberry Pi s Ethernetem. První dva běhy se částečně překrývaly. Po obnovení Wi-Fi se měření na Pi opakovalo samostatně.
+
+| Klient | Úspěšná volání | Druhý pokus | Medián / p95 / max (ms) |
+|---|---:|---:|---:|
+| Windows | 144/144 | 0 | 81 / 124 / 157 |
+| Raspberry Pi | 144/144 | 5 | 30 / 247 / 1 435 |
+| Raspberry Pi po obnově | 144/144 | 3 | 41 / 238 / 1 490 |
+
+Na Pi při prvním běhu dvakrát vypršel čas při čekání na hlavičky, jednou se spojení předčasně uzavřelo a dvakrát vypršel čas při čtení těla. Při druhém běhu šlo vždy o příjem těla. Všechny druhé pokusy uspěly. Příčina jednotlivých výpadků není prokázána. Zápisy se automaticky neopakují.
+
+### Obnova a omezení
+
+Po jednorázové deasociaci na přístupovém bodě uběhlo mezi dvěma platnými odečty 14,1 s. Čítač připojení vzrostl o jeden. Výstup zůstal vypnutý při nastavení 5 V a 6 A, OTA byla připravena. Bez restartu, nové chyby UART a mezery měření. Jeden timeout registru 512 pocházel ze startu zdroje před testem. Delší výpadek sítě pokrývá simulace na PC. Změna hesla s restartem byla ověřena se simulovanou flash, nikoli na fyzickém ESP.
 
 ## Kandidát 0.6.0-rc5 · 20. 12. 2026
 
@@ -39,7 +59,7 @@ Stejné tři testovací aplikace jako při hodinových bězích rc4, bez další
 
 Při čtení statistik po 2 993 s vypršel čas při navazování TCP. Druhý pokus uspěl. Za 3 601,049 s mezi odečty statistik přibylo 3 414 vzorků ESP, 0,52017 Wh a 0,10566 Ah. Žádné mezery, chyby UART, změny režimu či výstupu, obnovy Wi-Fi ani restarty HTTP nebo ESP. Minimum volné paměti 21 640 B.
 
-Chyba Chromu z obou hodinových zkoušek rc4 se nezopakovala. Web rc5 čte stav i relaci jedním požadavkem, proto má zhruba polovinu odpovědí. Jeden úspěšný běh nevylučuje další síťové výpadky. Zbývá srovnání na druhém PC, skutečná obnova Wi-Fi a změna hesla s restartem samostatného ESP.
+Chyba Chromu z obou hodinových zkoušek rc4 se nezopakovala. Web rc5 čte stav i relaci jedním požadavkem, proto má zhruba polovinu odpovědí. Jeden úspěšný běh nevylučuje další síťové výpadky. Následné zkoušky popisuje oddíl pro stabilní vydání.
 
 ## Kandidát 0.6.0-rc4 · nasazení a přejímka při OFF
 

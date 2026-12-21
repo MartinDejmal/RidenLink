@@ -20,6 +20,7 @@ def main():
     if not folder.is_dir():
         parser.error(f"Nejprve sestavte {name}")
     output = ROOT / "dist" / f"ridenlink-desktop-{PACKAGE['version']}-{args.platform}-{args.arch}"
+    (folder / "LICENSE-RidenLink.txt").write_bytes((ROOT.parent / "LICENSE").read_bytes())
     if args.platform == "win32":
         output = output.with_suffix(output.suffix + ".zip")
         with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as archive:

@@ -1,4 +1,4 @@
-# RidenLink 0.6.0-rc5 · rozhraní ESP
+# RidenLink 0.6.0 · rozhraní ESP
 
 Veřejné GET včetně webu používají HTTP bez přihlášení. [Přístup](ACCESS.md) popisuje relace a klíče. Klient s oprávněním write načte z `GET /api/v1/status` objekt `control`. Před každou operací převezme aktuální `epoch`, `revision` a `request_id`. Tělo je JSON s těmito třemi poli, `confirm: true` a následujícími údaji.
 
@@ -11,7 +11,7 @@ Veřejné GET včetně webu používají HTTP bez přihlášení. [Přístup](AC
 
 Akce jsou samostatné. Při ztrátě odpovědi čti stav a ověř výsledek, neopakuj příkaz naslepo. Přístup k auditu má pouze správce. Ochrany se pouze čtou.
 
-## Spojení HTTP v kandidátu rc5
+## Spojení HTTP ve verzi 0.6.0
 
 Vestavěný web čte každé dvě sekundy `GET /api/v1/status?panel=1`. Dostane běžný stav a navíc objekt `session` se stejnými oprávněními jako při samostatném čtení `/api/v1/auth/session`. Odpověď správce může obsahovat CSRF token. Neukládejte ji do historie měření ani do logů. Samostatný stav bez parametru zůstává beze změny. Desktop používá původní dvě cesty.
 

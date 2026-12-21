@@ -1,4 +1,4 @@
-# RidenLink Desktop 0.6.0-rc3
+# RidenLink Desktop 0.6.0
 
 Samostatný panel pro Windows, Linux a macOS. Electron zobrazuje tentýž `web/index.html` jako firmware a předává pevně povolené požadavky API přímo do ESP v místní síti. Raspberry Pi ani MCP nejsou k provozu potřeba.
 
@@ -57,6 +57,8 @@ python package.py darwin x64
 Pro macOS sestavujte na macOS a proveďte následné platformní podepsání/notarizaci podle způsobu distribuce. Linuxový archiv obnovuje spouštěcí příznaky Electronu i při sestavování na Windows. Cílová Linux distribuce musí umožňovat standardní Chromium sandbox. Archiv rozbalte pomocí `tar -xzf`. Nepoužívejte přepínač pro vypnutí sandboxu.
 
 Veškeré balíčky a rozbalená distribuce jsou ve `desktop/dist/`, závislosti v `desktop/node_modules/`; obě cesty jsou ignorované v Gitu. Před vydáním ověřte, že sestavení obsahuje právě aktuální `web/index.html`.
+
+Ve vydání 0.6.0 z 21. 12. 2026 byly na Windows ověřeny offline demo, testy desktopu a shoda zdrojů včetně webu s oběma archivy x64. Linuxový archiv nebyl spuštěn na cílovém systému.
 
 Na Windows 20. 12. 2026 prošlo 16/16 Node testů i skrytý Electron smoke. Windows x64 ZIP a Linux x64 tar.gz vznikly lokálně. Linuxový balíček byl vytvořen a zkontrolován na Windows, na živém Linuxu ani macOS zde nebyl spuštěn. Skryté okno na Windows ověřilo U/I a ON/OFF v demu i čtení z reálného ESP 0.6.0-rc3 pod zátěží včetně zápisu CSV.
 

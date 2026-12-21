@@ -2,7 +2,7 @@
 
 Web a REST API pro laboratorní zdroj RIDEN RD6006 běží přímo na ESP-12F. Přístroj komunikuje přes UART a Modbus. Pro provoz stačí lokální Wi-Fi a prohlížeč. Volitelné jsou aplikace pro počítač a samostatná čtecí brána MCP.
 
-**0.6.0-rc5 je kandidát na vydání.** Ověřeno na RD6006 s UniSoftem 1.42.1p, mapou 8 a ESP8266 se 4 MB flash. Jiné varianty hardwaru mohou mít odlišné zapojení. [Výsledky zkoušek a otevřené body](docs/ROADMAP.md).
+**[Stabilní vydání 0.6.0](https://github.com/MartinDejmal/RidenLink/releases/tag/v0.6.0)** obsahuje zdroje a desktopové balíčky pro Windows a Linux x64. Ověřeno na RD6006 s UniSoftem 1.42.1p, mapou 8 a ESP8266 se 4 MB flash. Jiné varianty hardwaru mohou mít odlišné zapojení. [Výsledky zkoušek a otevřené body](docs/ROADMAP.md).
 
 ## Začínáme
 

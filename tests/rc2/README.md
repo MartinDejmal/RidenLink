@@ -3,7 +3,7 @@
 Ověření identity a správy klíčů před další fází zkoušek na přístroji. V kořeni RidenLink spusťte Python s balíčkem `requests`.
 
 ```powershell
-python tests/rc2/access_live.py <IPv4> 0.6.0-rc5
+python tests/rc2/access_live.py <IPv4> 0.6.0
 python -m unittest discover -s tests/rc2 -v
 ```
 
