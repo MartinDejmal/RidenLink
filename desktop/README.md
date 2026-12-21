@@ -39,7 +39,12 @@ Sestavujte z adresáře `desktop` pomocí Node.js 22.12 nebo novějšího a Pyth
 npm ci
 npm test
 npm run smoke
+npm run smoke:installer
 ```
+
+`npm run smoke:installer` otevře průvodce ve skrytém okně s dočasným profilem. Zruší skutečný dialog výběru portu a pro další kroky nahradí sériový modul simulací. Ověří odmítnutí neprázdné flash, výslovné spuštění zápisu, bezpečné uložení a načtení hesel, QR kód a export. Vyžaduje funkční systémové úložiště hesel. Pro živé stažení z GitHubu nastavte před testy prostředí `RIDEN_TEST_LIVE_RELEASE=1`. Žádný test neotevírá fyzický port.
+
+U vývojové verze 0.8.1 prošlo 49 automatických testů včetně stažení vydání 0.8.0, kontroly podpisu a zápisu do paměťové simulace přes esptool-js. Na Windows prošel také průvodce s živým stažením, panel a obnova profilů po restartu. Sestaveny a zkontrolovány archivy Windows a Linux x64. Spuštění na nativním Linuxu a macOS i fyzická instalace zůstávají otevřené.
 
 `npm test` používá mock HTTP pouze na izolované loopback adrese, testuje nastavení, přenos, demo i diskový záznam. `npm run smoke` načte skutečný Electron v neviditelném okně, používá dočasný profil a simulaci, ověřuje IPC, zabezpečení, pin, diskový i webový CSV export. Test nezapisuje do normálních uživatelských dat a nepřistupuje k ESP. Na Linuxu potřebuje smoke dostupné grafické prostředí, například `xvfb-run -a npm run smoke`.
 

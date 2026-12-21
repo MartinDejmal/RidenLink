@@ -166,3 +166,66 @@ test('factory readback is bounded and verifies four-byte padding', async () => {
   assert.equal(m.flash[image.length], 0xff);
   await session.close();
 });
+
+// Run the actual esptool-js compressor, packet builder and read loop.
+// Only the ROM/stub commands and serial transport are simulated.
+test('esptool-js writes and reads both images against an in-memory stub', async () => {
+  const { ESPLoader } = await import('esptool-js');
+  const { inflateSync } = await import('node:zlib');
+  const { randomBytes } = await import('node:crypto');
+  const flash = Buffer.alloc(FLASH_SIZE, 255);
+  const frames = [];
+  const addresses = [];
+  const digest = bytes => createHash('md5').update(bytes).digest();
+  let start, blocks, ack;
+  class Transport {
+    getInfo() { return 'emulated'; }
+    async read() { return frames.shift(); }
+    async write(data) {
+      const n = Buffer.from(data).readUInt32LE();
+      assert.ok(n > ack && n - ack <= 4096);
+      ack = n;
+    }
+    async disconnect() {}
+  }
+  class Loader extends ESPLoader {
+    async detectChip() {
+      this.chip = { CHIP_NAME: 'ESP8266', getChipDescription: async () => 'ESP8266EX',
+        readMac: async () => '18:fe:34:12:34:56' };
+    }
+    async runStub() { this.IS_STUB = true; }
+    async readFlashId() { return 0x1640ef; }
+    async checkCommand(name, op, bytes) {
+      const packet = Buffer.from(bytes);
+      const addr = packet.readUInt32LE();
+      if (op === this.ESP_FLASH_DEFL_BEGIN) {
+        blocks = [];
+        start = packet.readUInt32LE(12);
+        addresses.push(start);
+      } else if (op === this.ESP_FLASH_DEFL_DATA) {
+        assert.equal(packet.readUInt32LE(4), blocks.length);
+        blocks.push(packet.subarray(16));
+      } else if (op === this.ESP_FLASH_DEFL_END) {
+        assert.equal(addr, 1);
+        inflateSync(Buffer.concat(blocks)).copy(flash, start);
+      } else if (op === this.ESP_SPI_FLASH_MD5 || op === this.ESP_READ_FLASH) {
+        const part = flash.subarray(addr, addr + packet.readUInt32LE(4));
+        if (op === this.ESP_SPI_FLASH_MD5) return digest(part);
+        assert.equal(frames.length, 0);
+        ack = 0;
+        for (let i = 0; i < part.length; i += 4096) frames.push(part.subarray(i, i + 4096));
+        frames.push(digest(part));
+      } else assert.fail(name);
+      return 0;
+    }
+  }
+  const image = new Uint8Array(randomBytes(512960));
+  image.set(factory);
+  const session = await connect({}, undefined, { ESPLoader: Loader, Transport });
+  await session.write(image, device);
+  await session.close();
+  assert.deepEqual(addresses, [DEVICE_OFFSET, 0]);
+  assert.ok(flash.subarray(0, image.length).equals(image));
+  assert.ok(flash.subarray(DEVICE_OFFSET, DEVICE_OFFSET + device.length).equals(device));
+  assert.equal(frames.length, 0);
+});
