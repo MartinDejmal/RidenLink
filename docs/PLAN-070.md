@@ -38,3 +38,25 @@ Na RD6006 s UniSoftem 1.42.1p a UART 115200/001 proběhla OTA z 0.6.0 na kandid�
 - Při dvou pokusech přihlásit web do již běžícího souběhu se přerušilo HTTP. V prvním scénáři předcházelo chybné heslo z oddělené testovací sestavy a nové spuštění webu, ve druhém byl web spuštěn znovu po neúspěšné kontrole MEM s otevřeným dialogem správce. Zaznamenáno 14 a 12 neúspěšných volání MCP. Po zastavení klientů v prvním případě a samotného desktopu ve druhém se spojení obnovilo bez restartu ESP. Maximální doba obsluhy HTTP 2 012 ms. Časová souvislost s přihlášením neurčuje příčinu. Před vydáním ověřit zvlášť připojení klienta v průběhu provozu, dobu přihlášení a chování fronty při souběžných opakováních GET.
 - Anonymní souběh s `--idle --memories --anonymous` prošel. Web 88 odpovědí bez chyb, MEM zobrazilo i ochrany, Electron 87 nulových vzorků bez mezer a MCP 90/90 na první pokus s nejdelším voláním 141 ms. Ověřeno všech deset detailů proti seznamu.
 - Po 628 s běhu 552 vzorků, bez hlášených mezer, chyb UART, obnovení Wi-Fi nebo HTTP. Minimum volné haldy 20 424 B. Zkouška použití profilu na skutečném zařízení a porovnání s panelem zůstávají otevřené.
+
+## RC2 · Ověření přihlášení během provozu
+
+Na stejném zařízení se ověřovací GET spouštěl 200 ms po zahájení přihlášení. Na RC1 trval 1 344 ms při přihlášení dlouhém 1 532 ms. Na RC2 trval 78 ms při přihlášení 1 672 ms a v dalším měření 94 ms při přihlášení 1 719 ms. Při výpočtu nyní pokračuje příjem ostatních požadavků. [Zpracování přihlášení](ACCESS.md) zachovává formát relace i hesla. Změna se týká přihlášení, nikoli změny hesla.
+
+Při výstupu OFF nastavte proměnnou prostředí RIDEN_TEST_PASSWORD_FILE na soubor s heslem dané instalace. Adresu nahraďte skutečnou privátní IPv4. První test vytvoří jednu přihlašovací relaci a odhlásí ji. Před dalším přihlášením dodržte alespoň tři sekundy od předchozího pokusu.
+
+```sh
+python tests/login_latency.py <IPv4> 0.7.0-rc2
+python tests/soak.py <IPv4> 180 --idle --memories --anonymous --late-logins 4
+```
+
+Druhý test spustí anonymní Chrome, Electron se záznamem CSV a osm nástrojů MCP. V časech 20, 60, 100 a 140 s se vždy připojí další Chrome s novým dočasným profilem, přihlásí se jako správce, sleduje měření a odhlásí se. Příkazy zdroji se neposílají.
+
+### Výsledek na RD6006 dne 21. 12. 2026
+
+Firmware [bc96940](https://github.com/MartinDejmal/RidenLink/commit/bc96940236f6a1cf66ceadf27b4776312cb0562f) nasazen přes OTA. Oba běhy měly 180 s souběhu a 10 s doběhu MCP. V každém dokončily všechny čtyři přidané relace přihlášení i odhlášení. Každý běh měl 95 úspěšných volání MCP na první pokus, všech deset detailů pamětí a 92 nulových vzorků CSV bez mezer.
+
+1. První běh nesplnil přísné kritérium nulového počtu síťových chyb. Chrome zaznamenal jedinou chybu ERR_NO_BUFFER_SPACE po 2 ms. Další GET uspěl za 138 ms, žádný zastaralý odečet. Původ chyby není potvrzený.
+2. Opakování prošlo včetně všech 93 odpovědí hlavního webu a 16 odpovědí v každé přidané relaci. Nejdelší MCP volání 203 ms.
+
+Po 428 s od startu 401 vzorků bez mezer, 1 306 HTTP požadavků, nejdelší obsluha HTTP 238 ms, výpočetní úsek 4 ms. Nula restartů HTTP, obnovení Wi-Fi, chyb UART a změn výstupu. Fyzické čtení pamětí a přejímka OFF po skončení prošly. Dlouhodobá stabilita a ověření zápisů zůstávají otevřené.

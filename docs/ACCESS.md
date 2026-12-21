@@ -1,4 +1,4 @@
-# Přístup na ESP · 0.6.0
+# Přístup na ESP
 
 Všechny dosavadní čtecí cesty zůstávají veřejné. Autentizace je nezávislá na tom, zda konkrétní sestavení a stav zdroje dovolují fyzický zápis. Správce webu spravuje přihlašovací údaje. API klíč s rozsahem `write` smí řídit přístroj stejně jako správce webu. Klíč `read` identifikuje klienta. Správce vidí přes `GET /api/v1/audit` posledních 12 událostí řízení v RAM. Čtení telemetrie se neloguje.
 
@@ -9,6 +9,12 @@ Na webu ESP zvolte **Přihlásit**. Vyplňuje se pouze heslo. Pro první přihl�
 - Při HTTP 401 s chybou `invalid_password` zkontrolujte, zda správce hesel nedoplňuje staré údaje. Položka `password` v `access.json` sloužila pro HTTP Basic do rc1. OTA má samostatné heslo. Klíč aplikace neopravňuje ke správě webu.
 - Při HTTP 403 s chybou `origin_mismatch` otevřete stránku přímo na IP adrese ESP v důvěryhodné LAN.
 - Po HTTP 429 s chybou `login_rate_limited` počkejte alespoň tři sekundy. Při `session_limit` odhlaste jinou relaci.
+
+## Souběh přihlášení od 0.7.0-rc2
+
+Přihlášení stále používá jeden POST a jednu odpověď. ESP ponechá otevřené původní spojení a provádí stejných 10 000 iterací PBKDF2 po částech. Mezi dávkami nejvýše po 24 iteracích může obsloužit další HTTP požadavky a měření. Nejdelší výpočetní úsek v milisekundách ukazuje `login_slice_max_ms` v `/api/v1/system`. Celková doba přihlášení je delší než jeden úsek.
+
+Další souběžný pokus dostane HTTP 429. Při změně úložiště nebo zániku nahrazované relace během výpočtu vrátí server HTTP 409. Odpojení klienta nebo překročení sedmi sekund ukončí čekající výpočet bez nové relace. Po ztrátě odpovědi nejdřív načtěte stav relace. Změna hesla a prvotní inicializace účtu nadále probíhají synchronně.
 
 ## HTTP
 
