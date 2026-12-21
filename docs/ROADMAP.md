@@ -16,6 +16,12 @@ Stav k 21. 12. 2026. Vazby mezi částmi systému popisuje [plán E0–E8](PLAN.
 
 Zdrojový kód ESP, webu a čtecího MCP je stejný jako v ověřené rc5. Na skutečném RD6006 proběhly zkoušky s označením rc5. Finální verze 0.6.0 prošla kontrolním překladem v šesti konfiguracích. Výpadek Wi-Fi sám o sobě nevypne výstup.
 
+### Přejímka po OTA 0.6.0 dne 21. 12. 2026
+
+Na RD6006 byl nahrán podepsaný obraz 0.6.0 (472 196 B). Ověřena shoda webu se zdroji, historie 60 vzorků, všech šest nástrojů MCP a zachování nastavení. První běh testu přístupů přerušila chyba přenosu u anonymního požadavku DELETE bez identifikátoru klíče. Kontrola metadat neukázala změnu. Oba následné běhy prošly, první se 100 ms mezi požadavky a druhý standardním tempem. Dočasné klíče byly odvolány.
+
+Za deset minut při OFF prošlo 308 odpovědí webu bez chyb a 302 nulových vzorků v CSV bez mezer. MCP na Windows 305/305 na první pokus. Během stejného testu Raspberry Pi 144/144, dvakrát opakované čtení po timeoutu těla nebo hlaviček. Při simulovaném odpojení Chromu na 6,5 s se ovládání uzamklo a obnovilo bez PUT. Po 688 vzorcích žádná chyba UART, mezera, změna výstupu, obnova Wi-Fi ani restart HTTP.
+
 ### Čtení ze dvou počítačů
 
 [Stejný test šesti nástrojů](../tests/rc2/README.md) běžel na Windows a Raspberry Pi s Ethernetem. První dva běhy se částečně překrývaly. Po obnovení Wi-Fi se měření na Pi opakovalo samostatně.
