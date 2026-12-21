@@ -1,6 +1,6 @@
 # Verze RidenLinku a přejímka
 
-Stabilní firmware 0.8.0. [Podrobný plán etap a podmínky přejímky](ETAPY.md) navazují na [původní plán E0–E8](PLAN.md). Implementace dalších etap je pozastavená.
+Stabilní firmware 0.8.0. [Podrobný plán etap a podmínky přejímky](ETAPY.md) navazují na [původní plán E0–E8](PLAN.md). Desktop 0.8.1 čeká na fyzickou přejímku. Následuje vývoj 0.8.2 a [automatizace vydávání se zachováním podpisu](ETAPY.md#distribuce).
 
 | Verze | Cíl a výsledek | Co ještě ověřit |
 | --- | --- | --- |

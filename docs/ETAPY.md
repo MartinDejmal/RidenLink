@@ -108,9 +108,18 @@ Alespoň 24 hodin nepřetržitého souběhu na kandidátovi. Samostatně ověři
 - Inspirací pro síťové protokoly a další modely je [riden-dongle](https://github.com/morgendagen/riden-dongle/tree/1ebbc768e0303b2bde5258b3f47f7cde4a374b1c). Jeho výkon a pokrytí modelů nelze přenést na naši sestavu bez měření. Referencí zůstává [vlastní mapa registrů](../firmware/lib/RidenModbus/README.md).
 - [Řízení zdroje](API.md) a [oprávnění](ACCESS.md) platí i při rozšíření počtu klientů.
 
-## Distribuce firmwaru · posouzení rizika
+<a id="distribuce"></a>
 
-Podpisy zůstávají součástí 0.8.0. Současný ESP kontroluje autenticitu aktualizace, publikační nástroje porovnávají oba obrazy a Desktop 0.8.1 ověřuje tovární soubor proti podepsanému OTA. Změna formátu by zasáhla již instalovaná zařízení i nové instalace. Doporučené zjednodušení je automatizovat vydání jedním příkazem a oddělit podepisování vydavatelem od běžného ověření veřejným klíčem. Změna důvěryhodnosti firmwaru není součástí schváleného plánu.
+## Automatizace vydávání · souběžně s 0.8.2
+
+Podpisy zůstávají součástí 0.8.0. Současný ESP kontroluje autenticitu aktualizace, publikační nástroje porovnávají oba obrazy a Desktop 0.8.1 ověřuje tovární soubor proti podepsanému OTA. Změna formátu by zasáhla již instalovaná zařízení i nové instalace. Schváleno je zachování podpisů a automatizace přípravy vydání jedním příkazem. Stávající formát OTA i důvěryhodný klíč zůstávají zachovány.
+
+1. Zkontrolovat verzi, závislosti a testy před sestavením. Oddělit běžné ověřování od úkonů s privátním klíčem vydavatele.
+2. Sestavit distribuční profil, podepsat, ověřit veřejným klíčem a porovnat oba obrazy. Vytvořit manifest a kontrolní součty v novém adresáři bez hesel, klíčů či instalačních záznamů.
+3. Prověřit kompatibilitu desktopu a připravit podklady pro GitHub Release. Publikaci a nasazení oddělit od lokální přípravy.
+4. Přejímka zahrne neplatný podpis, nesprávnou verzi, neúspěšný test i pokus přepsat existující vydání. Při chybě nesmí vzniknout publikovatelná sada.
+
+### Rizika případné změny formátu
 
 | Oblast | Dopad změny |
 | --- | --- |
