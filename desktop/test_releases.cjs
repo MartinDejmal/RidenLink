@@ -14,7 +14,8 @@ const filename = 'firmware-0.8.0.json';
 const version = '0.8.0';
 const prefix = `ridenlink-${version}-esp8266`;
 
-function fakeRelease() {
+function fakeRelease(version = '0.8.0') {
+  const prefix = 'ridenlink-' + version + '-esp8266';
   const factory = Buffer.alloc(512);
   factory[0] = 0xe9;
   factory.write('RIDENLINK-OTA1\0' + '0,0,115200,1,0,1,1\0' + version + '\0', factory.length - 96, 'ascii');
@@ -48,7 +49,7 @@ async function temporary(t) {
 test('Odmítne nepodporované verze a nebezpečné cesty ještě před připojením', async t => {
   const dir = await temporary(t);
   const fetch = t.mock.method(globalThis, 'fetch', async () => { throw new Error('Unexpected request'); });
-  for (const version of ['../test', '0.7.0', '0.9.0', '0.8.01', '0.8.1-01', 'v0.8.0', ''])
+  for (const version of ['../test', '0.7.0', '0.10.0', '1.0.0', '0.9.01', '0.9.1-01', '0.8.01', '0.8.1-01', 'v0.8.0', ''])
     await assert.rejects(getFirmware(dir, version), /Nepodporovaná verze/);
   assert.equal(fetch.mock.callCount(), 0);
 });
@@ -110,7 +111,7 @@ test('Skutečné vydání 0.8.0, offline ověření a změna podepsaného těla'
 });
 
 test('Seznam nabízí kompatibilní stabilní verze a RC ve správném pořadí', async t => {
-  const versions = ['0.8.1-rc.2', '0.8.1-rc.10', '0.8.0', '0.9.0', '0.7.0', '0.8.2'];
+  const versions = ['0.8.1-rc.2', '0.8.1-rc.10', '0.8.0', '0.9.0', '0.9.1-rc.1', '0.9.2', '0.9.3', '0.7.0', '0.8.2'];
   const releases = versions.map(version => ({
     tag_name: `v${version}`, draft: version === '0.8.2', prerelease: version.includes('-'),
     assets: ['manifest.json', `ridenlink-${version}-esp8266-ota.bin`, `ridenlink-${version}-esp8266-factory.bin`].map(name => ({ name })),
@@ -118,10 +119,27 @@ test('Seznam nabízí kompatibilní stabilní verze a RC ve správném pořadí'
   t.mock.method(globalThis, 'fetch', async url => {
     if (url.includes('/releases?')) return new Response(JSON.stringify(releases));
     const version = /\/v([^/]+)\/manifest\.json$/.exec(url)[1];
-    const { manifest } = fakeRelease();
-    manifest.version = version;
-    manifest.artifacts = Object.fromEntries(Object.entries(manifest.artifacts).map(([name, value]) => [name.replace('0.8.0', version), value]));
+    const { manifest } = fakeRelease(version);
+    if(version==='0.9.2')manifest.target='0,0,9600,1,0,1,1';
+    if(version==='0.9.3')manifest.signature.public_key_sha256='0'.repeat(64);
     return new Response(JSON.stringify(manifest));
   });
-  assert.deepEqual(await listVersions(), ['0.8.1-rc.10', '0.8.1-rc.2', '0.8.0']);
+  assert.deepEqual(await listVersions(), ['0.9.1-rc.1','0.9.0','0.8.1-rc.10', '0.8.1-rc.2', '0.8.0']);
+});
+
+test('Řada 0.9 používá stejný podepsaný profil, klíč i kontrolu obrazu', async t => {
+  const dir = await temporary(t);
+  const data = fakeRelease('0.9.0');
+  mockRelease(t,data);
+  await assert.rejects(getFirmware(dir,'0.9.0'), /Podpis firmwaru OTA/);
+  assert.deepEqual(await fs.readdir(dir),[]);
+});
+
+test('Instalátor přímo odmítne 0.9 s odlišným profilem', async t => {
+  const dir = await temporary(t);
+  const data = fakeRelease('0.9.0');
+  data.manifest.target='0,0,9600,1,0,1,1';
+  mockRelease(t,data);
+  await assert.rejects(getFirmware(dir,'0.9.0'),/Nekompatibilní manifest/);
+  assert.deepEqual(await fs.readdir(dir),[]);
 });

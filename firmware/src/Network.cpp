@@ -7,6 +7,7 @@
 #include <memory>
 #include "Network.h"
 #include "NetworkConfig.h"
+#include "LabConfigStorage.h"
 #include "riden_build.h"
 #include "riden_config.h"
 
@@ -336,4 +337,14 @@ bool storeClockConfig(const String& server, const String& zone) {
   file.close();
   return written && readClockPrefs("/clock-tmp", check) && !memcmp(&prefs, &check, sizeof(prefs)) &&
          networkFS.rename("/clock-tmp", "/clock");
+}
+
+
+bool loadLabConfig(bool& scpi, bool& modbus) {
+  scpi = modbus = false;
+  return storageReady && riden::loadLabConfigRecord(networkFS, scpi, modbus);
+}
+
+bool storeLabConfig(bool scpi, bool modbus) {
+  return storageReady && riden::storeLabConfigRecord(networkFS, scpi, modbus);
 }

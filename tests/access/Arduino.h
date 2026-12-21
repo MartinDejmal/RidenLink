@@ -44,7 +44,7 @@ struct String : std::string {
 uint32_t clockMs=0;
 uint32_t millis() { return clockMs; }
 void yield() {}
-constexpr int WIFI_OFF=0, HTTP_GET=1, HTTP_POST=2, HTTP_DELETE=3;
+constexpr int WIFI_OFF=0, HTTP_GET=1, HTTP_POST=2, HTTP_DELETE=3, HTTP_PUT=4;
 struct {
   int mode=1;
   int getMode() const { return mode; }

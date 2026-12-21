@@ -154,6 +154,7 @@ struct FS {
         return mounted = true;
     }
     bool exists(const char* path) { return files.count(path) != 0; }
+    bool remove(const char* path) { return files.erase(path) != 0; }
     File open(const char* path, const char* mode) {
         if (*mode == 'r' && !exists(path)) return File();
         return File(&files[path]);

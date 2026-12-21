@@ -77,6 +77,7 @@ riden::Poller poller(transport, RIDEN_UNIT);
 #include "DeviceControl.h"
 #ifdef RIDEN_WRITE_SETTINGS
 #include "SettingsCommand.h"
+#include <LabProtocols.h>
 #endif
 #endif
 
@@ -192,6 +193,8 @@ void history() {
 #ifdef RIDEN_WRITE_SETTINGS
 #include "MemoryEdit.h"
 #include "PanelSettings.h"
+#include "LabConfig.h"
+#include "LabListeners.h"
 #endif
 #endif
 
@@ -426,6 +429,8 @@ void setup() {
 #ifdef RIDEN_WRITE_SETTINGS
   memoryEditRoutes();
   panelSettingsRoutes();
+  labConfigBegin();
+  labConfigRoutes();
 #endif
 #else
   riden::otaBegin(host);
@@ -475,6 +480,9 @@ void loop() {
   networkHandle();
 #ifdef ARDUINO
   riden::clockTick();
+#ifdef RIDEN_WRITE_SETTINGS
+  serviceLab();
+#endif
   riden::webOtaHandle();
   if (restartQueued && int32_t(millis()-restartAt) >= 0) ESP.restart();
   // Keep the accepted response's TCP connection alive during the Wi-Fi grace

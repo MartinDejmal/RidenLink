@@ -137,7 +137,9 @@ class DesktopTrustTests(unittest.TestCase):
         der = key.public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
         self.assertEqual(hashlib.sha256(der).hexdigest(),
                          'e4b98255e274fe06b1e7698973f40885445ab4e266990af6fbe039d63b710558')
-        for version in ('../0.8.2', '0.9.0', '0.8.02'):
+        self.assertEqual(pem, release.desktop_public_key('0.9.0-rc1'))
+        self.assertEqual(pem, release.desktop_public_key('0.9.0'))
+        for version in ('../0.8.2', '0.10.0', '0.9.00', '0.8.02'):
             with self.assertRaises((ValueError, subprocess.CalledProcessError)):
                 release.desktop_public_key(version)
 

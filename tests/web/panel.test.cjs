@@ -489,3 +489,73 @@ test('system diagnostics render group validity and transport counters with old A
   assert.equal(p.elements.get('diagBlock').textContent,'2,0 KiB');
   assert.equal(p.elements.get('diagFast').textContent,'—');
 });
+
+test('laboratory services read while ON, mutate only after admin and OFF with confirmed previous values',async()=>{
+  for(const outcome of ['confirmed','lost','mismatch']){
+    const p=panel(), now=Date.now();
+    p.context.window={confirm:()=>true};
+    p.elements.get('settingsDialog').open=true;
+    const real={...sample,source:'uart',measurement:{...sample.measurement,output:false,voltage_v:0,current_a:0,power_w:0}};
+    const original={scpi:false,modbus_tcp:true,storage_ok:true,scpi_port:5025,modbus_tcp_port:502};
+    p.run('setupDeviceSettings();settingsSystem={boot_id:"a"};renderSession({identity:"admin",can_manage:true,csrf:"fixture"})');
+    invoke(p,{...real,measurement:{...real.measurement,output:true}},now);
+    assert.equal(p.elements.get('protocolRead').disabled,false);
+    assert.equal(p.elements.get('protocolFields').disabled,true);
+    p.schedule({ok:true,json:async()=>original});
+    await p.elements.get('protocolRead').listeners.click();
+    assert.equal(p.requests[0].url,'/api/v1/protocols');
+    assert.equal(p.requests[0].options.method,undefined);
+    assert.equal(p.elements.get('protocolModbus').checked,true);
+    assert.equal(p.elements.get('protocolSave').disabled,true);
+    invoke(p,real,now);
+    assert.equal(p.elements.get('protocolFields').disabled,false);
+    p.elements.get('protocolScpi').checked=true;
+    p.elements.get('protocolScpi').listeners.change();
+    assert.equal(p.elements.get('protocolSave').disabled,false);
+    p.run('freshDeviceForMaintenance=async()=>({boot_id:"a"})');
+    p.context.fetch=async (url,options)=>{
+      p.requests.push({url,options});
+      if(outcome==='lost')throw new TypeError('network');
+      return {ok:true,json:async()=>outcome==='confirmed'?{...original,scpi:true}:original};
+    };
+    await p.elements.get('protocolSave').listeners.click();
+    assert.equal(p.requests.length,2);
+    assert.equal(p.requests[1].url,'/api/v1/protocols');
+    assert.equal(p.requests[1].options.method,'PUT');
+    assert.equal(p.requests[1].options.headers['X-CSRF-Token'],'fixture');
+    assert.deepEqual(JSON.parse(p.requests[1].options.body),{scpi:true,modbus_tcp:true,previous_scpi:false,previous_modbus_tcp:true,confirm:true});
+    assert.equal(p.elements.get('protocolSave').disabled,true);
+    assert.equal(p.elements.get('protocolFields').disabled,outcome!=='confirmed');
+    if(outcome!=='confirmed')assert.match(p.elements.get('protocolMessage').textContent,/Načtěte znovu/);
+    await p.elements.get('protocolSave').listeners.click();
+    assert.equal(p.requests.length,2);
+  }
+});
+
+test('laboratory services reject unsupported responses, stale OFF, and old boot while allowing explicit storage recovery',async()=>{
+  const p=panel(),now=Date.now();
+  p.context.window={confirm:()=>true};
+  p.elements.get('settingsDialog').open=true;
+  const real={...sample,source:'uart',measurement:{...sample.measurement,output:false,voltage_v:0,current_a:0,power_w:0}};
+  p.run('setupDeviceSettings();settingsSystem={boot_id:"a"};renderSession({identity:"admin",can_manage:true,csrf:"fixture"})');
+  invoke(p,real,now);
+  assert.throws(()=>p.run('displayProtocolSettings({scpi:true,modbus_tcp:false,storage_ok:false,scpi_port:5025,modbus_tcp_port:502},"a")'));
+  p.run('displayProtocolSettings({scpi:false,modbus_tcp:false,storage_ok:false,scpi_port:5025,modbus_tcp_port:502},"a")');
+  assert.match(p.elements.get('protocolMessage').textContent,/Obě služby jsou vypnuté/);
+  assert.equal(p.elements.get('protocolSave').disabled,false);
+  invoke(p,real,now-3100);assert.equal(p.elements.get('protocolSave').disabled,true);
+  invoke(p,real,now);
+  p.run('freshDeviceForMaintenance=async()=>({boot_id:"b"})');
+  await p.elements.get('protocolSave').listeners.click();
+  assert.equal(p.requests.length,0);
+  assert.equal(p.elements.get('protocolSave').disabled,true);
+  p.run('renderSession(null);refreshSettingsControls()');
+  assert.equal(p.elements.get('protocolRead').disabled,true);
+});
+
+test('lab service diagnostics preserve zero counts',()=>{
+  const p=panel();invoke(p,{...sample,source:'uart'});
+  p.run('renderSystem({source:"uart",scpi_clients:0,scpi_queries:12,scpi_errors:4,modbus_clients:1,modbus_queries:5,modbus_errors:0})');
+  assert.equal(p.elements.get('diagScpi').textContent,'0 / 12 / 4');
+  assert.equal(p.elements.get('diagModbusTcp').textContent,'1 / 5 / 0');
+});

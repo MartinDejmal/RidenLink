@@ -25,18 +25,21 @@ const fingerprint = sha256(publicKey.export({ type: 'spki', format: 'der' }));
 
 class DownloadError extends Error {}
 
-// The 0.8.0 installation profile is supported throughout the 0.8 series.
+// The signed 0.8.0 installation profile is retained in the 0.8 and 0.9 series.
 function compatible(version) {
   return typeof version === 'string' && version.length <= 40 &&
-    /^0\.8\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.test(version) &&
+    /^0\.[89]\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.test(version) &&
     version.split('-').slice(1).join('-').split('.').every(part => !/^0\d+$/.test(part));
 }
 
 function newest(a, b) {
   const [aBase, ...aPre] = a.split('-');
   const [bBase, ...bPre] = b.split('-');
-  const aPatch = BigInt(aBase.split('.')[2]);
-  const bPatch = BigInt(bBase.split('.')[2]);
+  const [,aMinor,aPatchText] = aBase.split('.');
+  const [,bMinor,bPatchText] = bBase.split('.');
+  if (aMinor !== bMinor) return Number(bMinor) - Number(aMinor);
+  const aPatch = BigInt(aPatchText);
+  const bPatch = BigInt(bPatchText);
   if (aPatch !== bPatch) return aPatch > bPatch ? -1 : 1;
   if (!aPre.length || !bPre.length) return aPre.length - bPre.length;
   const x = aPre.join('-').split('.');
@@ -90,7 +93,7 @@ function parseJson(bytes) {
 
 function verifyManifest(manifest, version) {
   const names = artifactNames(version);
-  if (!manifest || manifest.schema_version !== 1 || manifest.version !== version ||
+  if (!compatible(version) || !manifest || manifest.schema_version !== 1 || manifest.version !== version ||
       manifest.platform !== 'esp8266' || manifest.target !== target || manifest.distributable !== true ||
       manifest.signature?.algorithm !== 'RSA-2048-PKCS1-v1_5-SHA256' ||
       manifest.signature?.public_key_sha256 !== fingerprint || !manifest.artifacts ||

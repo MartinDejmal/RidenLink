@@ -23,7 +23,7 @@ struct Board {
     server.persistent=true;
     server.body=body;
     server.response.clear();
-    server.routes.at({method,"/api/v1/auth/"+route})();
+    server.routes.at({method,route.startsWith("/") ? route : "/api/v1/auth/"+route})();
     if (!server.code && route=="login") {
       assert(!server.socket.connected());
       access.serviceLogin(true);
@@ -76,6 +76,77 @@ struct Board {
   }
 };
 
+#include "SetpointLoad.h"
+
+Board* labBoard = nullptr;
+bool persistedScpi = false, persistedModbus = false, labStoreFailure = false;
+bool labVerifiedOff = true, labOtaBusy = false;
+namespace riden {
+bool otaBusy() { return labOtaBusy; }
+}
+bool verifiedOff() { return labVerifiedOff; }
+bool loadLabConfig(bool& scpi, bool& modbus) {
+  scpi = persistedScpi;
+  modbus = persistedModbus;
+  return true;
+}
+bool storeLabConfig(bool scpi, bool modbus) {
+  if (labStoreFailure) return false;
+  persistedScpi = scpi;
+  persistedModbus = modbus;
+  return true;
+}
+void noStore() {
+  labBoard->server.keepAlive(false);
+  labBoard->server.sendHeader("Cache-Control", "no-store");
+}
+#define RIDEN_BAUD 0
+#define server (labBoard->server)
+#define permissions (labBoard->access)
+#include "LabConfig.h"
+#undef permissions
+#undef server
+#undef RIDEN_BAUD
+
+void labDiagnostics(JsonDocument& doc) {
+  doc["scpi_listening"] = false;
+  doc["modbus_listening"] = false;
+}
+void testLabRoutes(Board& board, Session admin) {
+  labBoard = &board;
+  labConfigBegin();
+  labConfigRoutes();
+  const char* path = "/api/v1/protocols";
+  const char* enable = R"({"scpi":true,"modbus_tcp":true,"previous_scpi":false,"previous_modbus_tcp":false,"confirm":true})";
+  const char* disable = R"({"scpi":false,"modbus_tcp":false,"previous_scpi":true,"previous_modbus_tcp":true,"confirm":true})";
+  board.request(HTTP_GET, path, "", 401);
+  board.request(HTTP_GET, path, "", 200, admin);
+  assert(!labScpiEnabled() && !labModbusEnabled());
+  board.request(HTTP_PUT, path, enable, 401);
+  board.request(HTTP_PUT, path, enable, 403, {admin.cookie, "wrong"});
+  board.request(HTTP_PUT, path, R"({"scpi":true,"modbus_tcp":true,"previous_scpi":false,"previous_modbus_tcp":false,"confirm":false})", 400, admin);
+  board.request(HTTP_PUT, path, R"({"scpi":true,"modbus_tcp":true,"previous_scpi":false,"previous_modbus_tcp":false,"confirm":true,"confirm":true})", 400, admin);
+  labVerifiedOff = false;
+  board.request(HTTP_PUT, path, enable, 409, admin);
+  board.request(HTTP_GET, path, "", 200, admin);
+  labVerifiedOff = true;
+  labOtaBusy = true;
+  board.request(HTTP_PUT, path, enable, 409, admin);
+  labOtaBusy = false;
+  board.request(HTTP_PUT, path, enable, 200, admin);
+  assert(labScpiEnabled() && labModbusEnabled());
+  labConfigBegin();
+  assert(labScpiEnabled() && labModbusEnabled());
+  board.request(HTTP_PUT, path, enable, 409, admin);
+  labStoreFailure = true;
+  board.request(HTTP_PUT, path, disable, 503, admin);
+  assert(!labScpiEnabled() && !labModbusEnabled() && !labStorageOk);
+  labStoreFailure = false;
+  board.request(HTTP_PUT, path, enable, 200, admin);
+  board.request(HTTP_PUT, path, disable, 200, admin);
+  assert(!labScpiEnabled() && !labModbusEnabled() && labStorageOk);
+  labBoard = nullptr;
+}
 int main() {
   ESP.erased=false;
   Board occupied;
@@ -182,6 +253,7 @@ int main() {
   repaired.server.headers={{"Authorization","Bearer "+writeKey}};
   assert(!repaired.access.identity().authenticated());
 
+  testLabRoutes(repaired, admin);
   authFS.files.at("/access-b").front()^=1;
   Board damaged;
   assert(!damaged.access.ready());

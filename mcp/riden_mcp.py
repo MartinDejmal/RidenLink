@@ -188,7 +188,7 @@ class Handler(BaseHTTPRequestHandler):
             return 200, _result(request_id, {
                 "protocolVersion": requested if requested in VERSIONS else VERSIONS[0],
                 "capabilities": {"tools": {"listChanged": False}},
-                "serverInfo": {"name": "riden-link", "version": "0.8.4-rc1"},
+                "serverInfo": {"name": "riden-link", "version": "0.9.0-rc1"},
             })
         if method == "ping":
             return 200, _result(request_id, {})

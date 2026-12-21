@@ -184,6 +184,46 @@ static void clockStore() {
     assert(!loadClockConfig(host,zone));
     assert(networkFS.files[Current]==network);
 }
+static void protocolsStore() {
+    using namespace riden;
+    migration();
+    const auto network = networkFS.files[Current];
+    bool scpi = true, modbus = true;
+    assert(loadLabConfig(scpi, modbus) && !scpi && !modbus);
+    for (unsigned flags = 0; flags < 4; ++flags) {
+        assert(storeLabConfig(flags & 1, flags & 2));
+        reboot();
+        assert(loadLabConfig(scpi, modbus));
+        assert(scpi == bool(flags & 1) && modbus == bool(flags & 2));
+    }
+
+    // Interrupted disable must never revive the older enabled configuration.
+    networkFS.files[LabConfigTemp] = {1};
+    reboot();
+    assert(!loadLabConfig(scpi, modbus) && !scpi && !modbus);
+    assert(storeLabConfig(true, true));
+    networkFS.failRename = true;
+    assert(!storeLabConfig(false, false));
+    reboot();
+    assert(!loadLabConfig(scpi, modbus) && !scpi && !modbus);
+    networkFS.failRename = false;
+    assert(storeLabConfig(true, true));
+
+    // Invalid checksum and unavailable storage fail closed.
+    networkFS.files[LabConfigCurrent][0] ^= 1;
+    reboot();
+    assert(!loadLabConfig(scpi, modbus) && !scpi && !modbus);
+    assert(storeLabConfig(false, true));
+    assert(loadLabConfig(scpi, modbus) && !scpi && modbus);
+    assert(networkFS.files[Current] == network);
+    storageReady = false;
+    assert(!storeLabConfig(true, true));
+    assert(!loadLabConfig(scpi, modbus) && !scpi && !modbus);
+    // Erasing the network volume erases the optional protocol configuration.
+    networkFS.files.clear();
+    storageReady = true;
+    assert(loadLabConfig(scpi, modbus) && !scpi && !modbus);
+}
 int main(int argc, char** argv) {
     assert(argc == 2);
     const String scenario = argv[1];
@@ -196,5 +236,6 @@ int main(int argc, char** argv) {
     else if (scenario == "corrupt") corruptRecord();
     else if (scenario == "failed-save") failedSave();
     else if (scenario == "clock") clockStore();
+    else if (scenario == "protocols") protocolsStore();
     else return 1;
 }

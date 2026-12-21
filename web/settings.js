@@ -79,10 +79,10 @@ function refreshSettingsControls(){
   $('releaseCheck').hidden=desktop; $('releaseCheck').disabled=releaseCheckBusy||settingsBusy||!parseReleaseVersion(settingsSystem?.version);
   setText('otaInstallation',settingsSystem?.installation_saved===true?'':'Webová aktualizace vyžaduje uloženou konfiguraci zařízení.');
   $('settingsClose').disabled=settingsBusy;
-  refreshPanelSettings();
+  refreshPanelSettings();refreshProtocolSettings();
 }
 function clearDeviceSettings(){
-  clearPanelSettings();
+  clearPanelSettings();clearProtocolSettings();
   clockLoaded=false;
   setText('clockStatus','Čekám na údaje o čase.');
   setText('clockMessage','Změna se týká pouze ESP. Čas z počítače platí do restartu nebo další synchronizace.');
@@ -93,6 +93,7 @@ function clearDeviceSettings(){
   refreshSettingsControls();
 }
 function displaySettingsSystem(system){
+  if(settingsSystem?.boot_id&&settingsSystem.boot_id!==system.boot_id)clearProtocolSettings();
   if(settingsSystem?.version&&settingsSystem.version!==system.version)setText('releaseMessage','');
   settingsSystem=system;
   setText('settingsVersion',readText(system.version));setText('settingsHostname',readText(system.hostname));
@@ -205,7 +206,7 @@ async function freshDeviceForMaintenance(){
   return system;
 }
 function setupDeviceSettings(){
-  setupPanelSettings();
+  setupPanelSettings();setupProtocolSettings();
   const desktop=window.ridenDesktop;
   $('settingsOpen').addEventListener('click',async()=>{
     clearDeviceSettings();$('settingsDialog').showModal();refreshSettingsControls();
@@ -517,4 +518,73 @@ function setupPanelSettings(){
       panelClockOriginal=after;$('panelClockValue').value=rtcString(after);setText('panelClockMessage','Ověřeno: '+rtcString(after));
     },'panelClockMessage');
   };
+}
+
+let protocolOriginal=null,protocolBoot=null;
+function clearProtocolSettings(){
+  protocolOriginal=null;protocolBoot=null;
+  $('protocolScpi').checked=false;$('protocolModbus').checked=false;
+  setText('protocolMessage','Načtěte stav služeb. Změna vyžaduje reálné měření OFF.');
+  refreshProtocolSettings();
+}
+function protocolReadReady(){
+  return browserAdmin()&&!settingsBusy&&!networkAwaitingState&&!settingsScanBusy&&!authBusy&&!controlBusy&&
+    typeof settingsSystem?.boot_id==='string'&&!!settingsSystem.boot_id;
+}
+function protocolEditReady(){
+  return protocolReadReady()&&!paused&&safeDeviceStatus()&&!!protocolOriginal&&protocolBoot===settingsSystem.boot_id;
+}
+function protocolDraft(){
+  return {scpi:$('protocolScpi').checked,modbus_tcp:$('protocolModbus').checked};
+}
+function refreshProtocolSettings(){
+  if(!browserAdmin()&&!settingsBusy){protocolOriginal=null;protocolBoot=null;}
+  const ready=protocolEditReady(),draft=protocolDraft();
+  $('protocolRead').disabled=!protocolReadReady();
+  $('protocolFields').disabled=!ready;
+  $('protocolSave').disabled=!ready||(protocolOriginal.storage_ok&&draft.scpi===protocolOriginal.scpi&&draft.modbus_tcp===protocolOriginal.modbus_tcp);
+}
+function displayProtocolSettings(data,boot){
+  if(typeof data?.scpi!=='boolean'||typeof data.modbus_tcp!=='boolean'||typeof data.storage_ok!=='boolean'||
+    data.scpi_port!==5025||data.modbus_tcp_port!==502||(!data.storage_ok&&(data.scpi||data.modbus_tcp)))
+    throw new Error('Neplatný stav laboratorních protokolů.');
+  protocolOriginal={scpi:data.scpi,modbus_tcp:data.modbus_tcp,storage_ok:data.storage_ok};
+  protocolBoot=boot;
+  $('protocolScpi').checked=data.scpi;$('protocolModbus').checked=data.modbus_tcp;
+  const listener=value=>typeof value==='boolean'?(value?' · soket naslouchá':' · soket nenaslouchá'):'';
+  setText('protocolMessage',data.storage_ok?'SCPI '+(data.scpi?'povoleno':'zakázáno')+listener(data.scpi_listening)+' · Modbus TCP '+(data.modbus_tcp?'povoleno':'zakázáno')+listener(data.modbus_listening)+'.':
+    'Konfiguraci nelze načíst nebo uložit. Obě služby jsou vypnuté. Ruční zápis je možný při OFF.');
+  refreshProtocolSettings();
+}
+function setupProtocolSettings(){
+  $('protocolRead').addEventListener('click',async()=>{
+    if(!protocolReadReady())return;
+    const boot=settingsSystem.boot_id;
+    await exclusiveSettings(async()=>{
+      protocolOriginal=null;protocolBoot=null;
+      displayProtocolSettings(await requestJson('/api/v1/protocols'),boot);
+    },'protocolMessage');
+  });
+  for(const id of ['protocolScpi','protocolModbus'])$(id).addEventListener('change',refreshProtocolSettings);
+  $('protocolSave').addEventListener('click',async()=>{
+    if(!protocolEditReady()||$('protocolSave').disabled)return;
+    const original=protocolOriginal,desired=protocolDraft(),boot=protocolBoot;
+    const enabled=v=>v?'zapnuto':'vypnuto';
+    if(!window.confirm('SCPI 5025: '+enabled(original.scpi)+' → '+enabled(desired.scpi)+
+      '\nModbus TCP 502: '+enabled(original.modbus_tcp)+' → '+enabled(desired.modbus_tcp)+
+      '\nPotvrdit síťové služby pouze pro čtení? Výstup musí zůstat OFF.'))return;
+    await exclusiveSettings(async()=>{
+      // A lost response requires another explicit read before retrying.
+      protocolOriginal=null;protocolBoot=null;
+      try{
+        const system=await freshDeviceForMaintenance();
+        if(system.boot_id!==boot)throw new Error('ESP se mezitím restartovalo.');
+        const result=await apiMutation('/api/v1/protocols','PUT',{...desired,
+          previous_scpi:original.scpi,previous_modbus_tcp:original.modbus_tcp,confirm:true});
+        if(result?.storage_ok!==true||result.scpi!==desired.scpi||result.modbus_tcp!==desired.modbus_tcp)
+          throw new Error('Výsledek změny není potvrzen.');
+        displayProtocolSettings(result,boot);
+      }catch(error){throw new Error((error.message||'Požadavek selhal.')+' Načtěte znovu skutečný stav před dalším zápisem.');}
+    },'protocolMessage');
+  });
 }
