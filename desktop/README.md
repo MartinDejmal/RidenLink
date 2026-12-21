@@ -1,6 +1,6 @@
-# RidenLink Desktop 0.6.0
+# RidenLink Desktop 0.7.0-alpha2
 
-Samostatný panel pro Windows, Linux a macOS. Electron zobrazuje tentýž `web/index.html` jako firmware a předává pevně povolené požadavky API přímo do ESP v místní síti. Raspberry Pi ani MCP nejsou k provozu potřeba.
+Samostatný panel pro Windows, Linux a macOS. Electron zobrazuje tentýž web sestavený přes `web/bundle.cjs` jako firmware a předává pevně povolené požadavky API přímo do ESP v místní síti. Raspberry Pi ani MCP nejsou k provozu potřeba.
 
 ## Použití
 
@@ -23,7 +23,7 @@ Zaznamenávají se dostupné platné vzorky z pravidelného čtení panelu přib
 
 ## Zabezpečení
 
-Renderer načítá pouze lokálně zabalený web prostřednictvím `riden://panel/`; vlastní síťové spojení zakládá hlavní proces. Povolené jsou pouze přesné cesty `/api/v1/status`, `/system`, `/measurement`, `/protection`, `/history` a `/statistics` a `/auth/session` pod `/api/v1/`, vždy metodou GET. Příkazy U/I a výstupu jsou dostupné přes omezené IPC a předávány pouze metodou PUT na `/setpoint` nebo `/output`. Klíč se posílá pouze na zadanou IP v hlavičce Bearer. Adresa musí být privátní IPv4 z RFC 1918 nebo `127.0.0.1`; URL, porty, DNS názvy a přesměrování nejsou podporovány. Příchozí JSON má omezenou velikost a požadavek časový limit. Renderer má aktivní Chromium sandbox, izolovaný kontext, zakázaný Node.js, navigaci a nová okna. CSP povoluje pouze hash lokálního JS, lokální CSS a relativní API. Native menu jediné otevírá dialog pro diskový záznam, renderer nedostane cestu k souboru. Uživatelský webový CSV export je omezený na lokálně vytvořené CSV blob soubory.
+Renderer načítá pouze lokálně zabalený web prostřednictvím `riden://panel/`; vlastní síťové spojení zakládá hlavní proces. Povolené jsou pouze přesné cesty `/api/v1/status`, `/system`, `/measurement`, `/protection`, `/history`, `/statistics`, `/auth/session`, `/capabilities`, `/memories` a `/memories/0` až `/memories/9` pod `/api/v1/`, vždy metodou GET. Příkazy U/I a výstupu jsou dostupné přes omezené IPC a předávány pouze metodou PUT na `/setpoint` nebo `/output`. Klíč se posílá pouze na zadanou IP v hlavičce Bearer. Adresa musí být privátní IPv4 z RFC 1918 nebo `127.0.0.1`; URL, porty, DNS názvy a přesměrování nejsou podporovány. Příchozí JSON má omezenou velikost a požadavek časový limit. Renderer má aktivní Chromium sandbox, izolovaný kontext, zakázaný Node.js, navigaci a nová okna. CSP povoluje pouze hash lokálního JS, lokální CSS a relativní API. Nativní menu otevírá dialog pro diskový záznam. Nativní dialogy importu a exportu knihovny otevírá hlavní proces přes omezené IPC. Renderer nedostane cestu k souboru. Uživatelský webový CSV export je omezený na lokálně vytvořené CSV blob soubory.
 
 HTTP přenos klíče k ESP není šifrovaný. Aplikaci používejte v důvěryhodné lokální síti.
 
@@ -56,10 +56,18 @@ python package.py darwin x64
 
 Pro macOS sestavujte na macOS a proveďte následné platformní podepsání/notarizaci podle způsobu distribuce. Linuxový archiv obnovuje spouštěcí příznaky Electronu i při sestavování na Windows. Cílová Linux distribuce musí umožňovat standardní Chromium sandbox. Archiv rozbalte pomocí `tar -xzf`. Nepoužívejte přepínač pro vypnutí sandboxu.
 
-Veškeré balíčky a rozbalená distribuce jsou ve `desktop/dist/`, závislosti v `desktop/node_modules/`; obě cesty jsou ignorované v Gitu. Před vydáním ověřte, že sestavení obsahuje právě aktuální `web/index.html`.
+Veškeré balíčky a rozbalená distribuce jsou ve `desktop/dist/`, závislosti v `desktop/node_modules/`; obě cesty jsou ignorované v Gitu. Před vydáním ověřte, že sestavení obsahuje aktuální výstup `renderWeb()` a sdílený validátor `profiles/library.js`.
 
 Ve vydání 0.6.0 z 21. 12. 2026 byly na Windows ověřeny offline demo, testy desktopu a shoda zdrojů včetně webu s oběma archivy x64. Linuxový archiv nebyl spuštěn na cílovém systému.
 
 Na Windows 20. 12. 2026 prošlo 16/16 Node testů i skrytý Electron smoke. Windows x64 ZIP a Linux x64 tar.gz vznikly lokálně. Linuxový balíček byl vytvořen a zkontrolován na Windows, na živém Linuxu ani macOS zde nebyl spuštěn. Skryté okno na Windows ověřilo U/I a ON/OFF v demu i čtení z reálného ESP 0.6.0-rc3 pod zátěží včetně zápisu CSV.
 
 Volitelný test na zařízení se spouští pouze proti ověřené adrese vlastního ESP pomocí `npm run smoke -- --live-ip=<IPv4>`. Použije anonymní čtení, kontroluje vypnutý výstup (nebo při `--expect-load` zapnutý výstup a kladná měření) a do `local/web-preview/electron-uart.png` uloží náhled. Bez přepínače běží pouze offline test.
+
+## Profily a paměti ve verzi 0.7.0-alpha2
+
+Desktop ukládá knihovnu formátu 1 a seznam oblíbených profilů do místního souboru `riden-profiles.json` v adresáři Electron `userData`. Změny knihovny se validují v hlavním procesu a zapisují atomicky. Při potvrzeném nahrazení knihovny importem vznikne `riden-profiles.backup.json` s předchozím obsahem včetně oblíbených; soubor obsahuje jedinou poslední takovou zálohu. Import i export JSON používají nativní dialog a sdílený validátor. Export přenáší pouze knihovnu, oblíbené zůstávají místní.
+
+Čtení pamětí je omezeno na `/api/v1/memories` a jednotlivé cesty `/api/v1/memories/0` až `/api/v1/memories/9`. V místním demu jsou hodnoty pamětí simulované. Při nastavení profilu se ověří meze napětí, proudu a výkonu v hlavním procesu před odesláním firmware. Nastavení profilu nemění výstup na ON.
+
+`npm run smoke:profiles` spustí dva skryté procesy Electron nad stejným dočasným adresářem. Ověří ukládání a import/export knihovny, SET s mezemi a výstupem OFF, čtení pamětí, restart a zachování zálohy i oblíbených profilů.

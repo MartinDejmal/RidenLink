@@ -7,7 +7,7 @@ Stav k 21. 12. 2026. Vazby mezi částmi systému popisuje [plán E0–E8](PLAN.
 | 0.4.0 | Čtení UART, web, statistiky a historie. Zkouška CV pod zátěží, dvě změny stavu, bez chyb při 635 cyklech. | Noční test 839/839 odečtů, 23879 dalších cyklů bez chyb. Zbývá ověřit externí sondu. |
 | 0.5.0 | [Model řízení](CONTROL.md), [HTTP simulátor](../simulator/README.md), čtecí ESP, nový panel a první desktop. | Nasazeno přes OTA bez zátěže. Ověřen desktop, CSV a souběh klientů při OFF. Pod zátěží TR646 ověřeny CV, statistiky a CSV. Při startu jeden timeout registru 512. |
 | 0.6.0 | [ESP a správa klíčů](ACCESS.md), nastavení U/I při OFF a samostatné ON/OFF. | Stabilní vydání. Přejímka rc5 a omezení níže. |
-| 0.7.0 | Připraven [formát profilů a kontrola importu](../profiles/README.md). | Doplnit editor, ověřit čtení pamětí, při použití znovu provést veškeré kontroly přímo na ESP. |
+| 0.7.0 | [Vývojová větev](PLAN-070.md) má místní profily, kontrolu mezí SET na ESP, editor, desktop a čtení pamětí přes API i MCP. | Na RD6006 zbývá ověřit M0–M9, souběh klientů a následně samostatnou zkoušku nastavení. |
 | 0.8.0 | Posílena kontrola cíle v [nástroji OTA](OTA.md). | Webová aktualizace s kontrolou kompatibility, stavem přenosu a ověřením restartu a návratu. Konfigurační AP je v [issue 1](https://github.com/MartinDejmal/RidenLink/issues/1). |
 | 0.9.0 | [Desktop](../desktop/README.md) s CSV a [šest čtecích funkcí MCP](../mcp/README.md) využívají stávající ESP. | Společný pohled s OwonLinkem, Linux a macOS na cílových systémech, ověření nasazeného MCP. Řízení přes MCP závisí na schválené 0.6.0. |
 | 1.0.0 | Stabilní vydání | Nejméně 24 hodin nepřetržitého provozu kandidáta, souběh klientů, výpadky, ruční obsluha, obnova, ochrany, automatické sestavení a dokumentace. |

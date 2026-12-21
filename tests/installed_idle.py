@@ -8,13 +8,15 @@ import time
 import requests
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/'tools'))
+from web_bundle import render_web
 sys.path.insert(0, str(ROOT / 'mcp'))
 from riden_tools import Backend, call
 
 
 def check(ip, version):
     base = 'http://' + str(ip)
-    public = version.startswith(('0.6.0-rc2', '0.6.0-rc3', '0.6.0-rc4', '0.6.0-rc5')) or version == '0.6.0'
+    public = version.startswith(('0.7.0', '0.6.0-rc2', '0.6.0-rc3', '0.6.0-rc4', '0.6.0-rc5')) or version == '0.6.0'
     auth = None if public else json.loads((ROOT / 'local/access.json').read_text())
     with requests.Session() as session:
         session.trust_env = False
@@ -34,7 +36,7 @@ def check(ip, version):
         get('/', False)
         for key in ('status', 'measurement', 'protection', 'statistics', 'history', 'system'):
             get('/api/v1/' + key, False)
-        if version == '0.5.0' or version.startswith('0.6.'):
+        if version == '0.5.0' or version.startswith(('0.6.', '0.7.')):
             get('/api/v1/capabilities', False)
             caps = api('capabilities')
             assert caps['version'] == version and caps['source'] == 'uart'
@@ -42,7 +44,7 @@ def check(ip, version):
             assert all(caps[k] is False for k in ('setpoint', 'output', 'memory'))
             assert caps['statistics'] is True and caps['diagnostics'] is True
         page = get('/').content.replace(b'\r\n', b'\n')
-        assert page == (ROOT / 'web/index.html').read_bytes().replace(b'\r\n', b'\n')
+        assert page == render_web(ROOT).encode()
         system = api('system')
         assert system['version'] == version and system['ota_ready']
         assert system['valid'] and system['source'] == 'uart' and not system['failures']

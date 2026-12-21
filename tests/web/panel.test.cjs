@@ -3,7 +3,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const html = fs.readFileSync(path.resolve(__dirname, '../../web/index.html'), 'utf8');
+const html = require('../../web/bundle.cjs').renderWeb();
 const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 
 function panel() {

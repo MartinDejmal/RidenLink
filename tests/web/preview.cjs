@@ -1,5 +1,5 @@
 const fs=require('node:fs');const http=require('node:http');const cp=require('node:child_process');const path=require('node:path');const os=require('node:os');const assert=require('node:assert/strict');
-const root=path.resolve(__dirname,'../..');const html=fs.readFileSync(path.join(root,'web/index.html'));
+const root=path.resolve(__dirname,'../..');const html=require('../../web/bundle.cjs').renderWeb();
 const chrome=process.env.CHROME_PATH || ['C:/Program Files/Google/Chrome/Application/chrome.exe','C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe','/usr/bin/chromium','/usr/bin/google-chrome'].find(p=>fs.existsSync(p));
 if(!chrome)throw new Error('Zadejte CHROME_PATH k instalaci Chrome nebo Chromium.');
 const target=path.join(root,'local/web-preview');fs.mkdirSync(target,{recursive:true});
@@ -23,7 +23,7 @@ server.listen(0,'127.0.0.1',async()=>{let child,ws;try{
  const click=async selector=>evaluate(`document.querySelector('${selector}').click()`);
  const capture=async (name,full=false)=>{const layout=await send('Page.getLayoutMetrics');const params={format:'png'};if(full){const {width,height}=layout.cssContentSize;Object.assign(params,{captureBeyondViewport:true,clip:{x:0,y:0,width,height,scale:1}});}const shot=await send('Page.captureScreenshot',params);fs.writeFileSync(path.join(target,name+'.png'),Buffer.from(shot.data,'base64'));};
  const screen=async()=>evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth,active:document.querySelector('nav [aria-current=page]').id,voltage:document.querySelector('#lcdVoltage').textContent,output:document.querySelector('#lcdOutput').textContent,source:document.querySelector('#lcdSource').textContent,mode:document.querySelector('#lcdMode').textContent,protection:document.querySelector('#lcdProtection').textContent,stats:document.querySelector('#statEnergy').textContent,diag:document.querySelector('#diagSuccess').textContent})`);
- await send('Runtime.enable');await resize(1180,900);await send('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/'});await delay(800);let data=await screen();assert.equal(data.active,'nav-instrument');assert.equal(data.output,'ON');assert.equal(data.voltage,'12.00');assert.equal(data.mode,'CV');assert.match(data.source,/UART/);assert.equal(await evaluate('document.querySelectorAll(".device button, .device input, .device a").length'),0);await evaluate(`{const now=Date.now();const m=currentStatus.measurement;history.splice(0,0,...Array.from({length:29},(_,i)=>({...m,source:'uart',time:now-(29-i)*2000,gap:i===0,voltage_v:12+Math.sin(i*1.7)*.035,current_a:1.234+Math.cos(i*.8)*.055,power_w:14.81+Math.sin(i*.8)*.6})));redraw(now);}`);await capture('desktop-live',true);
+ await send('Runtime.enable');await resize(1180,900);await send('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/'});await delay(800);let data=await screen();assert.equal(data.active,'nav-instrument');assert.equal(data.output,'ON');assert.equal(data.voltage,'12.00');assert.equal(data.mode,'CV');assert.match(data.source,/UART/);assert.equal(await evaluate('document.querySelectorAll(".device button:not(#keyMem), .device input, .device a").length'),0);await evaluate(`{const now=Date.now();const m=currentStatus.measurement;history.splice(0,0,...Array.from({length:29},(_,i)=>({...m,source:'uart',time:now-(29-i)*2000,gap:i===0,voltage_v:12+Math.sin(i*1.7)*.035,current_a:1.234+Math.cos(i*.8)*.055,power_w:14.81+Math.sin(i*.8)*.6})));redraw(now);}`);await capture('desktop-live',true);
  await click('#authOpen');await delay(200);await capture('web-login',true);
  await evaluate("document.getElementById('loginPassword').value='fixture';document.getElementById('loginForm').requestSubmit()");
  await delay(250);assert.equal(await evaluate("document.getElementById('adminSettings').hidden"),false);await capture('web-admin',true);
@@ -34,7 +34,7 @@ server.listen(0,'127.0.0.1',async()=>{let child,ws;try{
  admin=false;await delay(2200);assert.equal(await evaluate("document.getElementById('controlEditor').hidden"),true);
  await resize(1366,768);await delay(100);assert.ok(await evaluate('document.querySelector(".device").getBoundingClientRect().bottom<=innerHeight'));assert.ok(await evaluate('document.querySelector(".lcd").getBoundingClientRect().height>document.querySelector(".lcd-bezel").getBoundingClientRect().height*.9'));await capture('desktop-1366x768');
  for(const width of [320,390,1440]){await resize(width,width<720?844:980);await delay(100);data=await screen();console.log(width,data);assert.ok(data.scroll<=data.width);await capture('instrument-'+width,true);}
- await resize(390,844);for(const view of ['panel','graphs','stats','diagnostics']){await click('#nav-'+view);await delay(170);data=await screen();assert.ok(data.scroll<=data.width);assert.equal(data.active,'nav-'+view);if(view==='stats')assert.equal(data.stats,'0,123 Wh');if(view==='diagnostics')assert.equal(data.diag,'98,1 %');await capture('mobile-'+view,true);}
+ await resize(390,844);for(const view of ['panel','profiles','graphs','stats','diagnostics']){await click('#nav-'+view);await delay(170);data=await screen();assert.ok(data.scroll<=data.width);assert.equal(data.active,'nav-'+view);if(view==='stats')assert.equal(data.stats,'0,123 Wh');if(view==='diagnostics')assert.equal(data.diag,'98,1 %');await capture('mobile-'+view,true);}
  await click('#nav-instrument');await resize(1180,900);source='simulator';localDemo=true;await delay(2200);data=await screen();assert.equal(data.source,'MÍSTNÍ DEMO');await capture('desktop-demo',true);
  output=false;await delay(2200);data=await screen();assert.equal(data.output,'OFF');assert.equal(data.mode,'CC');assert.equal(data.protection,'OCP');await capture('desktop-off-protection',true);
  await click('#theme');await capture('desktop-light',true);valid=false;await delay(2200);data=await screen();assert.equal(data.output,'—');assert.equal(data.voltage,'—');assert.equal(data.mode,'—');await capture('desktop-invalid',true);
@@ -54,5 +54,37 @@ server.listen(0,'127.0.0.1',async()=>{let child,ws;try{
  })()`);
  assert.deepEqual(controls,{onLocked:true,setValue:'6.00V',onValue:'ON',offValue:'OFF',editor:true});
  await capture('desktop-control-demo',true);
+ const result=await evaluate(`(async()=>{
+   const p={name:'Test',load_id:1,voltage_mv:3000,current_ma:100};
+   const l={name:'R',load_id:1,max_voltage_mv:5000,max_current_ma:500,max_power_mw:500};
+   const b=profileBridge(), writes=[];
+   const s=structuredClone(currentStatus);
+   s.control.profile_set=true;
+   s.measurement.output=false;
+   applyStatus(s);
+   window.ridenDesktop.command=async cmd=>{
+     writes.push(cmd);
+     return {...s,control:{...s.control,verified:true},measurement:{...s.measurement,set_voltage_v:3,set_current_a:.1}};
+   };
+   const blocked=async(fn)=>{try{await fn();return false;}catch{return true;}};
+   const over=await blocked(()=>b.apply({...p,current_ma:200},l));
+   window.confirm=()=>false;
+   const cancelled=await b.apply(p,l);
+   window.confirm=()=>{receivedAt-=5000;return true;};
+   const stale=await blocked(()=>b.apply(p,l));
+   applyStatus(s);
+   window.confirm=()=>true;
+   const ok=await b.apply(p,l);
+   const off=currentStatus.measurement.output===false;
+   delete window.ridenDesktop;
+   const store=profileBridge(), other=profileBridge();
+   await store.load();await other.load();
+   const data={library:{schema_version:1,profiles:[p],loads:[l]},favorites:['Test']};
+   await store.save(data);
+   const conflict=await blocked(()=>other.save(data));
+   const saved=await profileBridge().load();
+   return [over,cancelled,stale,ok,off,writes.length,writes[0].action,writes[0].load.max_power_mw,conflict,saved.favorites[0]];
+ })()`);
+ assert.deepEqual(result,[true,false,true,true,true,1,'set',500,true,'Test']);
  assert.deepEqual(exceptions,[]);console.log('Náhledy:',target);
  }catch(e){console.error(e);process.exitCode=1;}finally{ws?.close();child?.kill();server.close();}});

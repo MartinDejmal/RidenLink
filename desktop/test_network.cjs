@@ -43,7 +43,7 @@ test('GET uses Bearer authorization only at configured device; paths are fixed',
   assert.deepEqual(await getJson(connection, statusPath, get), { source: 'simulator' });
   for (const path of ['/write','http://10.0.0.1/','/api/v1/status?x=y']) assert.throws(() => getJson(connection,path,get));
   assert.equal(requests, 1);
-  assert.equal(API_PATHS.size, 7);
+  assert.equal(API_PATHS.size, 19);
 });
 test('redirect never followed and body never exposed', async t => {
   let count = 0;
@@ -177,4 +177,33 @@ test('a disconnect never repeats a PUT and GET stops after two attempts', async 
   assert.equal(writes, 1);
   assert.deepEqual(await getJson(connection, statusPath, get), {sequence: 19});
   assert.equal(writes, 1);
+});
+
+test('profile command validates exact load limits, and memory read paths are literal', () => {
+  const input = {action:'set',epoch:'fixture',revision:1,request_id:1,confirm:true,voltage_mv:1001,current_ma:1,
+    load:{max_voltage_mv:5000,max_current_ma:1000,max_power_mw:2}};
+  assert.equal(commandPath(input),'/api/v1/setpoint');
+  for (const load of [null, [], {...input.load,extra:1}, {...input.load,max_power_mw:0},
+    {...input.load,max_power_mw:1}, {...input.load,max_power_mw:1.9}, {...input.load,max_current_ma:'1000'},
+    {...input.load,max_current_ma:0x100000000}, {...input.load,max_voltage_mv:1000}])
+    assert.throws(() => commandPath({...input,load}));
+  assert.throws(() => commandPath({...input,action:'on'}));
+  assert.throws(() => commandPath({...input,voltage_mv:0xffffffff,current_ma:0xffffffff,
+    load:{max_voltage_mv:0xffffffff,max_current_ma:0xffffffff,max_power_mw:0xffffffff}}));
+  assert.throws(() => commandPath({...input,load:{max_voltage_mv:5000,max_current_ma:1000}}));
+  for (const suffix of ['', '/0','/1','/2','/3','/4','/5','/6','/7','/8','/9'])
+    assert(API_PATHS.has('/api/v1/memories'+suffix));
+  for (const suffix of ['/10','/-1','/01','/0?x=1','/%30','/0/'])
+    assert(!API_PATHS.has('/api/v1/memories'+suffix));
+  const demo = new Demo();
+  const status = demo.get('/api/v1/status');
+  assert.equal(status.control.profile_set,true);
+  assert.equal(demo.get('/api/v1/capabilities').memory_read,true);
+  const memory = demo.get('/api/v1/memories');
+  assert.equal(memory.local_demo,true);
+  assert.equal(memory.memories.length,10);
+  assert.deepEqual(demo.get('/api/v1/memories/9').memory,memory.memories[9]);
+  const cmd = {...input,epoch:status.control.epoch,revision:status.control.revision,request_id:status.control.request_id,
+    voltage_mv:1000};
+  assert.equal(demo.command(cmd).measurement.output,false);
 });

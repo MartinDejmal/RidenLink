@@ -9,12 +9,17 @@ const os = require('node:os');
 const path = require('node:path');
 const { setTimeout: wait } = require('node:timers/promises');
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'riden-smoke-'));
+const suppliedDir = app.commandLine.getSwitchValue('riden-smoke-profile-dir');
+const restart = app.commandLine.hasSwitch('riden-smoke-profile-restart');
+const dir = suppliedDir || fs.mkdtempSync(path.join(os.tmpdir(), 'riden-smoke-'));
 app.setPath('userData', dir);
 app.commandLine.appendSwitch('riden-smoke');
 app.commandLine.appendSwitch('disable-gpu');
 const recording = path.join(dir,'recording.csv');
-dialog.showSaveDialog = async () => ({ canceled:false,filePath:recording });
+const profileExport = path.join(dir,'library.json');
+dialog.showSaveDialog = async (_window, options) => ({ canceled:false,
+  filePath: options.defaultPath.endsWith('.json') ? profileExport : recording });
+dialog.showOpenDialog = async () => ({ canceled:false,filePaths:[profileExport] });
 dialog.showErrorBox = (_title,message) => { throw new Error(message); };
 const soak = Number(app.commandLine.getSwitchValue('soak-seconds') || 0);
 assert(Number.isInteger(soak) && soak >= 0 && soak <= 86400);
@@ -38,6 +43,20 @@ app.once('browser-window-created', (_, win) => {
     }
     try {
       assert.equal(win.isVisible(),false);
+      if (restart) {
+        const stored = await js('window.ridenDesktop.profileLoad()');
+        assert.equal(stored.library.profiles[0].name,'LED test');
+        assert.equal(stored.library.profiles[0].current_ma,300);
+        assert.deepEqual(stored.favorites,['LED test']);
+        const backup = JSON.parse(fs.readFileSync(path.join(dir,'riden-profiles.backup.json'),'utf8'));
+        assert.equal(backup.library.profiles[0].current_ma,250);
+        assert.deepEqual(backup.favorites,['LED test']);
+        assert.equal(await js("fetch('/api/v1/status').then(r=>r.json()).then(data=>data.measurement.output)"),false);
+        console.log('Desktop hidden profile restart OK: persisted library, favorite, backup, demo OFF');
+        clearTimeout(timeout);
+        app.exit(0);
+        return;
+      }
       await until("document.querySelector('#connection').textContent.includes('Místní demo')");
       assert(await js("typeof require==='undefined' && typeof process==='undefined'"));
       assert.equal(await js("document.querySelector('#source').textContent"),'MÍSTNÍ DEMO');
@@ -134,6 +153,34 @@ app.once('browser-window-created', (_, win) => {
       assert(await js("fetch('/api/v1/status?x=y').then(r=>!r.ok,()=>true)"));
       assert(await js("fetch('/api/v1/status',{method:'POST'}).then(r=>!r.ok,()=>true)"));
       assert.equal(await js("window.open('https://example.invalid/')"),null);
+      // Fixed IPC contract: no path exposed, all JSON checked in main, backup before replace.
+      const profile = {schema_version:1,loads:[{load_id:1,name:'LED',max_voltage_mv:5000,max_current_ma:1000,max_power_mw:5000}],
+        profiles:[{name:'LED test',load_id:1,voltage_mv:5000,current_ma:250}]};
+      const profileState = {library:profile,favorites:['LED test']};
+      assert.equal(await js('window.ridenDesktop.profileLoad()'),null);
+      assert.deepEqual(await js(`window.ridenDesktop.profileSave(${JSON.stringify(profileState)},false)`),profileState);
+      assert.deepEqual(await js('window.ridenDesktop.profileLoad()'),profileState);
+      assert.equal(await js(`window.ridenDesktop.profileExport(${JSON.stringify(profile)})`),true);
+      assert.deepEqual(await js('window.ridenDesktop.profileImport()'),profile);
+      assert.deepEqual(JSON.parse(fs.readFileSync(profileExport,'utf8')),profile);
+      const applied = await js(`(async () => {
+        const state = await window.ridenDesktop.profileLoad();
+        const p = state.library.profiles[0], load = state.library.loads[0];
+        const c = (await fetch('/api/v1/status').then(r=>r.json())).control;
+        return window.ridenDesktop.command({action:'set',epoch:c.epoch,revision:c.revision,request_id:c.request_id,
+          confirm:true,voltage_mv:p.voltage_mv,current_ma:p.current_ma,
+          load:{max_voltage_mv:load.max_voltage_mv,max_current_ma:load.max_current_ma,max_power_mw:load.max_power_mw}});
+      })()`);
+      assert.equal(applied.measurement.set_voltage_v,5);
+      assert.equal(applied.measurement.set_current_a,0.25);
+      assert.equal(applied.measurement.output,false);
+      const replacement = structuredClone(profileState);
+      replacement.library.profiles[0].current_ma = 300;
+      await js(`window.ridenDesktop.profileSave(${JSON.stringify(replacement)},true)`);
+      assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir,'riden-profiles.backup.json'),'utf8')),profileState);
+      assert.equal(await js("fetch('/api/v1/memories/9').then(r=>r.json()).then(data=>data.memory.id)"),9);
+      assert(await js("fetch('/api/v1/memories/10').then(r=>!r.ok,()=>true)"));
+
       // Explicit native CSV menu uses a stubbed file picker, and a real fixture
       // file temporarily records simulator data before switching target.
       const menu = Menu.getApplicationMenu();
@@ -159,7 +206,7 @@ app.once('browser-window-created', (_, win) => {
       await js("document.querySelector('#export').click()");
       assert((await csv).includes('simulator'));
       assert.equal(win.isVisible(),false);
-      console.log('Desktop hidden smoke OK: demo, CSP/IPC, settings, pin, disk CSV, export CSV');
+      console.log('Desktop hidden smoke OK: demo, CSP/IPC, settings, pin, disk CSV, export CSV, profile IPC, memories');
       clearTimeout(timeout);
       app.exit(0);
     } catch (error) {
@@ -171,5 +218,5 @@ app.once('browser-window-created', (_, win) => {
     }
   });
 });
-app.on('quit', () => { try { fs.rmSync(dir,{recursive:true,force:true}); } catch {} });
+app.on('quit', () => { if (!suppliedDir) { try { fs.rmSync(dir,{recursive:true,force:true}); } catch {} } });
 require('./main.cjs');

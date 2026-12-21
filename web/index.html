@@ -38,18 +38,23 @@
 @media(min-width:721px){#longRange{display:inline-block}#range{display:none}}
 @media(max-width:440px){header .bar{gap:4px}header .model{display:none}header .icon{width:29px;padding:3px}header .logo{font-size:17px}header .logo svg{width:26px;margin-right:2px}}
 .auth-form{display:grid;gap:8px;margin:12px 0 16px}.auth-form label{display:grid;gap:4px}.auth-form input,#newKey{font:inherit;background:var(--sub);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;width:100%}.auth-form button{justify-self:start}#keyList p{display:flex;justify-content:space-between;align-items:center;gap:8px;overflow-wrap:anywhere}#authDialog{max-height:90vh;overflow:auto}#authDialog h2{margin-top:12px}#authDialog h2:first-child{margin-top:0}
+#keyMem{cursor:pointer;color:inherit;font:inherit;font-weight:bold}
+.navigation{overflow-x:auto;max-width:100%}
+.navigation button{flex-shrink:0}
+/*@profiles-css*/
 </style>
 </head>
 <body>
 <header><div class="wrap bar"><div class="logo"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1466dc"/><path d="M5 17h5l4-10 5 18 3-10h5" stroke="white" fill="none" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>RIDEN <span>Link</span></div><span class="model">RD6006</span><button class="connection" id="connection" role="status">Připojuji</button><button id="authOpen" type="button" hidden>Správce</button><button id="desktopOpen" hidden type="button">Připojení</button><button class="icon" id="theme" type="button" aria-label="Změnit vzhled" title="Změnit vzhled"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0 M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1.5 1.5 M17.5 17.5 19 19 M5 19l1.5-1.5 M17.5 6.5 19 5"/></svg></button><button class="icon" id="help" type="button" aria-label="Informace a nápověda"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M12 17v.1 M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14 M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0"/></svg></button></div></header>
-<main class="wrap"><div class="toolbar"><nav class="navigation toggle" aria-label="Zobrazení"><button id="nav-instrument" aria-current="page"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M3 5h18v14H3z M6 9h8v6H6z M17.5 10v.4 M17.5 14v.4"/></svg>Přístroj</button><button id="nav-panel"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M3 4h18v13H3z M8 21h8 M12 17v4 M7 12l3-3 3 2 4-4"/></svg>Pracovní plocha</button><button id="nav-graphs" hidden>Grafy</button><button id="nav-stats" hidden>Statistiky</button><button id="nav-diagnostics" hidden>Diagnostika</button></nav><div class="actions"><button class="btn" type="button" id="hold" aria-pressed="false"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M7 5h3v14H7z M14 5h3v14h-3z"/></svg>Pozastavit</button><button class="btn blue" id="export" disabled><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3v12 M7 10l5 5 5-5 M4 15v5h16v-5"/></svg>Export CSV</button></div></div>
+<main class="wrap"><div class="toolbar"><nav class="navigation toggle" aria-label="Zobrazení"><button id="nav-instrument" aria-current="page"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M3 5h18v14H3z M6 9h8v6H6z M17.5 10v.4 M17.5 14v.4"/></svg>Přístroj</button><button id="nav-panel"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M3 4h18v13H3z M8 21h8 M12 17v4 M7 12l3-3 3 2 4-4"/></svg>Pracovní plocha</button><button id="nav-profiles"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85"><path d="M3 5h7l2 3h9v12H3zM7 12h10M7 16h6"/></svg>Profily</button><button id="nav-graphs" hidden>Grafy</button><button id="nav-stats" hidden>Statistiky</button><button id="nav-diagnostics" hidden>Diagnostika</button></nav><div class="actions"><button class="btn" type="button" id="hold" aria-pressed="false"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M7 5h3v14H7z M14 5h3v14h-3z"/></svg>Pozastavit</button><button class="btn blue" id="export" disabled><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3v12 M7 10l5 5 5-5 M4 15v5h16v-5"/></svg>Export CSV</button></div></div>
 <section id="view-instrument" aria-label="Přístroj"><div class="instrument-stage"><div class="device" aria-label="Grafické znázornění čelního panelu RIDEN RD6006"><div class="device-head" aria-hidden="true"><div class="device-brand">RIDEN <b>RD6006</b></div><div class="device-rating">DC POWER SUPPLY</div></div>
 <div class="device-main"><section class="lcd-bezel" aria-label="Displej přístroje"><div class="lcd"><div class="lcd-header"><b>RD6006</b><span id="lcdSource" class="lcd-origin">ČEKÁM</span></div><div class="lcd-body"><div class="lcd-measurements"><div class="lcd-reading lcd-voltage" aria-label="Výstupní napětí"><strong id="lcdVoltage">—</strong><span>V</span></div><div class="lcd-reading lcd-current" aria-label="Výstupní proud"><strong id="lcdCurrent">—</strong><span>A</span></div><div class="lcd-reading lcd-power" aria-label="Výstupní výkon"><strong id="lcdPower">—</strong><span>W</span></div></div><div class="lcd-settings"><div class="lcd-setting"><span>U-IN</span><strong id="lcdInput">—</strong></div><div class="lcd-setting"><span>U-SET</span><strong id="lcdSetV">—</strong></div><div class="lcd-setting"><span>I-SET</span><strong id="lcdSetI">—</strong></div><div class="lcd-setting"><span>TEMP</span><strong id="lcdTemp">—</strong></div></div></div><div class="lcd-footer"><b id="lcdOutput" class="lcd-indicator">—</b><b id="lcdMode" class="lcd-indicator">—</b><b id="lcdProtection" class="lcd-indicator">—</b><span class="lcd-muted" id="lcdAge">—</span></div></div></section>
 <div class="keypad" id="deviceKeypad"><div class="device-key" id="keyDigit7"><span class="primary">7</span><span class="alt">M7</span></div><div class="device-key" id="keyDigit8"><span class="primary">8</span><span class="alt">M8</span></div><div class="device-key" id="keyDigit9"><span class="primary">9</span><span class="alt">M9</span></div><div class="device-key" id="keyDigit4"><span class="primary">4</span><span class="alt">M4</span></div><div class="device-key" id="keyDigit5"><span class="primary">5</span><span class="alt">M5</span></div><div class="device-key" id="keyDigit6"><span class="primary">6</span><span class="alt">M6</span></div><div class="device-key" id="keyDigit1"><span class="primary">1</span><span class="alt">M1</span></div><div class="device-key" id="keyDigit2"><span class="primary">2</span><span class="alt">M2</span></div><div class="device-key" id="keyDigit3"><span class="primary">3</span><span class="alt">M3</span></div><div class="device-key" id="keyDigit0"><span class="primary">0</span><span class="alt">MENU</span></div><div class="device-key" id="keyDigitDot"><span class="primary">.</span><span class="alt">LOCK</span></div><div class="device-key" id="keyBack"><span class="primary">◀ ▶</span><span class="alt"></span></div></div><div class="device-control" id="deviceControls"><div class="device-key device-direction" id="keyUp">▲</div><div class="encoder" id="keyEncoder"></div><div class="device-key device-direction" id="keyDown">▼</div><div class="device-key device-direction" id="keyEnter">ENTER</div><div class="device-output-key" id="deviceOutputKey"><span>ON/OFF</span><b id="deviceOutputText">—</b></div></div></div>
-<div class="device-bottom"><div class="device-functions"><div class="device-power"><span>⏻</span></div><div class="device-key">SHIFT</div><div class="device-key">MEM</div><div class="device-key" id="keyI"><span>I-SET</span><span class="alt">OCP</span></div><div class="device-key" id="keyV"><span>V-SET</span><span class="alt">OVP</span></div></div><div class="device-usb"><div class="device-usb-slot"></div><span>USB</span></div><div class="device-terminals"><div class="binding black"><div class="post"></div><span>−</span></div><div class="binding green"><div class="post"></div><span>BAT+</span></div><div class="binding red"><div class="post"></div><span>+</span></div></div></div></div></div>
+<div class="device-bottom"><div class="device-functions"><div class="device-power"><span>⏻</span></div><div class="device-key">SHIFT</div><button class="device-key" id="keyMem" title="Paměti zdroje">MEM</button><div class="device-key" id="keyI"><span>I-SET</span><span class="alt">OCP</span></div><div class="device-key" id="keyV"><span>V-SET</span><span class="alt">OVP</span></div></div><div class="device-usb"><div class="device-usb-slot"></div><span>USB</span></div><div class="device-terminals"><div class="binding black"><div class="post"></div><span>−</span></div><div class="binding green"><div class="post"></div><span>BAT+</span></div><div class="binding red"><div class="post"></div><span>+</span></div></div></div></div></div>
 <div class="device-caption" id="controlCaption">Virtuální panel · pouze odečet z API</div>
 <div class="instrument-mobile" aria-label="Zvětšené hodnoty"><div class="card mobile-v"><small>Napětí [V]</small><strong id="mobileVoltage">—</strong></div><div class="card mobile-i"><small>Proud [A]</small><strong id="mobileCurrent">—</strong></div><div class="card"><small>Výkon [W]</small><strong id="mobilePower">—</strong></div></div>
-</section>
+<div id="profileQuick"></div></section>
+<!--@profiles-html-->
 <section id="view-panel" aria-label="Pracovní plocha" hidden><div class="view-heading"><h2>Pracovní plocha</h2><small>Živé hodnoty a stav laboratorního zdroje.</small></div>
 <div class="grid" aria-label="Aktuální měření">
 <article class="card metric voltage"><div class="label">Napětí výstupu</div><div class="value"><b id="voltage">—</b><span>V</span></div><div class="target">Nastaveno <b id="setVoltage">—</b></div></article>
@@ -117,9 +122,11 @@ function resetDraft() {
   $('editVoltage').value=m?m.set_voltage_v.toFixed(2):'';
   $('editCurrent').value=m?m.set_current_a.toFixed(3):'';
 }
+let profileUi=null;
 function updateControl(){
+  profileUi?.refresh();
   const c=capabilities(), m=currentStatus?.measurement;
-  $('controlEditor').hidden=!c;
+  $('controlEditor').hidden=!c||activeView==='profiles';
   const demo=currentStatus?.local_demo===true;
   setText('accessMode',c?(demo?'Ovládání místního dema':'Povolené ovládání zdroje')+' · aktualizace 2 s':session?.identity==='invalid'?'Neplatný API klíč · pouze čtení':'Rozhraní pouze pro čtení · aktualizace 2 s');
   setText('controlTitle',demo?'Ovládání · místní demo':'Ovládání zdroje');
@@ -216,7 +223,7 @@ function setupControl(){
 }
 let paused=false, frozenAt=null, showingTable=false;
 let activeView = 'instrument', currentStatus = null, supplementBusy = false, supplementEpoch = 0, lastSupplement = 0;
-const views = ['instrument','panel','graphs','stats','diagnostics'];
+const views = ['instrument','panel','profiles','graphs','stats','diagnostics'];
 const protectionNames = ['Bez aktivní ochrany','OVP','OCP','OTP','OPP','ORP','UVP','UCP','IUVP'];
 const statFields = ['statEnergy','statCharge','statOutputTime','statSamples','statCovered','statGaps','statVmin','statVavg','statVmax','statImin','statIavg','statImax','statPmin','statPavg','statPmax','statOutputChanges','statModeChanges'];
 const diagFields = ['diagSuccess','diagFailures','diagSequence','diagBaud','diagUnit','diagLastCycle','diagCycleRange','diagCrc','diagTimeouts','diagError','diagErrorAge','diagVersion','diagUptime','diagReset','diagHeap','diagFragmentation','diagBlock','diagRssi','diagReconnects','diagOta','diagModel','diagFirmware','diagProtocol'];
@@ -284,7 +291,11 @@ function record(status, now) {
 }
 function applyStatus(status, now = Date.now()) {
   if (!status || !Object.hasOwn(sourceNames,status.source)) throw new Error('Neplatná odpověď API');
-  if (currentStatus && (currentStatus.source !== status.source || (finite(status.uptime_s) && finite(currentStatus.uptime_s) && status.uptime_s < currentStatus.uptime_s))) invalidateSupplement('Zdroj dat se změnil nebo byl restartován.');
+  const changed=currentStatus && (currentStatus.source!==status.source || currentStatus.local_demo!==status.local_demo ||
+    (currentStatus.control && status.control && currentStatus.control.epoch!==status.control.epoch) ||
+    (finite(status.uptime_s) && finite(currentStatus.uptime_s) && status.uptime_s<currentStatus.uptime_s));
+  if(changed)invalidateSupplement('Zdroj dat se změnil nebo byl restartován.');
+  if(changed||!validMeasurement(status))profileUi?.reset();
   currentStatus = status;
   receivedAt=now;
   updateControl();
@@ -315,6 +326,7 @@ function applyStatus(status, now = Date.now()) {
   record(status,now); redraw(now);
 }
 function offline(message, now = Date.now()) {
+  profileUi?.reset();
   gap = true;
   currentStatus = null; if(session)renderSession(null); updateControl(); invalidateSupplement('ESP není dostupné.');
   blankMeasurements(); renderInstrument(null); clearDeviceStatus();
@@ -573,7 +585,8 @@ function selectView(view) {
     if (name===view) $('nav-'+name).setAttribute('aria-current','page'); else $('nav-'+name).removeAttribute('aria-current');
   });
   $('instrumentDetails').hidden=view!=='instrument';
-  $('sharedHistory').hidden=['stats','diagnostics'].includes(view);
+  $('sharedHistory').hidden=['profiles','stats','diagnostics'].includes(view);
+  updateControl();
   if (['stats','diagnostics'].includes(view)) clearSupplement(view,currentStatus?'Načítám data…':'Čekám na připojení k ESP…');
   redraw();
   refreshSupplement();
@@ -613,6 +626,8 @@ function start() {
   window.addEventListener('resize',()=>redraw());
   if(views.includes(view))selectView(view);
   setupControl();
+  profileUi=initProfiles(profileBridge());
+  $('keyMem').addEventListener('click',()=>{selectView('profiles');profileUi.openMemories();});
   if(window.ridenDesktop)setupDesktop(window.ridenDesktop);else setupAuth();
   poll();
 }
@@ -679,6 +694,7 @@ async function poll() {
   } catch(error) { if(epoch===connectionEpoch)offline(error.name==='AbortError'?'Časový limit požadavku. Čekám na obnovení spojení.':error.message || 'Spojení přerušeno.'); }
   finally {setTimeout(poll,Math.max(100,2000-(Date.now()-started)));}
 }
+/*@profiles-js*/
 start();
 </script>
 </body>

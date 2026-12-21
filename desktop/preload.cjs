@@ -2,6 +2,10 @@
 
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('ridenDesktop', {
+  profileLoad: () => ipcRenderer.invoke('riden-settings:profileLoad'),
+  profileSave: (state, backup = false) => ipcRenderer.invoke('riden-settings:profileSave', state, backup),
+  profileImport: () => ipcRenderer.invoke('riden-settings:profileImport'),
+  profileExport: library => ipcRenderer.invoke('riden-settings:profileExport', library),
   command: input => ipcRenderer.invoke('riden-settings:command', input),
   getSettings: () => ipcRenderer.invoke('riden-settings:get'),
   saveConnection: input => ipcRenderer.invoke('riden-settings:connection', input),

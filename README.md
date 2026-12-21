@@ -17,7 +17,7 @@ Před zapnutím zkontrolujte zátěž, napájení a ochrany na přístroji. V re
 
 - [REST API a datové jednotky](docs/API.md) · [Modbus](firmware/lib/RidenModbus/README.md) · [Zápis a ověření](docs/TRANSPORT.md)
 - [Podepsaná OTA a obnova](docs/OTA.md) · [Čtecí MCP](mcp/README.md) · [Testy přístupu a souběhu](tests/rc2/README.md)
-- [Vývojové etapy](docs/PLAN.md) · [Experimentální profily](profiles/README.md)
+- [Vývojové etapy](docs/PLAN.md) · [Profily a paměti ve vývoji 0.7.0](docs/PLAN-070.md) · [Formát JSON](profiles/README.md)
 
 ## Soubory a licence
 

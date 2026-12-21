@@ -7,6 +7,8 @@ import argparse
 import requests
 
 ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/'tools'))
+from web_bundle import render_web
 sys.path.insert(0,str(ROOT/'mcp'))
 from riden_tools import Backend,call
 
@@ -20,7 +22,7 @@ def check(ip,source,version):
             res=session.get(base+path,timeout=4,allow_redirects=False)
             assert res.status_code==200
             if path=='/':
-                assert res.content.replace(b'\r\n',b'\n')==(ROOT/'web/index.html').read_bytes().replace(b'\r\n',b'\n')
+                assert res.content.replace(b'\r\n',b'\n')==render_web(ROOT).encode()
         results={n:call(backend,'riden_'+n,{}) for n in ('status','measure','protection','history')}
         assert all(r['source']==source for r in results.values())
         state=results['status']

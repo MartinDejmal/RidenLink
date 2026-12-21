@@ -8,10 +8,11 @@ const { loadSettings, saveSettings, connectionUpdate, publicSettings, visibleBou
 const { getJson, API_PATHS, ApiError, putCommand, commandPath } = require('./network.cjs');
 const { Demo } = require('./demo.cjs');
 const { Recording } = require('./recording.cjs');
+const { loadProfiles, saveProfiles, importProfiles, exportProfiles } = require('./profiles.cjs');
 
 const scheme = 'riden';
 const home = 'riden://panel/';
-const web = path.join(__dirname, app.isPackaged ? 'web/index.html' : '../web/index.html');
+const web = path.join(__dirname, 'web/index.html');
 const dir = app.getPath('userData');
 let win, settings, html, policy;
 let apiKey = '', generation = 0, lastStatus = null, commandPending = false;
@@ -27,9 +28,11 @@ app.setAppUserModelId('org.ridenlink.desktop');
 // The embedded web uses inline CSS and a single script so it can also run on
 // ESP. Only the exact checked-in script bytes are authorized by its CSP hash.
 function htmlPolicy(text) {
-  const hashes = [...text.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(match =>
-    "'sha256-" + createHash('sha256').update(match[1], 'utf8').digest('base64') + "'");
-  return `default-src 'none'; script-src ${hashes.join(' ') || "'none'"}; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'`;
+  const scripts = [...text.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
+  if (scripts.length !== 1 || /\bsrc\s*=/i.test(scripts[0][0].slice(0, scripts[0][0].indexOf('>'))))
+    throw new Error('Webový panel musí obsahovat jediný vložený skript.');
+  const hash = "'sha256-" + createHash('sha256').update(scripts[0][1], 'utf8').digest('base64') + "'";
+  return `default-src 'none'; script-src ${hash}; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'`;
 }
 
 function response(body, status = 200, mime = 'application/json') {
@@ -131,6 +134,24 @@ function register() {
       if (settings.demo) demo = new Demo();
       return publicSettings(settings, apiKey);
     },
+    profileLoad: () => loadProfiles(dir),
+    profileSave: (state, backup) => saveProfiles(dir, state, backup),
+    profileImport: async () => {
+      const choice = await dialog.showOpenDialog(win, {
+        title: 'Importovat knihovnu profilů', properties: ['openFile'],
+        filters: [{ name: 'JSON', extensions: ['json'] }],
+      });
+      if (choice.canceled || choice.filePaths.length !== 1) return null;
+      return importProfiles(choice.filePaths[0]);
+    },
+    profileExport: async input => {
+      const choice = await dialog.showSaveDialog(win, {
+        title: 'Exportovat knihovnu profilů', defaultPath: 'ridenlink-profiles.json',
+        filters: [{ name: 'JSON', extensions: ['json'] }],
+      });
+      if (choice.canceled || !choice.filePath) return false;
+      return exportProfiles(choice.filePath, input);
+    },
     command: async input => {
       commandPath(input);
       if (settings.demo) return demo.command(input);
@@ -164,10 +185,10 @@ function register() {
     },
   };
   for (const [name, fn] of Object.entries(handlers)) {
-    ipcMain.handle('riden-settings:' + name, (event, arg) => {
+    ipcMain.handle('riden-settings:' + name, (event, ...args) => {
       if (!win || event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame
           || event.senderFrame.url !== home) throw new Error('Nepovolené okno.');
-      return fn(arg);
+      return fn(...args);
     });
   }
 }
@@ -200,7 +221,7 @@ function create() {
 app.whenReady().then(async () => {
   // Chromium normalizes CRLF before applying a script hash, so serve the same
   // normalized source that was used to calculate the content-security policy.
-  html = (await readFile(web, 'utf8')).replace(/\r\n?/g, '\n');
+  html = (app.isPackaged ? await readFile(web, 'utf8') : require('../web/bundle.cjs').renderWeb()).replace(/\r\n?/g, '\n');
   policy = htmlPolicy(html);
   settings = loadSettings(dir);
   apiKey = storedKey(settings, safeStorage);

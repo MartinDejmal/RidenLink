@@ -8,6 +8,17 @@ from deploy import check_target, verify
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_web_bundle_matches_desktop(self):
+        import subprocess
+        from web_bundle import render_web
+        root = Path(__file__).resolve().parents[1]
+        html = render_web(root)
+        desktop = subprocess.check_output(
+            ['node', '-e', "process.stdout.write(require('./web/bundle.cjs').renderWeb())"], cwd=root)
+        self.assertEqual(html.encode(), desktop)
+        self.assertEqual(html.count('<script>'), 1)
+        self.assertNotIn('@profiles-', html)
+
     def test_isolated_bench_cannot_override_uart(self):
         for source in ('disabled', 'simulator'):
             target = dict(version='0.4.0', source=source, ota_ready=True)

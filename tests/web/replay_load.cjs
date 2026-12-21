@@ -1,7 +1,7 @@
 // Replay measured U/I/P through the panel with a canvas stub. Other fields
 // come from the nearest system snapshot, not from individual history rows.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const html=fs.readFileSync('web/index.html','utf8');
+const html=require('../../web/bundle.cjs').renderWeb();
 const els=new Map([...html.matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,{clientWidth:0}]));
 els.get('range').value='300'
 let points=0

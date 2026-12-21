@@ -1,6 +1,6 @@
 'use strict';
 
-const { API_PATHS } = require('./network.cjs');
+const { API_PATHS, commandPath } = require('./network.cjs');
 const fields = ['voltage_v', 'current_a', 'power_w'];
 const rounded = value => Math.round(value * 1000) / 1000;
 
@@ -9,7 +9,7 @@ class Demo {
   constructor(now = () => performance.now()) {
     this.now = now;
     this.control = { epoch: require('node:crypto').randomUUID(), revision: 1,
-      request_id: 1, setpoint: true, output: true, enable: true, verified: false, uncertain: false,
+      request_id: 1, setpoint: true, profile_set: true, output: true, enable: true, verified: false, uncertain: false,
       max_voltage_mv: 12000, max_current_ma: 2000, max_power_mw: 10000 };
     this.mv = 5000;
     this.ma = 500;
@@ -27,10 +27,7 @@ class Demo {
     if (!input || input.epoch !== c.epoch || input.revision !== c.revision || input.request_id !== c.request_id)
       throw new Error('Stav se změnil. Obnovte náhled.');
     const { action, voltage_mv: mv, current_ma: ma } = input;
-    const fields = ['epoch', 'revision', 'request_id', 'action', 'confirm'];
-    if (action === 'set' || action === 'on') fields.push('voltage_mv', 'current_ma');
-    if (!['set','on','off','reconcile'].includes(action) || input.confirm !== true ||
-        Object.keys(input).some(k => !fields.includes(k))) throw new Error('Neplatný příkaz nebo chybějící potvrzení.');
+    commandPath(input);
     if (action === 'set') {
       if (this.output || !Number.isInteger(mv) || !Number.isInteger(ma) || mv < 0 || ma < 0 ||
           mv % 10 || mv > c.max_voltage_mv || ma > c.max_current_ma || mv * ma > c.max_power_mw * 1000)
@@ -79,6 +76,16 @@ class Demo {
   }
   get(path) {
     if (!API_PATHS.has(path)) throw new Error('Nepovolená cesta API.');
+    if (path === '/api/v1/capabilities') return { source:'simulator', local_demo:true, read_only:false,
+      setpoint:true, output:true, enable:true, memory_read:true, memory:false, memory_write:false,
+      history_capacity:60, statistics:true, diagnostics:true };
+    if (path === '/api/v1/memories' || path.startsWith('/api/v1/memories/')) {
+      const memories = Array.from({length:10}, (_, id) => ({ id,
+        voltage_mv: 1000 * (id + 1), current_ma: 100 * (id + 1),
+        ovp_mv: 12000, ocp_ma: 2000, opp_mw: 10000 }));
+      return { source:'simulator', local_demo:true, valid:true,
+        ...(path === '/api/v1/memories' ? { memories } : { memory: memories[Number(path.at(-1))] }) };
+    }
     if (path === '/api/v1/auth/session') return { identity:'write', authenticated:true, can_write:true, can_manage:false, default_password:false, storage_ready:true, id:'demo' };
     const sample = this.sample();
     const now = this.now() - this.start;

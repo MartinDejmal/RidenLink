@@ -1,0 +1,59 @@
+<section id="view-profiles" hidden>
+  <div class="profile-heading view-heading">
+    <div><h2>Profily a paměti</h2><small>Místní knihovna nastavení napětí a proudu pro konkrétní zátěže.</small></div>
+    <div class="actions"><button id="profileImport" type="button">Import JSON</button><button id="profileExport" type="button">Export JSON</button></div>
+  </div>
+  <p id="profileNotice" class="profile-notice" role="status" aria-live="polite">Načítám knihovnu…</p>
+  <div class="profile-layout">
+    <section class="card profile-list-card" aria-labelledby="profileListHeading">
+      <div class="label-row"><h2 id="profileListHeading">Knihovna profilů</h2><button id="profileNew" type="button">+ Nový profil</button></div>
+      <div id="profileList" class="profile-list"></div>
+    </section>
+    <section class="card profile-editor-card" aria-labelledby="profileEditorHeading">
+      <div class="label-row"><h2 id="profileEditorHeading">Návrh profilu</h2><button id="profileCurrent" type="button">Převzít aktuální U/I</button></div>
+      <p class="muted profile-source" id="profileDraftSource" hidden></p>
+      <form id="profileForm" class="profile-form">
+        <label>Název profilu<input id="profileName" type="text" autocomplete="off" required></label>
+        <label>Zátěž<select id="profileLoad" required></select></label>
+        <div class="profile-fields">
+          <label class="profile-voltage">Napětí (V)<input id="profileVoltage" inputmode="decimal" type="text" autocomplete="off" placeholder="0,00" required></label>
+          <label class="profile-current">Proud (A)<input id="profileCurrentValue" inputmode="decimal" type="text" autocomplete="off" placeholder="0,000" required></label>
+        </div>
+        <div id="profileEnvelope" class="profile-envelope"></div>
+        <section class="profile-preview" aria-label="Porovnání nastavení">
+          <div class="profile-preview-title"><strong>Porovnání U/I</strong><small id="profileOutputState">—</small></div>
+          <div class="profile-compare"><span></span><small>Aktuální</small><small>Návrh</small><b class="profile-voltage">U</b><span id="profileBeforeU">—</span><strong id="profileAfterU">—</strong><b class="profile-current">I</b><span id="profileBeforeI">—</span><strong id="profileAfterI">—</strong><b>U × I</b><span id="profileBeforeP">—</span><strong id="profileAfterP">—</strong></div>
+        </section>
+        <p id="profileValidation" class="profile-validation" role="status"></p>
+        <div class="profile-editor-actions"><button id="profileSave" type="submit" class="profile-primary">Uložit profil</button><button id="profileApply" type="button">Použít U/I</button><button id="profileDuplicate" type="button">Duplikovat</button><button id="profileDelete" type="button" class="profile-danger">Smazat</button></div>
+        <small>Použití U/I vyžaduje ověřené připojení a výstup OFF. Zapnutí výstupu zůstává samostatnou akcí.</small>
+      </form>
+    </section>
+  </div>
+  <section class="card profile-loads" aria-labelledby="profileLoadsHeading">
+    <div class="label-row"><div><h2 id="profileLoadsHeading">Zátěže</h2><small>Zadejte ověřené meze napětí, proudu i výkonu.</small></div><button id="profileNewLoad" type="button">+ Nová zátěž</button></div>
+    <div class="profile-load-layout">
+      <div id="profileLoadList" class="profile-list"></div>
+      <form id="profileLoadForm" class="profile-form">
+        <label>Název zátěže<input id="profileLoadName" type="text" autocomplete="off" required></label>
+        <div class="profile-fields profile-three">
+          <label class="profile-voltage">Max. U (V)<input id="profileLoadU" inputmode="decimal" type="text" required></label>
+          <label class="profile-current">Max. I (A)<input id="profileLoadI" inputmode="decimal" type="text" required></label>
+          <label>Max. P (W)<input id="profileLoadP" inputmode="decimal" type="text" required></label>
+        </div>
+        <div class="actions"><button id="profileLoadSave" type="submit" class="profile-primary">Uložit zátěž</button><button id="profileLoadDelete" type="button" class="profile-danger">Smazat</button></div>
+      </form>
+    </div>
+  </section>
+  <section id="profileMemories" class="card profile-memories" aria-labelledby="profileMemoryHeading">
+    <div class="label-row"><div><h2 id="profileMemoryHeading">Paměti zdroje RD6006</h2><small>M0 aktuální nastavení · M1–M9 předvolby · pouze čtení</small></div><button id="profileMemoryRefresh" type="button">Načíst paměti</button></div>
+    <p id="profileMemoryNotice" class="profile-notice" role="status">Paměti zatím nebyly načteny.</p>
+    <div id="profileMemoryList" class="profile-memory-grid"></div>
+    <div id="profileMemoryActions" class="profile-memory-actions" hidden>
+      <label>Zátěž pro vybranou paměť<select id="profileMemoryLoad"></select></label>
+      <div class="actions"><button id="profileMemoryDraft" type="button" class="profile-primary">Převzít U/I do návrhu</button><button id="profileMemoryApply" type="button">Použít U/I</button></div>
+      <small id="profileMemoryValidation"></small>
+    </div>
+    <small>OVP, OCP a OPP jsou zobrazeny jako údaje uložené v paměti. Při použití se přenáší pouze U/I se zvolenou zátěží.</small>
+  </section>
+</section>

@@ -64,8 +64,8 @@ def prepare(args):
     build += f"#define RIDEN_BAUD {args.baud or 0}\n#define RIDEN_UNIT {args.address or 1}\n"
     build += f"#define RIDEN_FIXTURE {int(args.serial_fixture)}\n"
     put(FW/'include/riden_build.h', build.encode())
-    web = ROOT/'web/index.html'
-    data = gzip.compress(web.read_bytes() if web.exists() else b'RidenLink', mtime=0)
+    from web_bundle import render_web
+    data = gzip.compress(render_web(ROOT).encode(), mtime=0)
     put(FW/'include/riden_web.h', ('#pragma once\nstatic const uint8_t page[] PROGMEM = {'+
         ','.join(map(str,data))+'};\n').encode())
     return key

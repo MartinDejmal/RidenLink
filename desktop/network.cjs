@@ -3,7 +3,8 @@
 const http = require('node:http');
 const { isIPv4 } = require('node:net');
 
-const API_PATHS = new Set(['status', 'system', 'measurement', 'protection', 'statistics', 'history', 'auth/session']
+const API_PATHS = new Set(['status', 'system', 'measurement', 'protection', 'statistics', 'history', 'auth/session', 'capabilities', 'memories', 'memories/0', 'memories/1', 'memories/2', 'memories/3',
+  'memories/4', 'memories/5', 'memories/6', 'memories/7', 'memories/8', 'memories/9']
   .map(name => '/api/v1/' + name));
 const MAX_BYTES = 128 * 1024;
 const TIMEOUT_MS = 1800;
@@ -29,12 +30,23 @@ function commandPath(input) {
   const hasSetpoint = action === 'set' || action === 'on';
   const fields = ['action', 'epoch', 'revision', 'request_id', 'confirm'];
   if (hasSetpoint) fields.push('voltage_mv', 'current_ma');
+  if (action === 'set' && Object.hasOwn(input, 'load')) fields.push('load');
   const uint = value => Number.isSafeInteger(value) && value >= 0 && value <= 0xffffffff;
   if (!['set', 'on', 'off', 'reconcile'].includes(action) || confirm !== true ||
       typeof epoch !== 'string' || !epoch || epoch.length > 128 ||
       !uint(revision) || !uint(request_id) || Object.keys(input).some(key => !fields.includes(key)) ||
       (hasSetpoint && (!uint(voltage_mv) || !uint(current_ma))))
     throw new Error('Neplatný příkaz nebo chybějící potvrzení.');
+  if (Object.hasOwn(input, 'load')) {
+    const { load } = input;
+    const limits = ['max_voltage_mv', 'max_current_ma', 'max_power_mw'];
+    if (!load || typeof load !== 'object' || Array.isArray(load) || Object.keys(load).length !== 3 ||
+        limits.some(key => !Object.hasOwn(load, key) || !uint(load[key]) || !load[key]))
+      throw new Error('Neplatné meze zátěže.');
+    if (voltage_mv > load.max_voltage_mv || current_ma > load.max_current_ma ||
+        BigInt(voltage_mv) * BigInt(current_ma) > BigInt(load.max_power_mw) * 1000n)
+      throw new Error('Nastavení překračuje meze zátěže.');
+  }
   return action === 'set' ? '/api/v1/setpoint' : '/api/v1/output';
 }
 

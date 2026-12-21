@@ -38,7 +38,7 @@ if(candidate){
  const statusURL=url+'/api/v1/status';
  await send('Page.navigate',{url:statusURL});
  await delay(1200);
- const html=fs.readFileSync(path.join(root,'web/index.html'),'utf8');
+ const html=require('../../web/bundle.cjs').renderWeb();
  assert(await evaluate("(()=>{if(location.href!=="+JSON.stringify(statusURL)+")return false; history.replaceState(null,'','/'); document.open(); document.write("+JSON.stringify(html)+");document.close();return true;})()"));
  console.log('Local candidate HTML');
 }else await send('Page.navigate',{url});

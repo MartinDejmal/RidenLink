@@ -2,14 +2,15 @@
   "name": "riden-link",
   "productName": "RidenLink Desktop",
   "description": "Panel laboratorního zdroje RD6006",
-  "version": "0.6.0",
+  "version": "0.7.0-alpha2",
   "private": true,
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test_network.cjs test_settings.cjs",
+    "test": "node --test test_network.cjs test_settings.cjs test_profiles.cjs",
     "build": "node build.mjs",
-    "smoke": "electron smoke.cjs"
+    "smoke": "electron smoke.cjs",
+    "smoke:profiles": "node smoke_profiles.cjs"
   },
   "devDependencies": {
     "@electron/packager": "20.3.1",
