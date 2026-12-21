@@ -285,12 +285,26 @@ AccessIdentity Access::identity() {
 }
 
 bool Access::sameOrigin(bool required) {
-  String host = server_.hostHeader();
+  return validOrigin(server_.hostHeader(), server_.header("Origin"), required);
+}
+bool Access::authorizeUpload(const String& cookie, const String& origin, const String& host,
+                             const String& csrf, const String& authorization) {
+  // The upload hook runs before ESP8266WebServer parses headers. Never reuse
+  // request state from the previous connection or accept a bearer credential.
+  if (!ready_ || authorization.length() || !validOrigin(host, origin, true)) return false;
+  uint8_t token[32], proof[32];
+  if (!decode(cookieValue(cookie), token, sizeof(token)) || !decode(csrf, proof, sizeof(proof))) return false;
+  expire();
+  for (const auto& s : sessions_) {
+    if (s.id && equal(token, s.token, sizeof(token)) && equal(proof, s.csrf, sizeof(proof))) return true;
+  }
+  return false;
+}
+bool Access::validOrigin(String host, String origin, bool required) {
   host.toLowerCase();
   if (host.endsWith(":80")) host.remove(host.length() - 3);
   const String ip = WiFi.localIP().toString();
-  if (host != ip && host != "ridenlink" && host != "ridenlink.local") return false;
-  String origin = server_.header("Origin");
+  if (host != ip && host != hostname_ && host != String(hostname_) + ".local") return false;
   if (origin.endsWith(":80")) origin.remove(origin.length() - 3);
   return (!required && !origin.length()) || origin == "http://" + host;
 }

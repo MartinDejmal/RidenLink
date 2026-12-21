@@ -16,7 +16,7 @@ from riden_tools import Backend, call
 
 def check(ip, version):
     base = 'http://' + str(ip)
-    public = version.startswith(('0.7.0', '0.6.0-rc2', '0.6.0-rc3', '0.6.0-rc4', '0.6.0-rc5')) or version == '0.6.0'
+    public = version.startswith(('0.8.', '0.7.0', '0.6.0-rc2', '0.6.0-rc3', '0.6.0-rc4', '0.6.0-rc5')) or version == '0.6.0'
     auth = None if public else json.loads((ROOT / 'local/access.json').read_text())
     with requests.Session() as session:
         session.trust_env = False
@@ -36,7 +36,7 @@ def check(ip, version):
         get('/', False)
         for key in ('status', 'measurement', 'protection', 'statistics', 'history', 'system'):
             get('/api/v1/' + key, False)
-        if version == '0.5.0' or version.startswith(('0.6.', '0.7.')):
+        if version == '0.5.0' or version.startswith(('0.6.', '0.7.', '0.8.')):
             get('/api/v1/capabilities', False)
             caps = api('capabilities')
             assert caps['version'] == version and caps['source'] == 'uart'
@@ -50,6 +50,10 @@ def check(ip, version):
         assert system['valid'] and system['source'] == 'uart' and not system['failures']
         assert (system['model_raw'], system['protocol_raw']) == (60062, 8)
         assert (system['uart_baud'], system['unit']) == (115200, 1)
+        if version.startswith('0.8.'):
+            assert system['installation_saved'] and len(system['boot_id']) == 16
+            assert system['ip'] == str(ip) and system['hostname']
+            assert api('ota')['ready'] is True
         sample = api('measurement')
         m = sample['measurement']
         assert sample['valid'] and m['output'] is False

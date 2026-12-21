@@ -43,6 +43,17 @@ def sign(data, key):
     return data + sig + struct.pack('<I', len(sig))
 
 
+def trailer(args):
+    control = args.control
+    target = (int(args.simulator), int(args.bench), args.baud or 0, args.address or 1,
+              int(args.serial_fixture), int(control in ('set', 'full')), int(control in ('off', 'full')))
+    magic = 'RIDENLINK-OTA1' if args.distributable else 'RIDENLINK-PRV1'
+    text = magic + '\0' + ','.join(map(str, target)) + '\0' + args.version + '\0'
+    if len(text) > 96:
+        raise ValueError('OTA metadata too large')
+    return text.encode('ascii').ljust(96, b'\0')
+
+
 def prepare(args):
     if not re.fullmatch(r'[0-9A-Za-z][0-9A-Za-z._-]{0,39}', args.version):
         raise SystemExit('Invalid version')
@@ -56,8 +67,21 @@ def prepare(args):
     password = initial.read_text(encoding='ascii').strip()
     if not re.fullmatch(r'[!-~]{12,48}', password):
         raise SystemExit('Invalid initial admin password')
-    values = dict(ADMIN_PASSWORD=password, OTA_PASSWORD=auth['ota'], PUBLIC_KEY_PEM=pem)
+    values = dict(PUBLIC_KEY_PEM=pem)
     header = '#pragma once\n'+''.join('#define RIDEN_%s %s\n' % (k,json.dumps(v,ensure_ascii=False)) for k,v in values.items())
+    header += ('#include "Installation.h"\n#define RIDEN_ADMIN_PASSWORD riden::adminPassword()\n'
+               '#define RIDEN_OTA_PASSWORD riden::servicePassword()\n'
+               '#define RIDEN_SETUP_PASSWORD riden::setupPassword()\n')
+    if args.migrate_070:
+        header += '#define RIDEN_MIGRATE_070 1\n'
+    if not args.distributable:
+        from device_config import encode
+        setup = LOCAL / 'setup-password.txt'
+        if not setup.exists():
+            with setup.open('x', encoding='ascii') as f:
+                f.write(secrets.token_urlsafe(18))
+        record = encode(password, auth['ota'], setup.read_text('ascii').strip())
+        header += '#define RIDEN_PRIVATE_INSTALL {' + ','.join(map(str, record)) + '}\n'
     put(FW/'include/riden_config.h', header.encode())
     build = ('#pragma once\n#define RIDEN_VERSION "%s"\n#define RIDEN_SIM %d\n#define RIDEN_BENCH %d\n'
              % (args.version, args.simulator, args.bench))
@@ -74,6 +98,10 @@ def prepare(args):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('version')
+    p.add_argument('--migrate-070', action='store_true',
+                   help='Private 0.7.0 bridge only: allow legacy Wi-Fi if new volume is occupied')
+    p.add_argument('--distributable', action='store_true',
+                   help='Exclude installation credentials. Requires provisioned device record.')
     p.add_argument('--check',action='store_true',help='Compile and sign without creating release files')
     p.add_argument('--control-lab', action='store_true', help='Emulator-only control self-test, no release')
     p.add_argument('--simulator',action='store_true')
@@ -84,6 +112,10 @@ def main():
     p.add_argument('--baud',type=int,choices=(9600,19200,38400,57600,115200))
     p.add_argument('--address',type=int,choices=range(1,248),metavar='1..247')
     args = p.parse_args()
+    if args.migrate_070 and (args.distributable or args.control != 'full' or args.baud != 115200 or args.address != 1):
+        p.error('--migrate-070 requires a private full UART build for 115200/001')
+    if args.distributable and (args.control != 'full' or args.baud != 115200 or args.address != 1):
+        p.error('--distributable requires --control full --baud 115200 --address 1')
     if args.control_lab and (not args.simulator or not args.check or args.bench or args.serial_fixture or args.baud or args.address):
         p.error('--control-lab requires --simulator --check and no UART')
     env = 'control_lab' if args.control_lab else 'esp12e'
@@ -100,6 +132,14 @@ def main():
     key = prepare(args)
     subprocess.run([sys.executable,'-m','platformio','run','-d',str(FW),'-e',env,'-j','6'],check=True)
     data = (FW / '.pio/build' / env / 'firmware.bin').read_bytes()
+    if args.distributable:
+        initial = (LOCAL / 'admin-password.txt').read_text('ascii').strip()
+        service = json.loads((LOCAL / 'access.json').read_text('utf-8-sig'))['ota']
+        setup = LOCAL / 'setup-password.txt'
+        values = [initial, service] + ([setup.read_text('ascii').strip()] if setup.exists() else [])
+        if any(value.encode() in data for value in values if value):
+            raise SystemExit('Refusing to export installation credentials')
+    data += trailer(args)
     if len(data)+260 > 0xFE000:
         raise SystemExit('Image exceeds conservative OTA limit')
     signed = sign(data, key)

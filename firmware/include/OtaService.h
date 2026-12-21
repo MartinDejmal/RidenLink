@@ -1,4 +1,5 @@
 #pragma once
+#include <stddef.h>
 
 namespace riden {
 
@@ -10,6 +11,9 @@ void otaHandle();
 
 // True while an authenticated update is being processed.
 bool otaBusy();
+void otaSetSafety(bool (*safe)());
+size_t otaSignatureLength();
+void otaScheduleReboot();
 
 // True when the signed OTA service has been configured and Wi-Fi is connected.
 bool otaReady();

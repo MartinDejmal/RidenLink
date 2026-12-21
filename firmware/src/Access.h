@@ -22,6 +22,11 @@ class Access {
   uint32_t maxLoginSliceMs() const { return maxSliceMs_; }
   void describeSession(JsonDocument& doc);
   bool requireWrite();
+  bool requireAdmin(bool mutation) { return admin(mutation); }
+  bool readObject(JsonDocument& input) { return jsonBody(input); }
+  bool authorizeUpload(const String& cookie, const String& origin, const String& host,
+                       const String& csrf, const String& authorization);
+  void setHostname(const char* hostname) { hostname_ = hostname; }
   bool isActive(uint64_t id);
   bool ready() const { return ready_; }
   bool defaultPassword() const { return ready_ && store_.factory; }
@@ -75,7 +80,9 @@ class Access {
   void expire();
   uint64_t newId();
   Session* findSession(uint64_t id);
+  const char* hostname_ = "ridenlink";
   bool sameOrigin(bool required);
+  bool validOrigin(String host, String origin, bool required);
   bool admin(bool mutation);
   bool csrfValid(uint64_t id);
   bool jsonBody(JsonDocument& input);

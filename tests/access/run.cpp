@@ -86,6 +86,17 @@ int main() {
   assert(!board.access.ready() && !authFS.mounted);
   WiFi.mode=1;
   Session a=board.login(initial), b=board.login(initial);
+  const char* origin = "http://192.0.2.10";
+  const char* host = "192.0.2.10";
+  assert(board.access.authorizeUpload(a.cookie, origin, host, a.csrf, ""));
+  assert(!board.access.authorizeUpload(a.cookie, origin, host, b.csrf, ""));
+  assert(!board.access.authorizeUpload(a.cookie, origin, host, a.csrf, "Bearer invalid"));
+  assert(!board.access.authorizeUpload(a.cookie, "", host, a.csrf, ""));
+  assert(!board.access.authorizeUpload(a.cookie, "http://example.org", "example.org", a.csrf, ""));
+  assert(!board.access.authorizeUpload("", origin, host, a.csrf, ""));
+  board.access.setHostname("bench");
+  assert(board.access.authorizeUpload(a.cookie, "http://bench.local", "bench.local", a.csrf, ""));
+  board.access.setHostname("ridenlink");
   assert(board.access.defaultPassword());
   board.change({a.cookie,"wrong"},initial,changed,403);
   board.change(a,"wrong",changed,401);

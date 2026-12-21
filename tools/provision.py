@@ -45,14 +45,23 @@ if __name__=='__main__':
             except (KeyError,ValueError,TypeError,AttributeError,OSError):
                 raise SystemExit('Check local/wifi.json')
             port.write(payload)
-            for _ in range(10):
-                if port.readline().strip()==b'RL1 SAVED':
+            # A candidate must obtain and hold a DHCP lease before it is saved.
+            deadline = time.monotonic() + 40
+            while time.monotonic() < deadline:
+                response = port.readline().strip()
+                if response == b'RL1 SAVE FAILED':
+                    raise SystemExit('Wi-Fi test or save failed')
+                if response == b'RL1 SAVED':
                     break
             else:
                 raise SystemExit('Save not confirmed')
             for _ in range(20):
                 time.sleep(1)
-                _,_,ip=query(port)
+                # The device may be booting after committing its configuration.
+                try:
+                    _,_,ip=query(port)
+                except SystemExit:
+                    continue
                 if ip!='0.0.0.0':
                     print('IP:',ip)
                     break

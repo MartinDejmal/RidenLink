@@ -12,6 +12,9 @@ namespace {
 bool configured = false;
 bool listening = false;
 bool busy = false;
+bool pendingReboot = false;
+size_t signatureLength = 0;
+bool (*safeToUpdate)() = nullptr;
 bool disconnected = false;
 IPAddress listenerAddress;
 WiFiEventHandler disconnectHandler;
@@ -33,6 +36,7 @@ void otaBegin(const char* hostname) {
     static BearSSL::HashSHA256 hash;
     static BearSSL::SigningVerifier verifier(&publicKey);
     Update.installSignature(&hash, &verifier);
+    signatureLength = verifier.length();
 
     ArduinoOTA.setHostname(hostname);
     ArduinoOTA.setPort(8266);
@@ -40,7 +44,7 @@ void otaBegin(const char* hostname) {
     ArduinoOTA.setRebootOnSuccess(true);
     ArduinoOTA.onStart([]() {
         busy = true;
-        if (ArduinoOTA.getCommand() != U_FLASH) {
+        if (ArduinoOTA.getCommand() != U_FLASH || (safeToUpdate && !safeToUpdate())) {
             // Core 3.1.2 has no abort(). ArduinoOTA invokes this callback
             // after Update.begin but before it receives any image bytes.
             // Ending an empty update fails and clears it without a flash write.
@@ -55,7 +59,7 @@ void otaBegin(const char* hostname) {
 }
 
 void otaHandle() {
-    if (!configured) {
+    if (!configured || pendingReboot) {
         return;
     }
 
@@ -84,8 +88,12 @@ void otaHandle() {
 }
 
 bool otaBusy() {
-    return busy;
+    return busy || pendingReboot;
 }
+
+void otaSetSafety(bool (*safe)()) { safeToUpdate = safe; }
+size_t otaSignatureLength() { return signatureLength; }
+void otaScheduleReboot() { pendingReboot = true; }
 
 bool otaReady() {
     return listening && !disconnected && WiFi.status() == WL_CONNECTED &&

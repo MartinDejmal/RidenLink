@@ -9,6 +9,9 @@
 #include "riden_web.h"
 #ifdef ARDUINO
 #include "Access.h"
+#include "WebOta.h"
+#include "Installation.h"
+#include <RidenWriteSession.h>
 #endif
 #if defined(RIDEN_WRITE_SETPOINTS) || defined(RIDEN_WRITE_OUTPUT)
 #if !RIDEN_BAUD || RIDEN_SIM || RIDEN_FIXTURE || RIDEN_BENCH || RIDEN_UNIT != 1
@@ -69,7 +72,9 @@ riden::Poller poller(transport, RIDEN_UNIT);
 #endif
 
 namespace {
+#ifndef ARDUINO
 constexpr char host[] = "ridenlink";
+#endif
 ESP8266WebServer server(80);
 #ifdef ARDUINO
 riden::Access permissions(server);
@@ -159,6 +164,9 @@ void history() {
 }
 
 #include "MemoryRoutes.h"
+#ifdef ARDUINO
+#include "Maintenance.h"
+#endif
 
 void capabilities() {
   noStore();
@@ -289,6 +297,11 @@ void status(View view) {
     result += F(",\"uart_baud\":"); result += RIDEN_BAUD;
     result += F(",\"unit\":"); result += RIDEN_UNIT;
 #ifdef ARDUINO
+    result += F(",\"boot_id\":\""); result += bootId;
+    result += F("\",\"hostname\":\""); result += networkHostname();
+    result += F("\",\"ip\":\""); result += WiFi.localIP().toString();
+    result += F("\",\"mac\":\""); result += WiFi.macAddress();
+    result += F("\",\"installation_saved\":"); result += riden::installationSaved() ? "true" : "false";
     result += F(",\"http_requests\":"); result += httpRequests;
     result += F(",\"http_max_ms\":"); result += httpMaxMs;
     result += F(",\"login_slice_max_ms\":"); result += permissions.maxLoginSliceMs();
@@ -324,8 +337,12 @@ void setup() {
 #elif RIDEN_BAUD
   Serial.begin(RIDEN_BAUD, SERIAL_8N1);
 #endif
+#ifdef ARDUINO
+  riden::loadInstallation();
+#endif
   networkBegin();
 #ifdef ARDUINO
+  permissions.setHostname(networkHostname());
   permissions.begin(RIDEN_ADMIN_PASSWORD);
   server.addHook([](const String&, const String&, WiFiClient*, ESP8266WebServer::ContentTypeFunction) {
     ++httpRequests;
@@ -335,7 +352,12 @@ void setup() {
 #ifdef LIVE_CONTROL
   device::begin();
 #endif
+#ifdef ARDUINO
+  riden::otaBegin(networkHostname());
+  maintenanceRoutes();
+#else
   riden::otaBegin(host);
+#endif
   server.on("/", HTTP_GET, []() {
     noStore();
     server.sendHeader("X-Frame-Options","DENY");
@@ -379,6 +401,22 @@ void loop() {
   const uint32_t freeHeap = ESP.getFreeHeap();
   if (freeHeap < minHeap) minHeap = freeHeap;
   networkHandle();
+#ifdef ARDUINO
+  riden::webOtaHandle();
+  if (restartQueued && int32_t(millis()-restartAt) >= 0) ESP.restart();
+  if (restartQueued || networkSetupActive() || networkTestActive()) {
+    if (online) {
+      permissions.serviceLogin(false);
+      server.stop();
+      online = false;
+    }
+    yield();
+    return;
+  }
+#if RIDEN_BAUD && !RIDEN_FIXTURE
+  if (poller.readyForHandoff(millis()) && memoryReader.readyForHandoff())
+#endif
+#endif
   riden::otaHandle();
 #if RIDEN_SIM || RIDEN_BAUD
   // A failed memory read owns RX until late bytes have been drained.
@@ -400,12 +438,11 @@ void loop() {
     {
 #ifdef ARDUINO
       const uint32_t started = millis(), before = httpRequests;
-#endif
-#ifdef ARDUINO
       permissions.serviceLogin(true);
 #endif
       server.handleClient();
 #ifdef ARDUINO
+      riden::webOtaHandle();
       const uint32_t duration = millis() - started;
       if (duration > httpMaxMs) httpMaxMs = duration;
       if (httpGuard.stalled(millis(), before != httpRequests, server.getServer().hasClientData())) {
