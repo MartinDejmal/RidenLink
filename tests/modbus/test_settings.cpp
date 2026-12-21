@@ -12,6 +12,8 @@ class Device : public Transport {
 public:
     uint16_t words[980]{};
     unsigned writes = 0, loseAt = 0;
+    bool silentAfterSave = false;
+    uint16_t savedBrightness = 2;
     Device() {
         words[0] = 60062; words[1] = 1; words[3] = 142;
         words[512] = 0x1234; words[513] = 8; words[515] = 0x7001;
@@ -35,6 +37,7 @@ public:
             assert(words[525] == 0);
             ++writes;
             words[first] = value;
+            if (first == 889 && value == 0x5A11) savedBrightness = words[661];
             if (first >= 922 && first <= 925) words[538 + first - 922] = value;
             if (writes == loseAt) { length = 0; return true; }
             memcpy(frame, bytes, 8);
@@ -42,6 +45,7 @@ public:
             return true;
         }
         assert(bytes[1] == 3 && allowedRead(first, value));
+        if (silentAfterSave && words[889] == 0x5A11) { length = 0; return true; }
         length = 5 + 2 * value;
         frame[0] = 1; frame[1] = 3; frame[2] = uint8_t(2 * value);
         for (uint16_t i = 0; i < value; ++i) {
@@ -58,7 +62,39 @@ private:
     size_t length = 0, offset = 0;
 };
 }
+// Model the two FC06 commands separately. Losing an ACK after the display
+// group was persisted is different from losing it after only the RAM edit.
+static void disconnectedPanel(unsigned missingAck, bool silentAfterSave) {
+    Device device;
+    device.words[661] = 2;
+    device.loseAt = missingAck;
+    device.silentAfterSave = silentAfterSave;
+    MemoryReader reader(device, now, wait);
+    WriteSession session(device, now, wait);
+    Snapshot identity{};
+    PanelSettings previous{};
+    assert(session.read(identity));
+    assert(reader.readPanelSettings(identity, previous) == Error::None);
+    PanelSettings desired = previous;
+    desired.brightness = 3;
+    const uint32_t start = ms;
+    assert(reader.writePanelSettings(identity, previous, desired) == WriteOutcome::Unknown);
+    assert(ms - start < 2000 && reader.readyForHandoff());
+    const unsigned writes = missingAck == 1 ? 1u : 2u;
+    assert(device.writes == writes && device.words[661] == 3);
+    device.silentAfterSave = false;
+    device.words[661] = device.savedBrightness;
+    PanelSettings restored{};
+    assert(session.read(identity) && !identity.outputEnabled);
+    assert(reader.readPanelSettings(identity, restored) == Error::None);
+    assert(restored.brightness == (missingAck == 1 ? 2 : 3));
+    assert(device.writes == writes);
+}
+
 int main() {
+    disconnectedPanel(1, false);
+    disconnectedPanel(2, false);
+    disconnectedPanel(0, true);
     Device device;
     MemoryReader reader(device, now, wait);
     WriteSession session(device, now, wait);
