@@ -1,6 +1,6 @@
 # Společné měřicí pracoviště RidenLink a OwonLink
 
-**Odloženo 21. 12. 2026.** Číslo 0.9.0 je pracovní označení původního návrhu. Termín ani zařazení do vydání nejsou závazné. Přednost má samostatný návrh instalátoru firmwaru v desktopu. [Přehled vydání](ROADMAP.md)
+**Zařazeno do plánu 0.10.0, vývoj pozastaven.** Původní označení 0.9.0 nyní patří laboratorním protokolům. Název souboru zachovává existující odkazy. [Etapy](ETAPY.md) · [Přehled vydání](ROADMAP.md)
 
 ## Co má uživatel získat
 

@@ -1,6 +1,6 @@
 # Verze RidenLinku a přejímka
 
-Stav k 21. 12. 2026. Vazby mezi částmi systému popisuje [plán E0–E8](PLAN.md). Čísla verzí určují funkční cíle. Vývoj desktopu, rozhraní a lokálních profilů může pokračovat souběžně s validací příkazů.
+Stabilní firmware 0.8.0. [Podrobný plán etap a podmínky přejímky](ETAPY.md) navazují na [původní plán E0–E8](PLAN.md). Implementace dalších etap je pozastavená.
 
 | Verze | Cíl a výsledek | Co ještě ověřit |
 | --- | --- | --- |
@@ -9,8 +9,14 @@ Stav k 21. 12. 2026. Vazby mezi částmi systému popisuje [plán E0–E8](PLAN.
 | 0.6.0 | [ESP a správa klíčů](ACCESS.md), nastavení U/I při OFF a samostatné ON/OFF. | Stabilní vydání. Přejímka rc5 a omezení níže. |
 | 0.7.0 | [RC2](PLAN-070.md) prošla hodinovým souběhem, čtením M0–M9 a použitím profilů přes web včetně tří cyklů ON/OFF v CV a CC. | Stabilní vydání. Ověřeny předvolby na panelu, balíčky x64 a OTA při OFF. [Příručka](RidenLink-0.7.0-cs.pdf). |
 | 0.8.0 | [Stabilní vydání](PLAN-080.md) · Webová aktualizace, správa sítě a oddělené instalační údaje. [Instalace a obnova](INSTALL-080.md). | První instalace a [ověření AP](https://github.com/MartinDejmal/RidenLink/issues/1) na samostatném ESP, změna sítě a návrat při neúspěchu. |
-| 0.9.0 (pracovní označení) | [Společné měřicí pracoviště s OwonLinkem](PLAN-090.md) je odloženo. Desktop s CSV a osm čtecích funkcí MCP už existují. | Po obnovení ověřit oba přístroje, nasazené MCP, výpadky a balíčky na cílových systémech. |
-| 1.0.0 | Stabilní vydání | Nejméně 24 hodin nepřetržitého provozu kandidáta, souběh klientů, výpadky, ruční obsluha, obnova, ochrany, automatické sestavení a dokumentace. |
+| [0.8.1](ETAPY.md#v081) | První instalace z desktopu | Alpha ve [vývojové větvi](https://github.com/MartinDejmal/RidenLink/blob/c33967a/desktop/README.md). Zbývá čisté ESP a AP. |
+| [0.8.2](ETAPY.md#v082) | Vyhledání přístroje a čas | mDNS, čas bez internetu a hodiny RD6006. |
+| [0.8.3](ETAPY.md#v083) | Nastavení přístroje, paměti a ochrany | Paměti M1–M9, OVP/OCP a případně OPP. |
+| [0.8.4](ETAPY.md#v084) | Rychlost měření a diagnostika | Frekvence platných vzorků, stabilita a souběh. |
+| [0.9.0](ETAPY.md#v090) | Laboratorní protokoly | SCPI a Modbus TCP pro čtení, VXI-11 volitelně. |
+| [0.9.1](ETAPY.md#v091) | Modelové profily RD60xx | Měřítka a ověření jednotlivých modelů. |
+| [0.10.0](ETAPY.md#v0100) | Společné pracoviště RidenLink a OwonLink | [Podrobný plán pracoviště](PLAN-090.md), dříve 0.9.0. |
+| [1.0.0](ETAPY.md#v100) | Stabilní vydání a přejímka | Nejméně 24 hodin souběhu, obnova, balíčky a dokumentace. |
 
 ## Stabilní 0.6.0 · 21. 12. 2026
 

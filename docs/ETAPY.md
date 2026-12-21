@@ -1,0 +1,122 @@
+# RidenLink od instalátoru po 1.0
+
+Stabilní firmware je 0.8.0. Vývoj Desktopu 0.8.1 je pozastavený před fyzickým testem. Další čísla určují pořadí plánovaných cílů bez závazných termínů. Každou etapu uzavře protokol s verzí sestavení, prostředím, výsledkem a otevřenými body.
+
+ESP zůstává jediným klientem Modbus RTU. Web a API fungují samostatně. Anonymní přístup smí číst. Zápisy procházejí společnou kontrolou oprávnění, aktuálního stavu a výsledku. Po nejasném výsledku se nejprve čte stav. Žádné automatické opakování zápisu ani zapnutí po obnovení spojení.
+
+[Stav vydání a historie měření](ROADMAP.md) · [Instalátor 0.8.1 alpha](https://github.com/MartinDejmal/RidenLink/blob/c33967a/docs/DESKTOP-INSTALLER.md) · [Fyzický test AP](https://github.com/MartinDejmal/RidenLink/issues/1)
+
+<a id="v081"></a>
+
+## 0.8.1 · První instalace z desktopu
+
+Desktop je ve verzi alpha. Instalátor používá vydaný firmware 0.8.0.
+
+Na izolovaném ESP8266EX se 4 MB prázdné flash ověřit ruční vstup do zavaděče, výběr USB–UART, stažení kompatibilního vydání, uložení individuálních hesel a zpětné čtení obou obrazů. Vyzkoušet také přerušené stažení, odmítnutí neprázdné flash a obnovu údajů podle MAC.
+
+**Přejímka**
+
+Po restartu ověřit QR kód, první připojení k AP, chybnou a správnou Wi-Fi, návrat po nedostupné síti, přihlášení a následnou OTA se zachováním údajů. Zápis a první start hodnotit odděleně. Zbývá náhradní modul a ověření aplikace na cílových systémech.
+
+<a id="v082"></a>
+
+## 0.8.2 · Vyhledání přístroje a čas
+
+Uživatel najde zdroj v desktopu i bez znalosti IP adresy.
+
+Na ESP navázat na mDNS používané ArduinoOTA. Zveřejnit _http._tcp a _ridenlink._tcp s modelem, verzí API a funkcemi. V desktopu zachovat ruční IP, rozlišit shodná jména a ověřit identitu přes API. Přidat volitelný NTP server, časové pásmo a synchronizaci z PC. U časových značek rozlišit UTC, dobu od startu a neověřený čas.
+
+**Přejímka**
+
+Prověřit změnu DHCP, dva přístroje, síť bez multicastu, výpadek NTP a přechod letního času. Délku měření dál počítat z monotónních hodin. Zápis hodin RD6006 povolit až po ověření registrů UniSoftu a zpětném přečtení na panelu.
+
+<a id="v083"></a>
+
+## 0.8.3 · Nastavení přístroje, paměti a ochrany
+
+Zpřístupnit ověřené funkce panelu přes společné API pro web a desktop.
+
+Nejprve ověřit registry jasu, zvuku, jazyka a loga. Potom přidat JSON zálohu, porovnání, kopírování a obnovu M1–M9. M0 ponechat jako aktuální stav. Samostatně ověřit OVP a OCP, OPP jen při doložené podpoře. Před vyvoláním paměti prověřit, zda nemůže spustit výstup. Kalibraci nezapisovat, změnu automatického zapnutí ponechat mimo běžné profily.
+
+**Přejímka**
+
+Při OFF zálohovat původní hodnoty, změnit jednu položku, ověřit panel i API, obnovit a porovnat všechny paměti. Testovat i nepovolený zápis, zásah na panelu, částečný přenos a nejasný výsledek. Změnu prahu a skutečné vybavení ochrany evidovat zvlášť. Nezabudovat limity konkrétního adaptéru.
+
+<a id="v084"></a>
+
+## 0.8.4 · Rychlost měření a diagnostika
+
+Změřit dosažitelnou frekvenci úplných platných vzorků na současných 115200 Bd.
+
+Oddělit rychlou skupinu U/I/P a CV/CC od nastavení, teplot, ochran a pamětí. Experimentální cíle jsou 5–10 Hz pro výstup, 2 Hz pro nastavení a 1 Hz pro pomalé veličiny. Před řízením vyžádat čerstvé ochrany. U každé skupiny evidovat čas a platnost. Přidat statistiky klientů, fronty, timeoutů, chyb UART, volné paměti a největšího volného bloku.
+
+**Přejímka**
+
+Srovnat výchozí a nový režim při OFF, CV a CC se stejnou zátěží klientů. Po dobu alespoň hodiny sledovat mezery, latenci p95, přesnost integrace Wh/Ah a odezvu ovládání. Při nestabilitě snížit frekvenci. Změnu baudrate řešit až podle výsledků.
+
+<a id="v090"></a>
+
+## 0.9.0 · Laboratorní protokoly
+
+Připojit nástroje třetích stran bez dalšího klienta na UART.
+
+Začít volitelným čtecím SCPI na TCP 5025. Pokrýt *IDN?, MEAS:VOLT?, MEAS:CURR?, MEAS:POW?, VOLT?, CURR?, OUTP?, OUTP:MODE? a frontu chyb. Poté přidat čtecí Modbus TCP na 502 s výslovným seznamem registrů, jednotek a měřítek. Obě služby mají používat poslední platná data a hlásit jejich zastarání. Omezit počet klientů a délku příkazů. VXI-11 posoudit až po změření rezerv ESP.
+
+**Přejímka**
+
+Ověřit PyVISA přes SOCKET, druhého klienta Modbus TCP, neúplné rámce, dlouhá spojení a souběh s HTTP, desktopem a MCP. Odmítnuté zápisy nesmějí změnit stav zdroje. Před vydáním ověřit profil instalátoru pro novou řadu, protože alpha připouští pouze 0.8.x. Síťové zápisy vyžadují zvláštní návrh ověření identity a stejných kontrol jako REST.
+
+<a id="v091"></a>
+
+## 0.9.1 · Modelové profily RD60xx
+
+Oddělit vlastnosti modelu od přenosu a společného API.
+
+Popsat identifikaci modelu, variantu firmwaru, mapu registrů, přesnost, proudové rozsahy, podporované ochrany a oprávnění jednotlivých operací. RD6006 s UniSoftem ponechat jako referenci. Kandidáty jsou RD6012, RD6018, RD6024, RD6030 a varianty P podle dostupnosti podkladů.
+
+**Přejímka**
+
+Pro každý profil porovnat referenční rámce s displejem včetně krajních hodnot a přepnutí rozsahu. Zveřejnit matici ověřených kombinací. Neznámé zařízení omezit na identifikaci, neověřené profily nejvýše na experimentální čtení. Zápisy povolovat podle fyzických testů konkrétní kombinace.
+
+<a id="v0100"></a>
+
+## 0.10.0 · Společné pracoviště RidenLink a OwonLink
+
+Přesun původního plánu 0.9.0. Desktop zobrazí RD6006 a OWON XDM2041 vedle sebe.
+
+Přidat adaptéry obou API, společný model veličin, rozložení panelů, grafy, statistiky a záznamy s poznámkami. Párovat pouze srovnatelné hodnoty s uvedením časového rozdílu. Zachovat samostatný chod ESP a čtecí MCP na nezávislém serveru. Sekvence zatím jen simulovat.
+
+**Přejímka**
+
+Porovnat údaje s oběma panely, odpojit jednotlivé přístroje a ověřit pokračování druhého záznamu. Po otevření relace a exportu CSV musí zůstat původní časy, mezery i změny nastavení. Ověřit klienty na Windows, Linuxu a macOS.
+
+<a id="v100"></a>
+
+## 1.0.0 · Stabilní vydání a přejímka
+
+Vydat doloženou kombinaci firmwaru, webu, desktopu, API a MCP.
+
+Zmrazit veřejná rozhraní a matici kompatibility. Ověřit čistou instalaci, aktualizaci z podporovaných verzí, uchování nastavení a servisní obnovu. Připravit automatizované sestavení, kontrolu artefaktů, distribuční balíčky, aktualizovanou PDF příručku a přehled známých omezení.
+
+**Přejímka**
+
+Alespoň 24 hodin nepřetržitého souběhu na kandidátovi. Samostatně ověřit výpadky Wi-Fi a UART, návrat klientů, ruční obsluhu, ochrany a neúplné aktualizace. Zapsat mezery, restarty, chyby a konečný stav. Nevydávat při nevysvětlené změně výstupu, ztrátě přístupů nebo neověřené obnově.
+
+## Návaznosti a podklady
+
+- [Společné pracoviště 0.10.0](PLAN-090.md) zachovává původní rozdělení práce a návrh ověření. Název souboru zůstal kvůli existujícím odkazům.
+- Inspirací pro síťové protokoly a další modely je [riden-dongle](https://github.com/morgendagen/riden-dongle/tree/1ebbc768e0303b2bde5258b3f47f7cde4a374b1c). Jeho výkon a pokrytí modelů nelze přenést na naši sestavu bez měření. Referencí zůstává [vlastní mapa registrů](../firmware/lib/RidenModbus/README.md).
+- [Řízení zdroje](API.md) a [oprávnění](ACCESS.md) platí i při rozšíření počtu klientů.
+
+## Distribuce firmwaru · posouzení rizika
+
+Podpisy zůstávají součástí 0.8.0. Současný ESP kontroluje autenticitu aktualizace, publikační nástroje porovnávají oba obrazy a Desktop 0.8.1 ověřuje tovární soubor proti podepsanému OTA. Změna formátu by zasáhla již instalovaná zařízení i nové instalace. Doporučené zjednodušení je automatizovat vydání jedním příkazem a oddělit podepisování vydavatelem od běžného ověření veřejným klíčem. Změna důvěryhodnosti firmwaru není součástí schváleného plánu.
+
+| Oblast | Dopad změny |
+| --- | --- |
+| [Sestavení](../tools/build.py) a [balení](../tools/package_firmware.py) | Formát obrazu, podpisová metadata manifestu, kontrola shody factory a OTA, testy vydání. |
+| [Webová OTA](../firmware/src/WebOta.cpp) a [servisní OTA](../firmware/src/OtaService.cpp) | Obě cesty používají ověřování v ESP. Nepodepsaný OTA soubor současná instalace nepřijme. Ověření cílové konfigurace je další samostatná kontrola. |
+| [Nasazení](../tools/deploy.py) a [desktop](https://github.com/MartinDejmal/RidenLink/blob/c33967a/desktop/releases.cjs) | Starší klienti očekávají stávající formát. Prověřit výběr vydání, offline mezipaměť, odmítnutí poškozeného obrazu a návrat na ověřenou verzi. |
+| Provoz a podpora | Přihlášení správce ověřuje uživatele. Podpis ověřuje vydavatele obrazu. Kontrolní součet ze stejného zdroje sám původ nedokládá. |
+
+Viz [instalace a obnova](INSTALL-080.md) a [dokumentace OTA ESP8266](https://arduino-esp8266.readthedocs.io/en/3.1.2/ota_updates/readme.html).
