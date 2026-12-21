@@ -1,3 +1,14 @@
+let clockLoaded=false;
+function displayClock(data,fill){
+  const source={pc:'počítač',ntp:'NTP',uptime:'bez synchronizace'}[data.source]||'—';
+  const state={disabled:'vypnuto',waiting:'čeká na odpověď',synchronized:'synchronizováno',stale:'zastaralý údaj'}[data.ntpStatus]||'—';
+  setText('clockStatus',(data.local?.replace('T',' ')||'Čas není znám')+' · '+source+' · NTP '+state);
+  if(fill){
+    $('clockHost').value=data.ntpServer||'';
+    $('clockZone').value=data.timeZone;
+    clockLoaded=true;
+  }
+}
 let settingsBusy=false, pollBusy=false, settingsReadBusy=false, networkLoaded=false;
 let settingsSystem=null, settingsLastRead=0, settingsScanBusy=false, releaseCheckBusy=false;
 function browserAdmin(){return typeof window!=='undefined'&&!window.ridenDesktop&&session?.can_manage===true&&typeof session.csrf==='string'&&session.csrf.length>0;}
@@ -56,8 +67,9 @@ function refreshSettingsControls(){
   const admin=browserAdmin(), desktop=!!window.ridenDesktop;
   $('settingsAdmin').hidden=!admin&&!settingsBusy; $('settingsAdminHint').hidden=desktop||admin||settingsBusy;
   $('settingsDesktop').hidden=!desktop;
-  if(!admin&&!settingsBusy){networkLoaded=false;$('networkPassword').value='';}
+  if(!admin&&!settingsBusy){clockLoaded=false;networkLoaded=false;$('networkPassword').value='';}
   const ready=admin&&!settingsBusy&&!settingsScanBusy&&!authBusy&&!controlBusy&&!paused&&safeDeviceStatus()&&typeof settingsSystem?.boot_id==='string';
+  $('clockFields').disabled=!ready||!clockLoaded;
   $('networkFields').disabled=!ready||!networkLoaded;
   setText('networkSafety',ready?'Výstup a měření jsou v bezpečném stavu.':'Změny a vyhledávání vyžadují čerstvé reálné měření OFF · 0 V / 0 A / 0 W a neaktivní ochrany.');
   $('otaFile').disabled=settingsBusy;
@@ -68,6 +80,9 @@ function refreshSettingsControls(){
   $('settingsClose').disabled=settingsBusy;
 }
 function clearDeviceSettings(){
+  clockLoaded=false;
+  setText('clockStatus','Čekám na údaje o čase.');
+  setText('clockMessage','Změna se týká pouze ESP. Čas z počítače platí do restartu nebo další synchronizace.');
   settingsSystem=null;settingsLastRead=0;networkLoaded=false;
   for(const id of ['Version','Hostname','Ip','Mac','Ota'])setText('settings'+id,'—');
   $('networkPassword').value='';$('networkSsid').value='';$('networkHostname').value='';
@@ -90,6 +105,13 @@ async function refreshDeviceSettings(){
     if(epoch!==connectionEpoch||settingsBusy||!$('settingsDialog').open)return;
     if(system.local_demo||currentStatus?.local_demo){clearDeviceSettings();setText('settingsStatus','Místní demo bez připojení k ESP.');return;}
     displaySettingsSystem(system);
+    if(browserAdmin()){
+      try{
+        const data=await requestJson('/api/v1/clock');
+        if(epoch!==connectionEpoch||settingsBusy||!browserAdmin()||!$('settingsDialog').open)return;
+        displayClock(data,!clockLoaded);
+      }catch(_){clockLoaded=false;setText('clockStatus','Čas ESP není dostupný.');}
+    }
     if(browserAdmin()&&!networkLoaded){
       try{
         const data=await requestJson('/api/v1/network');
@@ -180,6 +202,17 @@ function setupDeviceSettings(){
   $('settingsDialog').addEventListener('cancel',event=>{if(settingsBusy)event.preventDefault();});
   $('settingsDialog').addEventListener('close',()=>{$('networkPassword').value='';$('otaFile').value='';$('otaProgress').hidden=true;setText('otaTarget','—');});
   $('settingsLogin').addEventListener('click',()=>{$('settingsDialog').close();$('authOpen').click();});
+  for(const id of ['clockSave','clockSync'])$(id).addEventListener('click',async()=>{
+    if(!clockLoaded||!browserAdmin()||!safeDeviceStatus()||paused)return;
+    await exclusiveSettings(async()=>{
+      await freshDeviceForMaintenance();
+      const sync=id==='clockSync';
+      const body=sync?{utc:Math.floor(Date.now()/1000)}:{ntpServer:$('clockHost').value.trim(),timeZone:$('clockZone').value};
+      const data=await apiMutation('/api/v1/clock','POST',body);
+      displayClock(data,!sync);
+      setText('clockMessage',sync?'ESP převzalo čas z počítače.':'Nastavení hodin ESP uloženo.');
+    },'clockMessage');
+  });
   $('networkForm').addEventListener('submit',async event=>{
     event.preventDefault();
     const data={ssid:$('networkSsid').value,password:$('networkPassword').value,hostname:$('networkHostname').value};

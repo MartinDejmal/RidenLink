@@ -1,4 +1,4 @@
-# RidenLink Desktop 0.8.1 alpha
+# RidenLink Desktop 0.8.2 alpha
 
 [Uživatelská příručka 0.8.0](../docs/RidenLink-0.8.0-cs.pdf) · Distribuční archivy pro Windows a Linux x64. Pro macOS je dostupné sestavení ze zdrojů. Electron zobrazuje tentýž web sestavený přes `web/bundle.cjs` jako firmware a předává pevně povolené požadavky API přímo do ESP v místní síti. Raspberry Pi ani MCP nejsou k provozu potřeba.
 
@@ -8,7 +8,7 @@ Novinkou verze 0.8.1 alpha je [průvodce první instalací firmwaru](../docs/DES
 
 1. Rozbalte celý distribuční archiv do místní složky. Windows spouští `ridenlink.exe`, Linux `./ridenlink`, macOS aplikaci `RidenLink Desktop.app`.
 2. Po prvním spuštění je zapnuté offline demo, které je na displeji označené „MÍSTNÍ DEMO“ a nekomunikuje s žádným přístrojem.
-3. Klikněte na **Připojení** nebo otevřete **RidenLink → Připojení…**. Zadejte aktuální privátní IPv4 adresu ESP, volitelný API klíč a vypněte offline demo. Port HTTP je 80. V diagnostice lze zapnout **Vždy nahoře**.
+3. Klikněte na **Připojení** nebo otevřete **RidenLink → Připojení…**. Tlačítkem **Vyhledat přístroje v síti** vyhledejte ESP s firmwarem podporujícím službu mDNS RidenLink. Přístroj vyberte podle názvu, IP a MAC adresy, případně zadejte privátní IPv4 adresu ručně. Zadejte volitelný API klíč, vypněte offline demo a uložte připojení. Port HTTP je 80. V diagnostice lze zapnout **Vždy nahoře**.
 4. Adresa, režim demo, poloha a připnutí okna jsou uložené v aplikačních datech uživatele. API klíč je uložený pomocí Electron safeStorage, při nedostupnosti bezpečného úložiště zůstává pouze v paměti. Změna adresy zruší vazbu dřívějšího klíče, volba zapomenutí klíče zruší jeho uložení. Prázdný klíč umožňuje anonymní čtení.
 
 Položka **RidenLink → Otevřít web přístroje** otevře systémový prohlížeč na uložené IP adrese ESP, kde je dostupná správa přístroje. V místním demu je tato akce nedostupná. V prohlížeči se přihlaste přímo na ESP. **Nápověda → Vydání a aktualizace Desktopu** otevře oficiální seznam vydání na GitHubu, odkud můžete ručně stáhnout novou verzi Desktopu.
@@ -30,6 +30,8 @@ Zaznamenávají se dostupné platné vzorky z pravidelného čtení panelu přib
 Renderer načítá pouze lokálně zabalený web prostřednictvím `riden://panel/`; vlastní síťové spojení zakládá hlavní proces. Povolené jsou pouze přesné cesty `/api/v1/status`, `/system`, `/measurement`, `/protection`, `/history`, `/statistics`, `/auth/session`, `/capabilities`, `/memories` a `/memories/0` až `/memories/9` pod `/api/v1/`, vždy metodou GET. Příkazy U/I a výstupu jsou dostupné přes omezené IPC a předávány pouze metodou PUT na `/setpoint` nebo `/output`. Klíč se posílá pouze na zadanou IP v hlavičce Bearer. Adresa musí být privátní IPv4 z RFC 1918 nebo `127.0.0.1`; URL, porty, DNS názvy a přesměrování nejsou podporovány. Příchozí JSON má omezenou velikost a požadavek časový limit. Renderer má aktivní Chromium sandbox, izolovaný kontext, zakázaný Node.js, navigaci a nová okna. CSP povoluje pouze hash lokálního JS, lokální CSS a relativní API. Nativní menu otevírá dialog pro diskový záznam. Nativní dialogy importu a exportu knihovny otevírá hlavní proces přes omezené IPC. Renderer nedostane cestu k souboru. Uživatelský webový CSV export je omezený na lokálně vytvořené CSV blob soubory.
 
 HTTP přenos klíče k ESP není šifrovaný. Aplikaci používejte v důvěryhodné lokální síti.
+
+Vyhledání používá mDNS službu `_ridenlink._tcp.local` na portu 80. Hlavní proces nezávisle ověří každý oznámený přístroj anonymním GET `/api/v1/system`. Porovná adresu, název a verzi s oznámením a zobrazí MAC adresu z API. Toto je kontrola konzistence údajů v místní síti. Výběr výsledku vyplní formulář, připojení se změní až po uložení. Pokud se multicast nepřenáší nebo přístroj službu nezveřejňuje, je možné připojení zadat ručně. Skutečná funkce multicastu a změna DHCP čekají na ověření.
 
 ## Sestavení a ověření
 

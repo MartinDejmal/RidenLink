@@ -291,3 +291,42 @@ void networkHandle() {
     WiFi.reconnect();
   }
 }
+
+// Store preferences on the existing network volume without changing its layout.
+// Never persist running time or write on a periodic NTP synchronization.
+namespace {
+struct ClockPrefs {
+  char server[128];
+  char zone[24];
+  uint32_t checksum;
+};
+bool readClockPrefs(const char* path, ClockPrefs& prefs) {
+  if (!storageReady) return false;
+  File file = networkFS.open(path, "r");
+  return file && file.size() == sizeof(prefs) &&
+      file.read(reinterpret_cast<uint8_t*>(&prefs), sizeof(prefs)) == sizeof(prefs) &&
+      !prefs.server[127] && !prefs.zone[23] &&
+      prefs.checksum == riden::networkChecksum(&prefs, offsetof(ClockPrefs, checksum));
+}
+}
+bool loadClockConfig(String& server, String& zone) {
+  ClockPrefs prefs{};
+  if (!readClockPrefs("/clock", prefs)) return false;
+  server = prefs.server;
+  zone = prefs.zone;
+  return true;
+}
+bool storeClockConfig(const String& server, const String& zone) {
+  ClockPrefs prefs{}, check{};
+  if (!storageReady || server.length() >= sizeof(prefs.server) || zone.length() >= sizeof(prefs.zone)) return false;
+  strcpy(prefs.server, server.c_str());
+  strcpy(prefs.zone, zone.c_str());
+  prefs.checksum = riden::networkChecksum(&prefs, offsetof(ClockPrefs, checksum));
+  if (readClockPrefs("/clock", check) && !memcmp(&prefs, &check, sizeof(prefs))) return true;
+  File file = networkFS.open("/clock-tmp", "w");
+  if (!file) return false;
+  const bool written = file.write(reinterpret_cast<const uint8_t*>(&prefs), sizeof(prefs)) == sizeof(prefs);
+  file.close();
+  return written && readClockPrefs("/clock-tmp", check) && !memcmp(&prefs, &check, sizeof(prefs)) &&
+         networkFS.rename("/clock-tmp", "/clock");
+}

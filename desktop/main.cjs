@@ -9,6 +9,7 @@ const { getJson, API_PATHS, ApiError, putCommand, commandPath, deviceBrowserUrl 
 const { Demo } = require('./demo.cjs');
 const { Recording } = require('./recording.cjs');
 const { loadProfiles, saveProfiles, importProfiles, exportProfiles } = require('./profiles.cjs');
+const { discoverDevices } = require('./discovery.cjs');
 
 const scheme = 'riden';
 const home = 'riden://panel/';
@@ -18,6 +19,7 @@ let win, settings, html, policy;
 let apiKey = '', generation = 0, lastStatus = null, commandPending = false;
 let demo = new Demo();
 let recording = null;
+let discovery = null;
 const inFlight = new Set();
 
 protocol.registerSchemesAsPrivileged([
@@ -131,6 +133,11 @@ function showOpenError(error) {
 function register() {
   const handlers = {
     get: () => publicSettings(settings, apiKey),
+    discover: (...args) => {
+      if (args.length) throw new Error('Nepovolené argumenty.');
+      if (!discovery) discovery = discoverDevices().finally(() => { discovery = null; });
+      return discovery;
+    },
     openBrowser: (...args) => {
       if (args.length) throw new Error('Nepovolené argumenty.');
       return openDeviceBrowser();

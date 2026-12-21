@@ -11,7 +11,12 @@ function bundledPackages() {
     legalComments: 'inline', metafile: true,
   });
   const directories = new Set();
-  for (const output of Object.values(metafile.outputs)) {
+  const discovery = buildSync({
+    absWorkingDir: __dirname, entryPoints: ['discovery.cjs'], bundle: true,
+    format: 'cjs', platform: 'node', external: ['./network.cjs'], write: false,
+    legalComments: 'inline', metafile: true,
+  });
+  for (const output of [...Object.values(metafile.outputs), ...Object.values(discovery.metafile.outputs)]) {
     for (const [file, input] of Object.entries(output.inputs)) {
       if (!input.bytesInOutput) continue;
       const parts = file.split('/');
@@ -47,5 +52,5 @@ function packageNotices(directory) {
 
 module.exports = function thirdPartyNotices() {
   const notices = bundledPackages().map(packageNotices);
-  return ['Third-party notices for the RidenLink Desktop installer bundle', ...notices].join('\n\n') + '\n';
+  return ['Third-party notices for RidenLink Desktop', ...notices].join('\n\n') + '\n';
 };

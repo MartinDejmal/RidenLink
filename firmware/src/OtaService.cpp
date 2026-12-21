@@ -2,6 +2,8 @@
 #include "riden_config.h"
 
 #include <ArduinoOTA.h>
+#include <ESP8266mDNS.h>
+#include "riden_build.h"
 #include <BearSSLHelpers.h>
 #include <ESP8266WiFi.h>
 #include <Updater.h>
@@ -79,6 +81,14 @@ void otaHandle() {
 
     if (!listening) {
         ArduinoOTA.begin();
+        // ArduinoOTA owns begin/update/end, including rebinds after DHCP changes.
+        if (MDNS.isRunning()) {
+            MDNS.addService("http", "tcp", 80);
+            MDNS.addService("ridenlink", "tcp", 80);
+            MDNS.addServiceTxt("ridenlink", "tcp", "api", "1");
+            MDNS.addServiceTxt("ridenlink", "tcp", "model", "RD6006");
+            MDNS.addServiceTxt("ridenlink", "tcp", "version", RIDEN_VERSION);
+        }
         listenerAddress = address;
         listening = true;
     }

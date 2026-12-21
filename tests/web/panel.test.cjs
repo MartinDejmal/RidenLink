@@ -333,3 +333,34 @@ test('reboot confirmation waits for changed boot with current valid and safe UAR
   await p.run('verifyDeviceRestart("before","0.8.0")');
   assert.equal(calls,4);assert.match(p.elements.get('maintenanceResult').textContent,/Restart ověřen/);
 });
+
+test('clock edits require fresh OFF, browser admin and successful configuration read',async()=>{
+  const p=panel(), now=Date.now();
+  p.context.window={};
+  p.elements.get('settingsDialog').open=true;
+  const real={...sample,source:'uart',measurement:{...sample.measurement,output:false,voltage_v:0,current_a:0,power_w:0}};
+  p.run('setupDeviceSettings();settingsSystem={boot_id:"a"};renderSession({identity:"admin",can_manage:true,csrf:"fixture"})');
+  invoke(p,real,now);
+  assert.equal(p.elements.get('clockFields').disabled,true);
+  p.run('displayClock({ntpServer:"time.example",timeZone:"Europe/Prague",source:"uptime",ntpStatus:"waiting"},true);refreshSettingsControls()');
+  assert.equal(p.elements.get('clockFields').disabled,false);
+  p.elements.get('clockHost').value='changed.example';
+  p.run('displayClock({ntpServer:"time.example",ntpStatus:"stale"},false)');
+  assert.equal(p.elements.get('clockHost').value,'changed.example');
+  assert.match(p.elements.get('clockStatus').textContent,/zastaralý/);
+  const calls=[];
+  p.context.capture=(path,method,body)=>{calls.push({path,method,...body});return {source:'pc',ntpStatus:'disabled'};};
+  p.run('freshDeviceForMaintenance=async()=>({});apiMutation=capture');
+  await p.elements.get('clockSync').listeners.click();
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].path,'/api/v1/clock');
+  assert.equal(calls[0].method,'POST');
+  assert.ok(Math.abs(calls[0].utc-Date.now()/1000)<2);
+  invoke(p,real,now-3100);
+  assert.equal(p.elements.get('clockFields').disabled,true);
+  await p.elements.get('clockSync').listeners.click();
+  p.run('renderSession(null)');
+  invoke(p,real,now);
+  assert.equal(p.elements.get('clockFields').disabled,true);
+  assert.equal(calls.length,1);
+});

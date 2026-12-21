@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { build } from 'esbuild';
 const require = createRequire(import.meta.url);
 
 const source = path.dirname(fileURLToPath(import.meta.url));
@@ -16,6 +17,8 @@ try {
   await mkdir(path.join(dir, 'web'));
   await writeFile(path.join(dir, 'web/index.html'), require('../web/bundle.cjs').renderWeb(), 'utf8');
   await writeFile(path.join(dir, 'wizard.js'), await require('./bundle-installer.cjs')());
+  await build({ absWorkingDir: source, entryPoints: ['discovery.cjs'], outfile: path.join(dir, 'discovery.cjs'),
+    bundle: true, platform: 'node', format: 'cjs', external: ['./network.cjs'], legalComments: 'inline' });
   const { name, version, main, productName, description } = pkg;
   await writeFile(path.join(dir, 'package.json'), JSON.stringify({ name, version, main, productName, description }));
   const platform = process.argv[2] || process.platform;

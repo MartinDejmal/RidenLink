@@ -9,6 +9,7 @@
 #include "riden_web.h"
 #ifdef ARDUINO
 #include "Access.h"
+#include "ClockService.h"
 #include "WebOta.h"
 #include "Installation.h"
 #include <RidenWriteSession.h>
@@ -342,6 +343,7 @@ void setup() {
 #endif
   networkBegin();
 #ifdef ARDUINO
+  riden::clockBegin();
   permissions.setHostname(networkHostname());
   permissions.begin(RIDEN_ADMIN_PASSWORD);
   server.addHook([](const String&, const String&, WiFiClient*, ESP8266WebServer::ContentTypeFunction) {
@@ -402,6 +404,7 @@ void loop() {
   if (freeHeap < minHeap) minHeap = freeHeap;
   networkHandle();
 #ifdef ARDUINO
+  riden::clockTick();
   riden::webOtaHandle();
   if (restartQueued && int32_t(millis()-restartAt) >= 0) ESP.restart();
   if (restartQueued || networkSetupActive() || networkTestActive()) {

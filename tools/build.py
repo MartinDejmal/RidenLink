@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 import secrets
+import shutil
 import struct
 import subprocess
 import sys
@@ -57,15 +58,26 @@ def trailer(args):
 def prepare(args):
     if not re.fullmatch(r'[0-9A-Za-z][0-9A-Za-z._-]{0,39}', args.version):
         raise SystemExit('Invalid version')
-    key, auth = credentials()
+    release_key = getattr(args, 'release_public_key', None)
+    if release_key:
+        # A release uses the already established publisher key. Never generate
+        # or replace a missing or different one.
+        key = ser.load_pem_private_key((LOCAL / 'signing.pem').read_bytes(), password=None)
+        trusted = ser.load_pem_public_key(release_key.read_bytes())
+        if (not isinstance(key, rsa.RSAPrivateKey) or key.key_size != 2048 or
+                key.public_key().public_bytes(ser.Encoding.DER, ser.PublicFormat.SubjectPublicKeyInfo) !=
+                trusted.public_bytes(ser.Encoding.DER, ser.PublicFormat.SubjectPublicKeyInfo)):
+            raise SystemExit('Publisher key does not match the trusted desktop release key.')
+    else:
+        key, auth = credentials()
     pem = key.public_key().public_bytes(ser.Encoding.PEM, ser.PublicFormat.SubjectPublicKeyInfo).decode()
     # One static initial password per installation, independent of OTA credentials.
     initial = LOCAL / 'admin-password.txt'
-    if not initial.exists():
+    if not release_key and not initial.exists():
         with initial.open('x', encoding='ascii') as file:
             file.write(secrets.token_urlsafe(18))
-    password = initial.read_text(encoding='ascii').strip()
-    if not re.fullmatch(r'[!-~]{12,48}', password):
+    password = initial.read_text(encoding='ascii').strip() if not release_key else None
+    if not release_key and not re.fullmatch(r'[!-~]{12,48}', password):
         raise SystemExit('Invalid initial admin password')
     values = dict(PUBLIC_KEY_PEM=pem)
     header = '#pragma once\n'+''.join('#define RIDEN_%s %s\n' % (k,json.dumps(v,ensure_ascii=False)) for k,v in values.items())
@@ -96,12 +108,15 @@ def prepare(args):
 
 
 def main():
+    global FW
     p = argparse.ArgumentParser()
     p.add_argument('version')
     p.add_argument('--migrate-070', action='store_true',
                    help='Private 0.7.0 bridge only: allow legacy Wi-Fi if new volume is occupied')
     p.add_argument('--distributable', action='store_true',
                    help='Exclude installation credentials. Requires provisioned device record.')
+    p.add_argument('--release-output', type=Path, help='New isolated build output directory')
+    p.add_argument('--release-public-key', type=Path, help='Trusted publisher public key (PEM)')
     p.add_argument('--check',action='store_true',help='Compile and sign without creating release files')
     p.add_argument('--control-lab', action='store_true', help='Emulator-only control self-test, no release')
     p.add_argument('--simulator',action='store_true')
@@ -112,6 +127,11 @@ def main():
     p.add_argument('--baud',type=int,choices=(9600,19200,38400,57600,115200))
     p.add_argument('--address',type=int,choices=range(1,248),metavar='1..247')
     args = p.parse_args()
+    if bool(args.release_output) != bool(args.release_public_key) or (
+            args.release_output and (not args.distributable or args.check)):
+        p.error('Release output and public key require each other and --distributable without --check')
+    if args.release_output and args.release_output.exists():
+        p.error('Release build output must not exist')
     if args.migrate_070 and (args.distributable or args.control != 'full' or args.baud != 115200 or args.address != 1):
         p.error('--migrate-070 requires a private full UART build for 115200/001')
     if args.distributable and (args.control != 'full' or args.baud != 115200 or args.address != 1):
@@ -129,14 +149,24 @@ def main():
         args.baud, args.address = 115200, 1
     if bool(args.baud) != bool(args.address) or (args.baud and (args.bench or args.simulator)):
         p.error('Specify --baud and --address together, without --bench or --simulator')
+    if args.release_output:
+        # Use a clean project tree, separate from ordinary builds and from
+        # other release attempts. Generated headers may contain local data.
+        release_source = args.release_output.parent / 'release-firmware-source'
+        shutil.copytree(FW, release_source, ignore=shutil.ignore_patterns(
+            '.pio', 'riden_config.h', 'riden_build.h', 'riden_web.h',
+            'secrets.h', 'secrets.ini', '.env', '.env.*', '*.pem', '*.key'))
+        FW = release_source
     key = prepare(args)
     subprocess.run([sys.executable,'-m','platformio','run','-d',str(FW),'-e',env,'-j','6'],check=True)
     data = (FW / '.pio/build' / env / 'firmware.bin').read_bytes()
     if args.distributable:
-        initial = (LOCAL / 'admin-password.txt').read_text('ascii').strip()
-        service = json.loads((LOCAL / 'access.json').read_text('utf-8-sig'))['ota']
+        initial = LOCAL / 'admin-password.txt'
         setup = LOCAL / 'setup-password.txt'
-        values = [initial, service] + ([setup.read_text('ascii').strip()] if setup.exists() else [])
+        access = LOCAL / 'access.json'
+        values = [file.read_text('ascii').strip() for file in (initial, setup) if file.exists()]
+        if access.exists():
+            values.append(json.loads(access.read_text('utf-8-sig'))['ota'])
         if any(value.encode() in data for value in values if value):
             raise SystemExit('Refusing to export installation credentials')
     data += trailer(args)
@@ -144,8 +174,8 @@ def main():
         raise SystemExit('Image exceeds conservative OTA limit')
     signed = sign(data, key)
     if not args.check:
-        out = LOCAL / args.version
-        out.mkdir(exist_ok=True)
+        out = args.release_output or LOCAL / args.version
+        out.mkdir(exist_ok=not args.release_output)
         for file, payload in [('serial.bin',data),('ota.bin',signed)]:
             path = out/file
             if path.exists() and path.read_bytes()!=payload:

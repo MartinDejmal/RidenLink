@@ -236,4 +236,10 @@ async function getFirmware(cacheDir, version = 'latest') {
   }
 }
 
-module.exports = { getFirmware, listVersions };
+// The release preparation tool uses exactly the installed client's trust root
+// and verifier. Neither is configurable by the release manifest or caller.
+function releasePublicKey() {
+  return publicKey.export({ type: 'spki', format: 'pem' });
+}
+
+module.exports = { getFirmware, listVersions, compatible, releasePublicKey, verifyFirmware };

@@ -36,6 +36,29 @@ void maintenanceRoutes() {
     return riden::installationSaved() && !strcmp(networkState(), "configured") && permissions.authorizeUpload(cookie,origin,hostName,csrf,authorization);
   }, verifiedOff);
 
+  server.on("/api/v1/clock", HTTP_GET, []() {
+    noStore();
+    if (!permissions.requireAdmin(false)) return;
+    server.send(200, "application/json", riden::clockJson());
+  });
+  server.on("/api/v1/clock", HTTP_POST, []() {
+    noStore();
+    if (!permissions.requireAdmin(true)) return;
+    StaticJsonDocument<384> input;
+    if (!permissions.readObject(input)) return;
+    const auto host = input["ntpServer"].as<JsonString>();
+    const auto zone = input["timeZone"].as<JsonString>();
+    const bool sync = input.size()==1 && input["utc"].is<uint32_t>();
+    const bool config = input.size()==2 && host && zone && host.size()<128 && zone.size()<24 &&
+        strlen(host.c_str())==host.size() && strlen(zone.c_str())==zone.size();
+    if (!sync && !config) return server.send(400,"application/json","{\"error\":\"invalid_clock\"}");
+    if (!verifiedOff()) return server.send(409,"application/json","{\"error\":\"output_not_verified_off\"}");
+    if (!(sync ? riden::clockSetUtc(input["utc"].as<uint32_t>()) :
+                 riden::clockConfigure(host.c_str(), zone.c_str())))
+      return server.send(400,"application/json","{\"error\":\"clock_rejected\"}");
+    server.send(200, "application/json", riden::clockJson());
+  });
+
   server.on("/api/v1/network", HTTP_GET, []() {
     noStore();
     if (!permissions.requireAdmin(false)) return;

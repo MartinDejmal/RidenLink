@@ -76,7 +76,7 @@
 <div class="detail-grid"><div class="card summary"><div class="label">Úspěšnost komunikace</div><div class="value" id="diagSuccess">—</div></div><div class="card summary"><div class="label">Chybné pokusy</div><div class="value" id="diagFailures">—</div></div><div class="card summary"><div class="label">Pořadí vzorku</div><div class="value" id="diagSequence">—</div></div></div>
 <div class="section-title"><h2>Komunikace RD6006</h2></div><div class="card info"><dl><div><dt>Rychlost UART</dt><dd id="diagBaud">—</dd></div><div><dt>Adresa Modbus</dt><dd id="diagUnit">—</dd></div><div><dt>Cyklus · poslední</dt><dd id="diagLastCycle">—</dd></div><div><dt>Cyklus · min / max</dt><dd id="diagCycleRange">—</dd></div><div><dt>Chyby CRC</dt><dd id="diagCrc">—</dd></div><div><dt>Vypršené časové limity</dt><dd id="diagTimeouts">—</dd></div><div><dt>Poslední chyba</dt><dd id="diagError">—</dd></div><div><dt>Stáří poslední chyby</dt><dd id="diagErrorAge">—</dd></div></dl></div>
 <div class="section-title"><h2>Informace o zařízení</h2></div><div class="card info"><dl><div><dt>Firmware RidenLink</dt><dd id="diagVersion">—</dd></div><div><dt>Doba provozu</dt><dd id="diagUptime">—</dd></div><div><dt>Příčina restartu</dt><dd id="diagReset">—</dd></div><div><dt>Volná paměť ESP</dt><dd id="diagHeap">—</dd></div><div><dt>Fragmentace paměti</dt><dd id="diagFragmentation">—</dd></div><div><dt>Největší volný blok</dt><dd id="diagBlock">—</dd></div><div><dt>Signál Wi-Fi</dt><dd id="diagRssi">—</dd></div><div><dt>Opakovaná spojení Wi-Fi</dt><dd id="diagReconnects">—</dd></div><div><dt>OTA rozhraní</dt><dd id="diagOta">—</dd></div><div><dt>Model zdroje · ID</dt><dd id="diagModel">—</dd></div><div><dt>Firmware zdroje · ID</dt><dd id="diagFirmware">—</dd></div><div><dt>Verze protokolu</dt><dd id="diagProtocol">—</dd></div></dl></div>
-<section id="desktopSettings" hidden><div class="section-title"><h2>Připojení desktopu</h2></div><form class="card desktop-config" id="desktopForm"><label>Adresa ESP <input id="desktopHost" autocomplete="off" placeholder="IPv4, např. 192.168.1.25"></label><label class="desktop-wide">API klíč <input id="desktopApiKey" type="password" autocomplete="off" placeholder="Volitelné"></label><label><input id="desktopForget" type="checkbox"> Odstranit uložený klíč</label><div class="checks desktop-wide"><label><input id="desktopDemo" type="checkbox"> Offline demo</label><label><input id="desktopPin" type="checkbox"> Vždy nahoře</label></div><div class="desktop-wide"><button id="desktopSave" type="submit">Uložit připojení</button></div><p class="notice desktop-wide" role="status" id="desktopMessage">Načítám připojení…</p></form></section><div class="section-title"><h2>Nastavení zobrazení</h2></div><div class="card settings"><label for="themeChoice">Vzhled<select id="themeChoice"><option value="system">Podle systému</option><option value="dark">Tmavý</option><option value="light">Světlý</option></select></label><small>Ukládá se pouze v tomto prohlížeči.</small></div></section>
+<section id="desktopSettings" hidden><div class="section-title"><h2>Připojení desktopu</h2></div><form class="card desktop-config" id="desktopForm"><label>Adresa ESP <input id="desktopHost" autocomplete="off" placeholder="IPv4, např. 192.168.1.25"></label><div class="desktop-wide" id="desktopDiscovery" hidden><button type="button" id="desktopDiscover">Vyhledat přístroje v síti</button><label id="desktopResultsLabel" hidden>Nalezené přístroje <select id="desktopResults"></select></label><p class="notice" role="status" id="desktopDiscoveryMessage"></p></div><label class="desktop-wide">API klíč <input id="desktopApiKey" type="password" autocomplete="off" placeholder="Volitelné"></label><label><input id="desktopForget" type="checkbox"> Odstranit uložený klíč</label><div class="checks desktop-wide"><label><input id="desktopDemo" type="checkbox"> Offline demo</label><label><input id="desktopPin" type="checkbox"> Vždy nahoře</label></div><div class="desktop-wide"><button id="desktopSave" type="submit">Uložit připojení</button></div><p class="notice desktop-wide" role="status" id="desktopMessage">Načítám připojení…</p></form></section><div class="section-title"><h2>Nastavení zobrazení</h2></div><div class="card settings"><label for="themeChoice">Vzhled<select id="themeChoice"><option value="system">Podle systému</option><option value="dark">Tmavý</option><option value="light">Světlý</option></select></label><small>Ukládá se pouze v tomto prohlížeči.</small></div></section>
 <div class="compact-status"><span id="source" class="tag warn">Zdroj neznámý</span><span id="sample">Čekám na první odpověď.</span><button id="statsOpen" class="btn">Statistiky ESP</button><button id="diagnosticsOpen" class="btn">Diagnostika</button></div>
 <dialog id="settingsDialog" class="help-dialog settings-dialog"><div class="settings-heading"><h2>Nastavení zařízení</h2><button id="settingsClose" type="button">Zavřít</button></div>
 <p id="settingsStatus" class="notice" role="status">Načítám informace o zařízení…</p><p id="maintenanceResult" class="notice" role="status"></p>
@@ -85,6 +85,13 @@
 <div id="settingsDesktop" hidden><p>Správa Wi-Fi a aktualizace probíhají ve webovém rozhraní ESP.</p><p id="settingsBrowserAddress"></p><button id="settingsBrowser" hidden type="button">Otevřít ESP v prohlížeči</button></div>
 <div id="settingsAdminHint" hidden><p>Pro změnu Wi-Fi, restart a aktualizaci je nutné přihlášení správce.</p><button id="settingsLogin" type="button">Přihlásit správce</button></div>
 <section id="settingsAdmin" hidden><h3>Wi-Fi a síť</h3><div class="card"><form id="networkForm" class="auth-form"><fieldset id="networkFields" disabled><div class="auth-form"><label>Název Wi-Fi (SSID)<input id="networkSsid" minlength="1" maxlength="32" required autocomplete="off"></label><div class="form-actions"><button id="networkScan" type="button">Vyhledat Wi-Fi</button><select id="networkResults" aria-label="Nalezené Wi-Fi" hidden></select></div><label>Heslo Wi-Fi<input id="networkPassword" type="password" maxlength="63" autocomplete="new-password" placeholder="Zadejte nové heslo"><small>Prázdné pole ponechá stávající heslo stejné sítě.</small></label><label>Název zařízení<input id="networkHostname" required maxlength="63" pattern="[A-Za-z0-9][A-Za-z0-9-]*" autocomplete="off"></label><dl><div><dt>Maska sítě</dt><dd id="networkMask">—</dd></div><div><dt>Brána</dt><dd id="networkGateway">—</dd></div></dl><button id="networkSave" type="submit">Uložit síť</button></div></fieldset></form><p id="networkSafety" class="notice"></p><p id="networkMessage" role="status" class="notice">Načítám konfiguraci…</p></div>
+<h3>Datum a čas ESP</h3>
+<div class="card"><p id="clockStatus" role="status">Čekám na údaje o čase.</p>
+<fieldset id="clockFields" disabled><div class="auth-form">
+<label>Časové pásmo<select id="clockZone"><option value="UTC">UTC</option><option value="Europe/Prague">Praha · SEČ / SELČ</option></select></label>
+<label>Server NTP (prázdný vypne synchronizaci)<input id="clockHost" maxlength="127" placeholder="pool.ntp.org" autocomplete="off"></label>
+<div class="row"><button id="clockSave" type="button">Uložit nastavení času</button> <button id="clockSync" type="button">Převzít čas z počítače</button></div>
+</div></fieldset><p id="clockMessage" role="status">Změna se týká pouze ESP. Čas z počítače platí do restartu nebo další synchronizace.</p></div>
 <h3>Aktualizace firmwaru</h3><div class="card"><p>Vyberte podepsaný soubor OTA pro ESP8266 z vydání RidenLink. Výstup RD6006 musí být vypnutý a měření čerstvé, s nulovým napětím, proudem i výkonem.</p><form id="otaForm" class="auth-form"><label>Soubor firmwaru (.bin)<input id="otaFile" type="file" accept=".bin,application/octet-stream" required></label><p>Cílová verze: <strong id="otaTarget">—</strong></p><button id="otaUpload" type="submit" disabled>Nahrát a restartovat</button></form><progress id="otaProgress" max="100" value="0" hidden></progress><p id="otaInstallation" class="notice"></p><p id="otaMessage" class="notice" role="status"></p><button id="restartDevice" type="button" disabled>Restartovat ESP</button></div></section>
 
 </dialog>
@@ -663,6 +670,36 @@ async function setupDesktop(bridge) {
     $('desktopApiKey').value=''; $('desktopApiKey').placeholder=data.hasKey?'Klíč uložen · změnu zadejte zde':'Bez klíče: veřejné čtení'; $('desktopForget').checked=false;
     $('desktopDemo').checked=data.demo===true; $('desktopPin').checked=data.pinned===true;
     setText('desktopMessage',data.demo?'Místní demo bez připojení k ESP.':data.hasKey?'Klíč uložen · práva se ověřují se zdrojem.':'Anonymní čtení ze zdroje.');
+  }
+  if(typeof bridge.discoverDevices==='function'){
+    $('desktopDiscovery').hidden=false;
+    $('desktopDiscover').addEventListener('click',async()=>{
+      const button=$('desktopDiscover'), select=$('desktopResults');
+      button.disabled=true;select.textContent='';$('desktopResultsLabel').hidden=true;
+      setText('desktopDiscoveryMessage','Vyhledávám a ověřuji přístroje v síti…');
+      try{
+        const devices=await bridge.discoverDevices();
+        if(!devices.length){setText('desktopDiscoveryMessage','Žádný přístroj se nepodařilo ověřit. Adresu lze zadat ručně.');return;}
+        const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Vyberte přístroj';select.append(placeholder);
+        for(const device of devices){
+          const option=document.createElement('option');option.value=device.host;
+          option.textContent=`${device.hostname} · ${device.host} · ${device.mac} · ${device.model} · ${device.version}`;
+          select.append(option);
+        }
+        $('desktopResultsLabel').hidden=false;
+        setText('desktopDiscoveryMessage','Vyberte ověřený přístroj a uložte připojení.');
+      }catch(_){setText('desktopDiscoveryMessage','Vyhledávání není dostupné. Adresu lze zadat ručně.');}
+      finally{button.disabled=false;}
+    });
+    $('desktopResults').addEventListener('change',()=>{
+      const host=$('desktopResults').value;if(!host)return;
+      $('desktopHost').value=host;$('desktopDemo').checked=false;
+      $('desktopApiKey').value='';$('desktopForget').checked=false;
+      if(settings?.hasKey&&settings.host===host){
+        $('desktopForget').checked=true;
+        setText('desktopDiscoveryMessage','Ověřeno anonymně. Uložený klíč lze zachovat zrušením volby Odstranit uložený klíč, pokud jde o tentýž přístroj.');
+      }else setText('desktopDiscoveryMessage','Ověřeno anonymně. Uložte připojení nebo zadejte klíč pro ovládání.');
+    });
   }
   $('desktopOpen').addEventListener('click',showSettings);
   bridge.onSettings(showSettings);

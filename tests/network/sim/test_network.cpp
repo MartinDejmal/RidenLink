@@ -158,6 +158,21 @@ static void failedSave() {
     reboot();
     assert(WiFi.ssid == "fixture-legacy");
 }
+static void clockStore() {
+    migration();
+    String host, zone;
+    const auto network = networkFS.files[Current];
+    assert(!loadClockConfig(host,zone));
+    assert(storeClockConfig("pool.ntp.org","Europe/Prague"));
+    reboot();
+    assert(loadClockConfig(host,zone) && host=="pool.ntp.org" && zone=="Europe/Prague");
+    networkFS.failRename=true;
+    assert(!storeClockConfig("","UTC"));
+    assert(loadClockConfig(host,zone) && host=="pool.ntp.org");
+    networkFS.files["/clock"][0]^=1;
+    assert(!loadClockConfig(host,zone));
+    assert(networkFS.files[Current]==network);
+}
 int main(int argc, char** argv) {
     assert(argc == 2);
     const String scenario = argv[1];
@@ -169,5 +184,6 @@ int main(int argc, char** argv) {
     else if (scenario == "damaged") damaged();
     else if (scenario == "corrupt") corruptRecord();
     else if (scenario == "failed-save") failedSave();
+    else if (scenario == "clock") clockStore();
     else return 1;
 }
