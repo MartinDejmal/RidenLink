@@ -4,6 +4,7 @@
 #include "OtaService.h"
 #include "Network.h"
 #include "ApiJson.h"
+#include "PollStartup.h"
 #include "riden_build.h"
 #include "riden_config.h"
 #include "riden_web.h"
@@ -104,6 +105,7 @@ uint32_t previousMs = 0;
 uint64_t elapsed = 0;
 #if RIDEN_SIM || RIDEN_BAUD
 riden::Telemetry telemetry;
+riden::PollStartup pollStartup;
 uint32_t lastSequence = 0, lastFailures = 0;
 void sample() {
   if (lastFailures != poller.failures) {
@@ -297,6 +299,10 @@ void status(View view) {
     result += F(",\"wifi_reconnects\":"); result += reconnects;
     result += F(",\"uart_baud\":"); result += RIDEN_BAUD;
     result += F(",\"unit\":"); result += RIDEN_UNIT;
+#if RIDEN_SIM || RIDEN_BAUD
+    result += F(",\"poll_start_ms\":"); result += pollStartup.startedMs;
+    result += F(",\"poll_start_max_gap_ms\":"); result += pollStartup.maxGapMs;
+#endif
 #ifdef ARDUINO
     result += F(",\"boot_id\":\""); result += bootId;
     result += F("\",\"hostname\":\""); result += networkHostname();
@@ -472,7 +478,8 @@ void loop() {
     }
   }
 #if RIDEN_SIM || RIDEN_BAUD
-  if (elapsed >= 3000 && memoryReader.readyForHandoff()) poller.tick(millis());
+  if (memoryReader.readyForHandoff() && pollStartup.ready(elapsed + uint32_t(millis() - now)))
+    poller.tick(millis());
   sample();
 #endif
   yield();
