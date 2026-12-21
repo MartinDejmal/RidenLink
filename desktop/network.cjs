@@ -18,6 +18,11 @@ function normalizeHost(input) {
   throw new Error('Adresa není v povolené privátní síti.');
 }
 
+function deviceBrowserUrl(settings) {
+  if (!settings || settings.demo !== false || !settings.host) throw new Error('Nejprve připojte skutečné zařízení.');
+  return `http://${normalizeHost(settings.host)}/`;
+}
+
 function normalizeApiKey(key) {
   if (typeof key !== 'string' || (key !== '' && !/^[A-Za-z0-9._~+/-]{1,256}={0,2}$/.test(key)))
     throw new Error('Neplatný formát API klíče.');
@@ -153,4 +158,4 @@ function requestJson(connection, path, send, timeoutMs, body) {
   });
 }
 
-module.exports = { API_PATHS, ApiError, normalizeHost, normalizeApiKey, getJson, putCommand, commandPath };
+module.exports = { API_PATHS, ApiError, normalizeHost, normalizeApiKey, getJson, putCommand, commandPath, deviceBrowserUrl };

@@ -2,7 +2,7 @@
 
 // Temporary profile and hidden window. Only an explicit --live-ip switch
 // enables anonymous read-only testing on the specified device.
-const { app, Menu, dialog, session } = require('electron');
+const { app, Menu, dialog, session, shell } = require('electron');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -17,6 +17,8 @@ app.commandLine.appendSwitch('riden-smoke');
 app.commandLine.appendSwitch('disable-gpu');
 const recording = path.join(dir,'recording.csv');
 const profileExport = path.join(dir,'library.json');
+const openedUrls = [];
+shell.openExternal = async url => { openedUrls.push(url); };
 dialog.showSaveDialog = async (_window, options) => ({ canceled:false,
   filePath: options.defaultPath.endsWith('.json') ? profileExport : recording });
 dialog.showOpenDialog = async () => ({ canceled:false,filePaths:[profileExport] });
@@ -143,6 +145,14 @@ app.once('browser-window-created', (_, win) => {
       }
       const settings = await js('window.ridenDesktop.getSettings()');
       assert.deepEqual(settings,{host:'',demo:true,pinned:false,hasKey:false});
+      assert(await js("window.ridenDesktop.openBrowser('https://example.com').then(()=>false,()=>true)"));
+      assert.deepEqual(openedUrls, []);
+      await js("window.ridenDesktop.saveConnection({host:'127.0.0.1',demo:false,apiKey:''})");
+      assert.equal(await js("window.ridenDesktop.openBrowser('https://example.com')"), true);
+      await js("window.ridenDesktop.saveConnection({host:'',demo:true,apiKey:''})");
+      assert.deepEqual(openedUrls, ['http://127.0.0.1/']);
+      Menu.getApplicationMenu().items.find(item => item.label === 'Nápověda').submenu.items[0].click();
+      assert.deepEqual(openedUrls, ['http://127.0.0.1/', 'https://github.com/MartinDejmal/RidenLink/releases']);
       await js("document.querySelector('#desktopOpen').click()");
       assert(await js("!document.querySelector('#desktopSettings').hidden"));
       assert(await js("window.ridenDesktop.saveConnection({host:'8.8.8.8',demo:false,apiKey:'fixture-only'}).then(()=>false,()=>true)"));

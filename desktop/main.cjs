@@ -1,11 +1,11 @@
 'use strict';
 
-const { app, BrowserWindow, Menu, protocol, ipcMain, screen, session, dialog, safeStorage } = require('electron');
+const { app, BrowserWindow, Menu, protocol, ipcMain, screen, session, dialog, safeStorage, shell } = require('electron');
 const { readFile } = require('node:fs/promises');
 const { createHash } = require('node:crypto');
 const path = require('node:path');
 const { loadSettings, saveSettings, connectionUpdate, publicSettings, visibleBounds, storedKey, withStoredKey } = require('./settings.cjs');
-const { getJson, API_PATHS, ApiError, putCommand, commandPath } = require('./network.cjs');
+const { getJson, API_PATHS, ApiError, putCommand, commandPath, deviceBrowserUrl } = require('./network.cjs');
 const { Demo } = require('./demo.cjs');
 const { Recording } = require('./recording.cjs');
 const { loadProfiles, saveProfiles, importProfiles, exportProfiles } = require('./profiles.cjs');
@@ -121,9 +121,20 @@ async function handle(request) {
 function apply(patch) {
   settings = saveSettings(dir, { ...settings, ...patch });
 }
+async function openDeviceBrowser() {
+  await shell.openExternal(deviceBrowserUrl(settings));
+  return true;
+}
+function showOpenError(error) {
+  dialog.showErrorBox('Otevření prohlížeče', error.message || 'Prohlížeč se nepodařilo otevřít.');
+}
 function register() {
   const handlers = {
     get: () => publicSettings(settings, apiKey),
+    openBrowser: (...args) => {
+      if (args.length) throw new Error('Nepovolené argumenty.');
+      return openDeviceBrowser();
+    },
     connection: input => {
       const next = connectionUpdate(settings, apiKey, input);
       settings = saveSettings(dir, withStoredKey(next.settings, next.apiKey, safeStorage));
@@ -243,6 +254,7 @@ app.whenReady().then(async () => {
     ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
     { label: 'RidenLink', submenu: [
       { label: 'Připojení…', accelerator: 'CmdOrCtrl+,', click: () => win?.webContents.send('riden-settings:open') },
+      { label: 'Otevřít web přístroje', click: () => void openDeviceBrowser().catch(showOpenError) },
       { role: 'close', label: 'Zavřít' },
     ] },
     { label: 'Záznam', submenu: [
@@ -252,6 +264,9 @@ app.whenReady().then(async () => {
     { label: 'Úpravy', submenu: [
       { role: 'undo', label: 'Zpět' }, { role: 'redo', label: 'Znovu' }, { role: 'cut', label: 'Vyjmout' },
       { role: 'copy', label: 'Kopírovat' }, { role: 'paste', label: 'Vložit' }, { role: 'selectAll', label: 'Vybrat vše' },
+    ] },
+    { label: 'Nápověda', submenu: [
+      { label: 'Vydání a aktualizace Desktopu', click: () => void shell.openExternal('https://github.com/MartinDejmal/RidenLink/releases').catch(showOpenError) },
     ] },
     { label: 'Zobrazení', submenu: [
       { role: 'resetZoom', label: 'Původní velikost' }, { role: 'zoomIn', label: 'Zvětšit' },

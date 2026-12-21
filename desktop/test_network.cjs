@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const http = require('node:http');
-const { normalizeHost, normalizeApiKey, getJson, API_PATHS, putCommand, commandPath } = require('./network.cjs');
+const { normalizeHost, normalizeApiKey, getJson, API_PATHS, putCommand, commandPath, deviceBrowserUrl } = require('./network.cjs');
 const { Demo } = require('./demo.cjs');
 
 const connection = { host: '127.0.0.1', apiKey: 'fixture-only' };
@@ -30,6 +30,14 @@ test('IP and credentials have strict boundaries', () => {
   assert.equal(normalizeApiKey('fixture-only'), 'fixture-only');
   assert.equal(normalizeApiKey(''), '');
   for (const input of ['a:b','a b','a\n','x'.repeat(257)]) assert.throws(() => normalizeApiKey(input));
+});
+test('external browser opens only configured device IPv4 and never the demo', () => {
+  assert.equal(deviceBrowserUrl({ demo: false, host: '192.168.1.30', apiKey: 'ignored', url: 'https://example.com' }), 'http://192.168.1.30/');
+  for (const settings of [null, {}, { demo: true, host: '192.168.1.30' }, { demo: false, host: '' },
+    { demo: false, host: '192.168.1.30:81' }, { demo: false, host: 'https://evil.example' },
+    { demo: false, host: '192.168.1.30/secret' }, { demo: false, host: '8.8.8.8' }]) {
+    assert.throws(() => deviceBrowserUrl(settings));
+  }
 });
 test('GET uses Bearer authorization only at configured device; paths are fixed', async t => {
   let requests = 0;

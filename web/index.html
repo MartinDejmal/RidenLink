@@ -42,10 +42,11 @@
 .navigation{overflow-x:auto;max-width:100%}
 .navigation button{flex-shrink:0}
 /*@profiles-css*/
+.settings-dialog{max-width:660px;max-height:90vh;overflow:auto}.settings-dialog h2{margin:0}.settings-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}.settings-dialog #maintenanceResult:empty{display:none}.settings-dialog h3{margin:18px 0 8px;font-size:16px}.settings-dialog .card{padding:14px}.settings-dialog .card dl{margin:0}.settings-dialog .card dl div{display:flex;justify-content:space-between;gap:12px;padding:4px 0}.settings-dialog dt{color:var(--muted)}.settings-dialog dd{margin:0;text-align:right;overflow-wrap:anywhere;min-width:0}.settings-dialog a{color:var(--voltage)}.settings-dialog progress{width:100%;accent-color:var(--voltage)}.settings-dialog .form-actions{display:flex;flex-wrap:wrap;gap:8px}.settings-dialog .auth-form input[type=file]{padding:6px;max-width:100%}.settings-dialog p{overflow-wrap:anywhere}.settings-dialog .notice{margin:8px 0}.settings-dialog legend{font-weight:600}.settings-dialog fieldset{border:0;padding:0;min-width:0}.settings-dialog #settingsRelease{display:inline-block;margin:8px 0}
 </style>
 </head>
 <body>
-<header><div class="wrap bar"><div class="logo"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1466dc"/><path d="M5 17h5l4-10 5 18 3-10h5" stroke="white" fill="none" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>RIDEN <span>Link</span></div><span class="model">RD6006</span><button class="connection" id="connection" role="status">Připojuji</button><button id="authOpen" type="button" hidden>Správce</button><button id="desktopOpen" hidden type="button">Připojení</button><button class="icon" id="theme" type="button" aria-label="Změnit vzhled" title="Změnit vzhled"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0 M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1.5 1.5 M17.5 17.5 19 19 M5 19l1.5-1.5 M17.5 6.5 19 5"/></svg></button><button class="icon" id="help" type="button" aria-label="Informace a nápověda"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M12 17v.1 M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14 M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0"/></svg></button></div></header>
+<header><div class="wrap bar"><div class="logo"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1466dc"/><path d="M5 17h5l4-10 5 18 3-10h5" stroke="white" fill="none" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>RIDEN <span>Link</span></div><span class="model">RD6006</span><button class="connection" id="connection" role="status">Připojuji</button><button id="authOpen" type="button" hidden>Správce</button><button id="desktopOpen" hidden type="button">Připojení</button><button class="icon" id="settingsOpen" type="button" aria-label="Nastavení zařízení" title="Nastavení zařízení"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4l.6 2.6 2.1.9 2.3-1.4 2.8 2.8-1.4 2.3.9 2.1 2.7.7v4l-2.7.6-.9 2.1 1.4 2.3-2.8 2.8-2.3-1.4-2.1.9-.6 2.7h-4l-.6-2.7-2.1-.9-2.3 1.4L2.2 21l1.4-2.3-.9-2.1L0 16v-4l2.7-.7.9-2.1-1.4-2.3L5 4.1l2.3 1.4 2.1-.9z" transform="translate(3 1) scale(.75)"/><circle cx="12" cy="12" r="3"/></svg></button><button class="icon" id="theme" type="button" aria-label="Změnit vzhled" title="Změnit vzhled"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0 M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1.5 1.5 M17.5 17.5 19 19 M5 19l1.5-1.5 M17.5 6.5 19 5"/></svg></button><button class="icon" id="help" type="button" aria-label="Informace a nápověda"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M12 17v.1 M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14 M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0"/></svg></button></div></header>
 <main class="wrap"><div class="toolbar"><nav class="navigation toggle" aria-label="Zobrazení"><button id="nav-instrument" aria-current="page"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M3 5h18v14H3z M6 9h8v6H6z M17.5 10v.4 M17.5 14v.4"/></svg>Přístroj</button><button id="nav-panel"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M3 4h18v13H3z M8 21h8 M12 17v4 M7 12l3-3 3 2 4-4"/></svg>Pracovní plocha</button><button id="nav-profiles"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85"><path d="M3 5h7l2 3h9v12H3zM7 12h10M7 16h6"/></svg>Profily</button><button id="nav-graphs" hidden>Grafy</button><button id="nav-stats" hidden>Statistiky</button><button id="nav-diagnostics" hidden>Diagnostika</button></nav><div class="actions"><button class="btn" type="button" id="hold" aria-pressed="false"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M7 5h3v14H7z M14 5h3v14h-3z"/></svg>Pozastavit</button><button class="btn blue" id="export" disabled><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3v12 M7 10l5 5 5-5 M4 15v5h16v-5"/></svg>Export CSV</button></div></div>
 <section id="view-instrument" aria-label="Přístroj"><div class="instrument-stage"><div class="device" aria-label="Grafické znázornění čelního panelu RIDEN RD6006"><div class="device-head" aria-hidden="true"><div class="device-brand">RIDEN <b>RD6006</b></div><div class="device-rating">DC POWER SUPPLY</div></div>
 <div class="device-main"><section class="lcd-bezel" aria-label="Displej přístroje"><div class="lcd"><div class="lcd-header"><b>RD6006</b><span id="lcdSource" class="lcd-origin">ČEKÁM</span></div><div class="lcd-body"><div class="lcd-measurements"><div class="lcd-reading lcd-voltage" aria-label="Výstupní napětí"><strong id="lcdVoltage">—</strong><span>V</span></div><div class="lcd-reading lcd-current" aria-label="Výstupní proud"><strong id="lcdCurrent">—</strong><span>A</span></div><div class="lcd-reading lcd-power" aria-label="Výstupní výkon"><strong id="lcdPower">—</strong><span>W</span></div></div><div class="lcd-settings"><div class="lcd-setting"><span>U-IN</span><strong id="lcdInput">—</strong></div><div class="lcd-setting"><span>U-SET</span><strong id="lcdSetV">—</strong></div><div class="lcd-setting"><span>I-SET</span><strong id="lcdSetI">—</strong></div><div class="lcd-setting"><span>TEMP</span><strong id="lcdTemp">—</strong></div></div></div><div class="lcd-footer"><b id="lcdOutput" class="lcd-indicator">—</b><b id="lcdMode" class="lcd-indicator">—</b><b id="lcdProtection" class="lcd-indicator">—</b><span class="lcd-muted" id="lcdAge">—</span></div></div></section>
@@ -77,6 +78,16 @@
 <div class="section-title"><h2>Informace o zařízení</h2></div><div class="card info"><dl><div><dt>Firmware RidenLink</dt><dd id="diagVersion">—</dd></div><div><dt>Doba provozu</dt><dd id="diagUptime">—</dd></div><div><dt>Příčina restartu</dt><dd id="diagReset">—</dd></div><div><dt>Volná paměť ESP</dt><dd id="diagHeap">—</dd></div><div><dt>Fragmentace paměti</dt><dd id="diagFragmentation">—</dd></div><div><dt>Největší volný blok</dt><dd id="diagBlock">—</dd></div><div><dt>Signál Wi-Fi</dt><dd id="diagRssi">—</dd></div><div><dt>Opakovaná spojení Wi-Fi</dt><dd id="diagReconnects">—</dd></div><div><dt>OTA rozhraní</dt><dd id="diagOta">—</dd></div><div><dt>Model zdroje · ID</dt><dd id="diagModel">—</dd></div><div><dt>Firmware zdroje · ID</dt><dd id="diagFirmware">—</dd></div><div><dt>Verze protokolu</dt><dd id="diagProtocol">—</dd></div></dl></div>
 <section id="desktopSettings" hidden><div class="section-title"><h2>Připojení desktopu</h2></div><form class="card desktop-config" id="desktopForm"><label>Adresa ESP <input id="desktopHost" autocomplete="off" placeholder="IPv4, např. 192.168.1.25"></label><label class="desktop-wide">API klíč <input id="desktopApiKey" type="password" autocomplete="off" placeholder="Volitelné"></label><label><input id="desktopForget" type="checkbox"> Odstranit uložený klíč</label><div class="checks desktop-wide"><label><input id="desktopDemo" type="checkbox"> Offline demo</label><label><input id="desktopPin" type="checkbox"> Vždy nahoře</label></div><div class="desktop-wide"><button id="desktopSave" type="submit">Uložit připojení</button></div><p class="notice desktop-wide" role="status" id="desktopMessage">Načítám připojení…</p></form></section><div class="section-title"><h2>Nastavení zobrazení</h2></div><div class="card settings"><label for="themeChoice">Vzhled<select id="themeChoice"><option value="system">Podle systému</option><option value="dark">Tmavý</option><option value="light">Světlý</option></select></label><small>Ukládá se pouze v tomto prohlížeči.</small></div></section>
 <div class="compact-status"><span id="source" class="tag warn">Zdroj neznámý</span><span id="sample">Čekám na první odpověď.</span><button id="statsOpen" class="btn">Statistiky ESP</button><button id="diagnosticsOpen" class="btn">Diagnostika</button></div>
+<dialog id="settingsDialog" class="help-dialog settings-dialog"><div class="settings-heading"><h2>Nastavení zařízení</h2><button id="settingsClose" type="button">Zavřít</button></div>
+<p id="settingsStatus" class="notice" role="status">Načítám informace o zařízení…</p><p id="maintenanceResult" class="notice" role="status"></p>
+<div class="card"><dl><div><dt>Firmware RidenLink</dt><dd id="settingsVersion">—</dd></div><div><dt>Název zařízení</dt><dd id="settingsHostname">—</dd></div><div><dt>IP adresa</dt><dd id="settingsIp">—</dd></div><div><dt>MAC adresa</dt><dd id="settingsMac">—</dd></div><div><dt>OTA rozhraní</dt><dd id="settingsOta">—</dd></div></dl></div>
+<div class="form-actions"><button id="releaseCheck" type="button" disabled>Zkontrolovat aktualizace</button><a id="settingsRelease" href="https://github.com/MartinDejmal/RidenLink/releases" target="_blank" rel="noopener noreferrer">Vydání RidenLink na GitHubu</a></div><p id="releaseMessage" class="notice" role="status"></p>
+<div id="settingsDesktop" hidden><p>Správa Wi-Fi a aktualizace probíhají ve webovém rozhraní ESP.</p><p id="settingsBrowserAddress"></p><button id="settingsBrowser" hidden type="button">Otevřít ESP v prohlížeči</button></div>
+<div id="settingsAdminHint" hidden><p>Pro změnu Wi-Fi, restart a aktualizaci je nutné přihlášení správce.</p><button id="settingsLogin" type="button">Přihlásit správce</button></div>
+<section id="settingsAdmin" hidden><h3>Wi-Fi a síť</h3><div class="card"><form id="networkForm" class="auth-form"><fieldset id="networkFields" disabled><div class="auth-form"><label>Název Wi-Fi (SSID)<input id="networkSsid" minlength="1" maxlength="32" required autocomplete="off"></label><div class="form-actions"><button id="networkScan" type="button">Vyhledat Wi-Fi</button><select id="networkResults" aria-label="Nalezené Wi-Fi" hidden></select></div><label>Heslo Wi-Fi<input id="networkPassword" type="password" maxlength="63" autocomplete="new-password" placeholder="Zadejte nové heslo"><small>Prázdné pole ponechá stávající heslo stejné sítě.</small></label><label>Název zařízení<input id="networkHostname" required maxlength="63" pattern="[A-Za-z0-9][A-Za-z0-9-]*" autocomplete="off"></label><dl><div><dt>Maska sítě</dt><dd id="networkMask">—</dd></div><div><dt>Brána</dt><dd id="networkGateway">—</dd></div></dl><button id="networkSave" type="submit">Uložit síť</button></div></fieldset></form><p id="networkSafety" class="notice"></p><p id="networkMessage" role="status" class="notice">Načítám konfiguraci…</p></div>
+<h3>Aktualizace firmwaru</h3><div class="card"><p>Vyberte podepsaný soubor OTA pro ESP8266 z vydání RidenLink. Výstup RD6006 musí být vypnutý a měření čerstvé, s nulovým napětím, proudem i výkonem.</p><form id="otaForm" class="auth-form"><label>Soubor firmwaru (.bin)<input id="otaFile" type="file" accept=".bin,application/octet-stream" required></label><p>Cílová verze: <strong id="otaTarget">—</strong></p><button id="otaUpload" type="submit" disabled>Nahrát a restartovat</button></form><progress id="otaProgress" max="100" value="0" hidden></progress><p id="otaInstallation" class="notice"></p><p id="otaMessage" class="notice" role="status"></p><button id="restartDevice" type="button" disabled>Restartovat ESP</button></div></section>
+
+</dialog>
 <dialog id="authDialog" class="help-dialog"><h2>Přístup správce</h2>
 <p id="authMessage" role="status">Načítám stav přihlášení…</p>
 <p id="defaultWarning" class="warn" hidden>Používáte výchozí heslo. Doporučujeme jej změnit.</p>
@@ -111,7 +122,7 @@ let session=null, authBusy=false, recoveringRead=false;
 const physicalKeys=['keyV','keyI','keyUp','keyDown','keyEnter','keyEncoder','keyBack','deviceOutputKey',...Array.from('0123456789',digit=>'keyDigit'+digit),'keyDigitDot'];
 function capabilities() {
   const c=currentStatus?.control;
-  if(typeof window==='undefined'||authBusy||recoveringRead||!currentStatus||!validMeasurement(currentStatus)||!c||typeof c.epoch!=='string'||!Number.isSafeInteger(c.revision)||!Number.isSafeInteger(c.request_id)||currentStatus.age_ms + Date.now()-receivedAt>4000) return null;
+  if(typeof window==='undefined'||authBusy||settingsBusy||recoveringRead||!currentStatus||!validMeasurement(currentStatus)||!c||typeof c.epoch!=='string'||!Number.isSafeInteger(c.revision)||!Number.isSafeInteger(c.request_id)||currentStatus.age_ms + Date.now()-receivedAt>4000) return null;
   if(currentStatus.local_demo===true ? typeof window.ridenDesktop?.command!=='function'||currentStatus.source!=='simulator' : session?.can_write!==true) return null;
   if(![c.max_voltage_mv,c.max_current_ma,c.max_power_mw].every(value=>Number.isSafeInteger(value)&&value>0))return null;
   return c;
@@ -125,6 +136,7 @@ function resetDraft() {
 let profileUi=null;
 function updateControl(){
   profileUi?.refresh();
+  refreshSettingsControls();
   const c=capabilities(), m=currentStatus?.measurement;
   $('controlEditor').hidden=!c||activeView==='profiles';
   const demo=currentStatus?.local_demo===true;
@@ -214,7 +226,7 @@ function setupControl(){
   physicalKeys.forEach(id=>{const el=$(id);el.addEventListener('click',()=>press(id));el.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();press(id);}else if(event.key==='ArrowUp'||event.key==='ArrowDown'){event.preventDefault();step(event.key==='ArrowUp'?1:-1);}});});
   $('keyEncoder').addEventListener('wheel',event=>{if(!capabilities()||$('editVoltage').disabled)return;event.preventDefault();step(event.deltaY<0?1:-1);},{passive:false});
   window.addEventListener('keydown',event=>{
-    if(!capabilities()||$('authDialog').open||$('helpDialog').open||event.target.matches('input,button,select,textarea')||event.ctrlKey||event.metaKey||event.altKey)return;
+    if(!capabilities()||$('authDialog').open||$('helpDialog').open||$('settingsDialog').open||event.target.matches('input,button,select,textarea')||event.ctrlKey||event.metaKey||event.altKey)return;
     if(/^[0-9.]$/.test(event.key)){event.preventDefault();press(event.key==='.'?'keyDigitDot':'keyDigit'+event.key);}
     else if(event.key==='ArrowUp'||event.key==='ArrowDown'){event.preventDefault();step(event.key==='ArrowUp'?1:-1);}
     else if(event.key==='Escape'){resetDraft();updateControl();}
@@ -458,6 +470,7 @@ function renderSession(identity){
     clearNewKey(); $('keyList').textContent='';
     if(wasAdmin){$('currentPassword').value='';$('newPassword').value='';}
   }
+  if(wasAdmin!==admin) refreshSettingsControls();
   if(wasAdmin!==admin) setText('authMessage',admin?'Přihlášený správce.':'Veřejné čtení.');
   if(identity?.storage_ready===false)setText('authMessage','Úložiště přístupu není dostupné.');
   if(typeof window!=='undefined'&&window.ridenDesktop){
@@ -566,7 +579,7 @@ async function requestJson(path) {
   } finally {clearTimeout(timeout);}
 }
 async function refreshSupplement(now=Date.now()) {
-  if (!currentStatus || supplementBusy || !['stats','diagnostics'].includes(activeView) || (lastSupplement && now-lastSupplement<8000)) return;
+  if (settingsBusy || !currentStatus || supplementBusy || !['stats','diagnostics'].includes(activeView) || (lastSupplement && now-lastSupplement<8000)) return;
   const view=activeView, epoch=supplementEpoch;
   supplementBusy=true; lastSupplement=now;
   try {
@@ -628,6 +641,7 @@ function start() {
   setupControl();
   profileUi=initProfiles(profileBridge());
   $('keyMem').addEventListener('click',()=>{selectView('profiles');profileUi.openMemories();});
+  setupDeviceSettings();
   if(window.ridenDesktop)setupDesktop(window.ridenDesktop);else setupAuth();
   poll();
 }
@@ -674,7 +688,8 @@ async function setupDesktop(bridge) {
 async function poll() {
   const started=Date.now(), epoch=connectionEpoch;
   try {
-    if(controlBusy)return;
+    if(controlBusy||settingsBusy)return;
+    pollBusy=true;
     const browser=typeof window!=='undefined'&&!window.ridenDesktop;
     const status=await requestJson(browser?'/api/v1/status?panel=1':'/api/v1/status');
     const sampledAt=Date.now();
@@ -691,9 +706,11 @@ async function poll() {
     }
     applyStatus(status,sampledAt);
     refreshSupplement();
+    if($('settingsDialog').open)refreshDeviceSettings();
   } catch(error) { if(epoch===connectionEpoch)offline(error.name==='AbortError'?'Časový limit požadavku. Čekám na obnovení spojení.':error.message || 'Spojení přerušeno.'); }
-  finally {setTimeout(poll,Math.max(100,2000-(Date.now()-started)));}
+  finally {pollBusy=false;setTimeout(poll,Math.max(100,2000-(Date.now()-started)));}
 }
+/*@settings-js*/
 /*@profiles-js*/
 start();
 </script>

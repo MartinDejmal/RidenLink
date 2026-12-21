@@ -4,13 +4,13 @@ const chrome=process.env.CHROME_PATH || ['C:/Program Files/Google/Chrome/Applica
 if(!chrome)throw new Error('Zadejte CHROME_PATH k instalaci Chrome nebo Chromium.');
 const target=path.join(root,'local/web-preview');fs.mkdirSync(target,{recursive:true});
 const profile=fs.mkdtempSync(path.join(os.tmpdir(),'ridenlink-preview-'));
-let source='uart',output=true,valid=true,localDemo=false,admin=false;
+let source='uart',output=true,valid=true,localDemo=false,admin=false,protection=0;
 const auth=()=>({identity:admin?'admin':'anonymous',authenticated:admin,can_write:admin,can_manage:admin,default_password:true,storage_ready:true,csrf:admin?'fixture-csrf':undefined});
 const measurement={voltage_v:12,current_a:1.234,power_w:14.81,set_voltage_v:12,set_current_a:2,input_v:26.3,temperature_c:24.6,external_temperature_c:null,mode:'CV',output:true,protection:0};
-function status(){return {control:admin?{epoch:'fixture-web',revision:1,request_id:1,setpoint:true,output:true,enable:false,verified:true,max_voltage_mv:12000,max_current_ma:2000,max_power_mw:24000}:undefined,version:'0.5.0',uptime_s:1234,heap_free:35400,rssi_dbm:-55,ota_ready:true,source,valid,local_demo:localDemo,age_ms:10,sequence:42,failures:1,protocol_raw:8,model_raw:60062,firmware_raw:142,measurement:{...measurement,output,voltage_v:output?12:0,current_a:output?1.234:0,power_w:output?14.81:0,mode:output?'CV':'CC',protection:output?0:2}};}
+function status(){return {control:admin?{epoch:'fixture-web',revision:1,request_id:1,setpoint:true,output:true,enable:false,verified:true,max_voltage_mv:12000,max_current_ma:2000,max_power_mw:24000}:undefined,version:'0.5.0',uptime_s:1234,heap_free:35400,rssi_dbm:-55,ota_ready:true,source,valid,local_demo:localDemo,age_ms:10,sequence:42,failures:1,protocol_raw:8,model_raw:60062,firmware_raw:142,measurement:{...measurement,output,voltage_v:output?12:0,current_a:output?1.234:0,power_w:output?14.81:0,mode:output?'CV':'CC',protection}};}
 const statistics={samples:42,covered_ms:42000,output_ms:30000,energy_wh:0.123,charge_ah:0.004,output_changes:5,mode_changes:2,gaps:1,voltage_v:{min:0,max:12.03,avg:11.82},current_a:{min:0,max:1.234,avg:.91},power_w:{min:0,max:15.23,avg:14.01}};
-const system={reset_reason:'Power On',heap_fragmentation_pct:5,heap_max_block:25600,wifi_reconnects:1,uart_baud:115200,unit:1,cycle_min_ms:80,cycle_max_ms:120,cycle_last_ms:98,last_error:'timeout',last_error_age_ms:30000,crc_errors:0,timeouts:1,success_pct:98.1};
-const server=http.createServer((req,res)=>{if(req.url.startsWith('/api/')){res.setHeader('content-type','application/json');if(req.url.endsWith('/auth/login')){admin=true;res.end(JSON.stringify(auth()));return;}if(req.url.endsWith('/auth/session')){res.end(JSON.stringify(auth()));return;}if(req.url.endsWith('/auth/keys')){res.end(JSON.stringify({keys:[{name:'Čtecí klient',id:'fixture',scope:'read'}]}));return;}if(req.url.endsWith('/auth/logout')){admin=false;res.end('{}');return;}res.end(JSON.stringify(req.url.endsWith('statistics')?{...statistics,source}:req.url.endsWith('system')?{...status(),...system}:status()));}else{res.setHeader('content-type','text/html; charset=utf-8');res.end(html);}});
+const system={installation_saved:true,boot_id:'fixture-boot',hostname:'ridenlink',ip:'192.0.2.10',mac:'02:00:00:00:00:01',reset_reason:'Power On',heap_fragmentation_pct:5,heap_max_block:25600,wifi_reconnects:1,uart_baud:115200,unit:1,cycle_min_ms:80,cycle_max_ms:120,cycle_last_ms:98,last_error:'timeout',last_error_age_ms:30000,crc_errors:0,timeouts:1,success_pct:98.1};
+const server=http.createServer((req,res)=>{if(req.url.startsWith('/api/')){res.setHeader('content-type','application/json');if(req.url.endsWith('/auth/login')){admin=true;res.end(JSON.stringify(auth()));return;}if(req.url.endsWith('/auth/session')){res.end(JSON.stringify(auth()));return;}if(req.url.endsWith('/auth/keys')){res.end(JSON.stringify({keys:[{name:'Čtecí klient',id:'fixture',scope:'read'}]}));return;}if(req.url.endsWith('/network')){res.end(JSON.stringify({ssid:'Test Wifi',hostname:'ridenlink',ip:'192.0.2.10',mac:'02:00:00:00:00:01',mask:'255.255.255.0',gateway:'192.0.2.1',state:'connected'}));return;}if(req.url.endsWith('/auth/logout')){admin=false;res.end('{}');return;}res.end(JSON.stringify(req.url.endsWith('statistics')?{...statistics,source}:req.url.endsWith('system')?{...status(),...system}:status()));}else{res.setHeader('content-type','text/html; charset=utf-8');res.end(html);}});
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 server.listen(0,'127.0.0.1',async()=>{let child,ws;try{
  child=cp.spawn(chrome,['--headless','--disable-gpu','--no-first-run','--disable-extensions','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
@@ -28,6 +28,22 @@ server.listen(0,'127.0.0.1',async()=>{let child,ws;try{
  await evaluate("document.getElementById('loginPassword').value='fixture';document.getElementById('loginForm').requestSubmit()");
  await delay(250);assert.equal(await evaluate("document.getElementById('adminSettings').hidden"),false);await capture('web-admin',true);
  await evaluate("document.getElementById('authDialog').close()");await delay(2200);
+ await click('#settingsOpen');await delay(250);
+ assert.equal(await evaluate("document.getElementById('settingsVersion').textContent"),'0.5.0');
+ assert.equal(await evaluate("document.getElementById('networkSsid').value"),'Test Wifi');
+ await evaluate(`{const original=window.fetch;window.fetch=(url,options)=>url==='https://api.github.com/repos/MartinDejmal/RidenLink/releases/latest'?Promise.resolve({ok:true,json:async()=>({tag_name:'v0.8.0',draft:false,prerelease:false})}):original(url,options);}`);
+ await click('#releaseCheck');await delay(100);
+ assert.match(await evaluate("document.getElementById('releaseMessage').textContent"),/Novější stabilní vydání 0.8.0/);
+
+ assert.equal(await evaluate("document.getElementById('networkFields').disabled"),true);
+ output=false;await delay(2200);
+ assert.equal(await evaluate("document.getElementById('networkFields').disabled"),false);
+ assert.equal(await evaluate("document.getElementById('restartDevice').disabled"),false);
+ await capture('web-settings-dark');await resize(375,780);
+ assert.equal(await evaluate("document.querySelector('#settingsDialog').scrollWidth<=document.querySelector('#settingsDialog').clientWidth+1"),true);
+ await evaluate("setTheme('light')");await capture('web-settings-mobile-light');
+ await click('#settingsClose');await evaluate("setTheme('dark')");await resize(1180,900);output=true;await delay(2200);
+
  assert.equal(await evaluate("document.getElementById('controlOff').disabled"),false);
  assert.equal(await evaluate("document.getElementById('controlOn').disabled"),true);
  await capture('web-off-only',true);
@@ -36,7 +52,7 @@ server.listen(0,'127.0.0.1',async()=>{let child,ws;try{
  for(const width of [320,390,1440]){await resize(width,width<720?844:980);await delay(100);data=await screen();console.log(width,data);assert.ok(data.scroll<=data.width);await capture('instrument-'+width,true);}
  await resize(390,844);for(const view of ['panel','profiles','graphs','stats','diagnostics']){await click('#nav-'+view);await delay(170);data=await screen();assert.ok(data.scroll<=data.width);assert.equal(data.active,'nav-'+view);if(view==='stats')assert.equal(data.stats,'0,123 Wh');if(view==='diagnostics')assert.equal(data.diag,'98,1 %');await capture('mobile-'+view,true);}
  await click('#nav-instrument');await resize(1180,900);source='simulator';localDemo=true;await delay(2200);data=await screen();assert.equal(data.source,'MÍSTNÍ DEMO');await capture('desktop-demo',true);
- output=false;await delay(2200);data=await screen();assert.equal(data.output,'OFF');assert.equal(data.mode,'CC');assert.equal(data.protection,'OCP');await capture('desktop-off-protection',true);
+ output=false;protection=2;await delay(2200);data=await screen();assert.equal(data.output,'OFF');assert.equal(data.mode,'CC');assert.equal(data.protection,'OCP');await capture('desktop-off-protection',true);
  await click('#theme');await capture('desktop-light',true);valid=false;await delay(2200);data=await screen();assert.equal(data.output,'—');assert.equal(data.voltage,'—');assert.equal(data.mode,'—');await capture('desktop-invalid',true);
  // Inject only a local demo bridge. The HTTP fixture remains read-only.
  await resize(1180,900);

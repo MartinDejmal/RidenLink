@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('ridenDesktop', {
   profileExport: library => ipcRenderer.invoke('riden-settings:profileExport', library),
   command: input => ipcRenderer.invoke('riden-settings:command', input),
   getSettings: () => ipcRenderer.invoke('riden-settings:get'),
+  openBrowser: () => ipcRenderer.invoke('riden-settings:openBrowser'),
   saveConnection: input => ipcRenderer.invoke('riden-settings:connection', input),
   setPinned: value => ipcRenderer.invoke('riden-settings:pin', value),
   onSettings: fn => {

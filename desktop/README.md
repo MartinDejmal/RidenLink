@@ -1,4 +1,4 @@
-# RidenLink Desktop 0.7.0
+# RidenLink Desktop 0.8.0-alpha1
 
 Samostatný panel pro Windows, Linux a macOS. Electron zobrazuje tentýž web sestavený přes `web/bundle.cjs` jako firmware a předává pevně povolené požadavky API přímo do ESP v místní síti. Raspberry Pi ani MCP nejsou k provozu potřeba.
 
@@ -8,6 +8,8 @@ Samostatný panel pro Windows, Linux a macOS. Electron zobrazuje tentýž web se
 2. Po prvním spuštění je zapnuté offline demo, které je na displeji označené „MÍSTNÍ DEMO“ a nekomunikuje s žádným přístrojem.
 3. Klikněte na **Připojení** nebo otevřete **RidenLink → Připojení…**. Zadejte aktuální privátní IPv4 adresu ESP, volitelný API klíč a vypněte offline demo. Port HTTP je 80. V diagnostice lze zapnout **Vždy nahoře**.
 4. Adresa, režim demo, poloha a připnutí okna jsou uložené v aplikačních datech uživatele. API klíč je uložený pomocí Electron safeStorage, při nedostupnosti bezpečného úložiště zůstává pouze v paměti. Změna adresy zruší vazbu dřívějšího klíče, volba zapomenutí klíče zruší jeho uložení. Prázdný klíč umožňuje anonymní čtení.
+
+Položka **RidenLink → Otevřít web přístroje** otevře systémový prohlížeč na uložené IP adrese ESP, kde je dostupná správa přístroje. V místním demu je tato akce nedostupná. V prohlížeči se přihlaste přímo na ESP. **Nápověda → Vydání a aktualizace Desktopu** otevře oficiální seznam vydání na GitHubu, odkud můžete ručně stáhnout novou verzi Desktopu.
 
 K dispozici je virtuální čelní panel RD6006, přehled hodnot, grafy U/I/P, statistika a diagnostika. Lokální historie zobrazení obsahuje až poslední hodinu a je dostupný její jednorázový CSV export. Při změně spojení nebo zdroje údajů panel neprezentuje dřívější hodnotu jako aktuální.
 

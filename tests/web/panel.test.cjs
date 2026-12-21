@@ -274,3 +274,62 @@ test('browser drops access after two transport failures and never retries HTTP o
     assert.equal(p.run('recoveringRead'),false);
   }
 });
+
+test('maintenance accepts only fresh zeros from physical UART and original release OTA filename',()=>{
+  const p=panel(), now=Date.now();
+  p.context.window={};
+  const real={...sample,source:'uart',measurement:{...sample.measurement,output:false,voltage_v:0,current_a:0,power_w:0}};
+  p.elements.get('settingsDialog').open=true;
+  p.elements.get('otaFile').files=[{name:'ridenlink-0.8.0-rc2-esp8266-ota.bin',size:123}];
+  p.run('settingsSystem={boot_id:"old",version:"0.8.0-rc1",ota_ready:true,installation_saved:true}');
+  p.run('renderSession({identity:"admin",can_manage:true,csrf:"fixture"})');
+  invoke(p,real,now);
+  assert.equal(p.elements.get('otaUpload').disabled,false);
+  assert.equal(p.run('firmwareTarget($("otaFile").files[0])'),'0.8.0-rc2');
+  for(const payload of [{...real,local_demo:true},{...real,source:'simulator'},{...real,measurement:{...real.measurement,power_w:.01}},{...real,measurement:{...real.measurement,protection:2}},{...real,measurement:{...real.measurement,output:true}}]){
+    invoke(p,payload,now);assert.equal(p.elements.get('otaUpload').disabled,true);
+  }
+  invoke(p,real,now-3100);assert.equal(p.elements.get('otaUpload').disabled,true);
+  invoke(p,real,now);p.run('settingsSystem.installation_saved=false;updateControl()');assert.equal(p.elements.get('otaUpload').disabled,true);
+  p.run('settingsSystem.installation_saved=true');
+  invoke(p,real,now);p.run('settingsBusy=true;updateControl()');assert.equal(p.elements.get('otaUpload').disabled,true);
+  p.run('settingsBusy=false;renderSession(null);updateControl()');assert.equal(p.elements.get('otaUpload').disabled,true);
+  p.run('renderSession({identity:"admin",can_manage:true,csrf:"fixture"})');p.context.window={ridenDesktop:{}};p.run('updateControl()');assert.equal(p.elements.get('otaUpload').disabled,true);
+  assert.equal(p.run('firmwareTarget({name:"ridenlink-0.8.0-esp8266-serial.bin"})'),null);
+});
+
+
+test('release check parses strict semver and contacts only fixed API on request without credentials',async()=>{
+  const p=panel();p.context.window={};
+  p.run('settingsSystem={version:"0.8.0-rc2"}');
+  assert.equal(p.run('compareReleaseVersions("0.8.0-rc2","v0.8.0")'),-1);
+  assert.equal(p.run('compareReleaseVersions("0.8.0-rc.2","v0.8.0-rc.10")'),-1);
+  assert.equal(p.run('compareReleaseVersions("1.10.0","v1.2.0")'),1);
+  assert.equal(p.run('compareReleaseVersions("1.0.0+build.2","v1.0.0+build.3")'),0);
+  assert.equal(p.run('compareReleaseVersions("1.0.0-01","v1.0.0")'),null);
+  assert.equal(p.run('compareReleaseVersions("1.0.0","1.00.0")'),null);
+  assert.equal(p.requests.length,0);
+  p.schedule({ok:true,json:async()=>({tag_name:'v0.8.0',draft:false,prerelease:false,html_url:'https://example.invalid/'})});
+  await p.run('checkLatestRelease()');
+  assert.equal(p.requests.length,1);
+  assert.equal(p.requests[0].url,'https://api.github.com/repos/MartinDejmal/RidenLink/releases/latest');
+  assert.equal(p.requests[0].options.credentials,'omit');
+  assert.equal(p.requests[0].options.referrerPolicy,'no-referrer');
+  assert.equal(p.requests[0].options.redirect,'error');
+  assert.match(p.elements.get('releaseMessage').textContent,/Novější stabilní vydání 0.8.0/);
+  p.schedule({ok:true,json:async()=>({tag_name:'v0.8.0-rc3',draft:false,prerelease:true})});
+  await p.run('checkLatestRelease()');assert.match(p.elements.get('releaseMessage').textContent,/nepodařilo ověřit/);
+  p.schedule({ok:false,status:403});await p.run('checkLatestRelease()');assert.match(p.elements.get('releaseMessage').textContent,/nepodařilo ověřit/);
+  p.context.window={ridenDesktop:{}};await p.run('checkLatestRelease()');assert.equal(p.requests.length,3);
+});
+
+test('reboot confirmation waits for changed boot with current valid and safe UART measurement',async()=>{
+  const p=panel();p.context.window={};
+  const real={...sample,version:'0.8.0',source:'uart',measurement:{...sample.measurement,output:false,voltage_v:0,current_a:0,power_w:0}};
+  const responses=[{...real,boot_id:'before'},{...real,boot_id:'after',valid:false},{...real,boot_id:'after',age_ms:3100},{...real,boot_id:'after'}];
+  let calls=0;
+  p.context.fetch=async()=>({ok:true,json:async()=>responses[calls++]});
+  p.context.setTimeout=(fn,ms)=>{if(ms===2000)queueMicrotask(fn);return 1;};
+  await p.run('verifyDeviceRestart("before","0.8.0")');
+  assert.equal(calls,4);assert.match(p.elements.get('maintenanceResult').textContent,/Restart ověřen/);
+});
