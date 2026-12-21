@@ -1,5 +1,7 @@
 # Podepsané aktualizace OTA
 
+Od 0.8.0 je pro běžnou aktualizaci dostupný [webový formulář správce](INSTALL-080.md). Níže je servisní postup pro ArduinoOTA. U individuálního záznamu device.bin je servisní heslo v ota-password.txt. Před použitím tools/deploy.py musí odpovídat položce ota v lokálním access.json a prostředí musí mít správný klíč.
+
 RidenLink používá ArduinoOTA z ESP8266 Arduino core a ověřování podpisu SHA-256/RSA knihovnou BearSSL. Po prvotním sériovém nahrání firmware vystaví službu na UDP 8266 v místní síti a požaduje vlastní heslo. Aktualizaci zapíše do volného prostoru flash a připraví restart až po úspěšném ověření podpisu veřejným klíčem. Aktualizace souborového systému je zakázána. Web je součástí firmwaru.
 
 ## Konfigurace a provoz

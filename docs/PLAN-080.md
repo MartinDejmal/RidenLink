@@ -2,7 +2,16 @@
 
 Vývoj vychází z v0.7.0. Cílem je aktualizovat ESP z prohlížeče bez instalace vývojových nástrojů. Ověření podpisu již existuje v ArduinoOTA. Podepisuje vydavatel, uživatel vybírá hotový soubor. Správa je vyhrazena webové relaci správce. Aplikační klíč write dál řídí výstup, nezíská správu zařízení.
 
-## Postup
+## Stabilní 0.8.0 · 21. 12. 2026
+
+[GitHub Release](https://github.com/MartinDejmal/RidenLink/releases/tag/v0.8.0) · [Příručka](RidenLink-0.8.0-cs.pdf) · [Instalace](INSTALL-080.md) · [Kontrola sestavení](https://github.com/MartinDejmal/RidenLink/actions/runs/50825256481)
+
+- Firmware, desktop a MCP uvádějí 0.8.0. Zdrojový kód ESP a webu se proti RC2 nezměnil. Úspěšně ověřena shoda vloženého webu, podpis a opakované zabalení. Obraz factory má 512 960 B, OTA 513 220 B. V distribučních obrazech nebyl nalezen původní instalační záznam ani instalační hesla.
+- Webový formulář provedl jeden přenos RC2 → 0.8.0. Po HTTP 200 ověřena změna boot_id, správná verze, platná data UART a stav OFF. Nastavení 5 V / 6 A, ochrany, M0–M9 a metadata API klíčů zůstaly zachované. Funguje původní přihlášení správce.
+- Při souběhu po OTA za 190 s prošlo 93 čtení webu, 92 vzorků CSV bez mezer, 95 volání MCP bez chyby i opakování a čtyři přihlášení po 16 čteních. Prošla následná kontrola historie, všech deseti pamětí a obsluhy požadavků během přihlášení. Hodinový běh níže patří RC2.
+- Na počítači prošlo 30 testů MCP a 20 testů desktopu. Ověřen obsah obou desktopových archivů x64 a shoda aplikace včetně webu se zdroji. Testy rozbalených aplikací proběhly na Windows a v Ubuntu 24.04 přes WSLg s vypnutou akcelerací GPU. PDF má osm stran a odkazy na označenou verzi.
+
+## Původní postup vývoje
 
 1. A/B/D · Oddělit údaje jednotlivého modulu od distribučního obrazu. Zachovat starý formát Wi-Fi a úložiště účtu. Přidat typ sestavení a verzi do podepsaného obrazu, vázat změny zařízení na potvrzený stav OFF.
 2. B/D/G · Přenos do volné oblasti flash, kontrola integrity a cíle, restart a nové ověření verze. Neúspěšný přenos nesmí spustit restart. Připravit manifest a kontrolu veřejných příloh.
@@ -50,10 +59,10 @@ V 16. sekundě se po překročení času pro připojení opakovala diagnostika (
 
 - Firmware 0.8.0-rc2 · factory 512 976 B, OTA 513 236 B. Ověřen podpis OTA, shoda těla s factory, cílová konfigurace, verze, otisk veřejného klíče, manifest, součty SHA-256 a vložený web. Kontrola nenašla původní instalační záznam ani tři instalační hesla. Opakované zabalení stejných vstupů dalo totožné soubory.
 - Desktop 0.8.0-alpha1 · 20 testů prošlo. Windows x64 ZIP (74 souborů) a Linux x64 tar.gz (73 souborů) souhlasí po bajtech se sestavenými adresáři. Ověřena licence, oprávnění Linuxu a obsah ASAR vůči zdrojům včetně vloženého webu. Po rozbalení prošly v demu nastavení, paměti i uložení profilu. [Prostředí a omezení](../desktop/README.md).
-- Příručka RC2 · 7 stran, 7 záložek, všech pět odkazů míří na existující soubory ve větvi. Před stabilním vydáním aktualizovat verzi a odkazy, sestavit finální archivy a znovu spočítat součty.
+- Příručka RC2 · 7 stran, 7 záložek, všech pět odkazů míří na existující soubory ve větvi. Výsledky pro finální balíčky jsou v oddílu o stabilní verzi.
 
-## Omezení kandidáta
+## Omezení verze 0.8.0
 
 Na skutečném zařízení zatím nebylo ověřeno první spuštění čisté flash s instalačním souborem, AP a ztráta nové sítě při konfiguraci. Přerušení zápisu se testovalo v simulaci. Sériovou obnovu a tyto zkoušky provádět na samostatném modulu. Fyzické ověření konfiguračního AP je odložené.
 
-V této verzi je IP z DHCP a UART určuje sestavení. Desktop v 0.8.0-alpha1 otevírá správu ESP v prohlížeči a z nabídky odkazuje na vydání. Automatickou instalaci desktopu ani automatický návrat po poruše startu nepodporuje. [Průvodce](INSTALL-080.md) · [PDF](RidenLink-0.8.0-rc2-cs.pdf).
+V této verzi je IP z DHCP a UART určuje sestavení. Desktop 0.8.0 otevírá správu ESP v prohlížeči a z nabídky odkazuje na vydání. Automatickou instalaci desktopu ani automatický návrat po poruše startu nepodporuje. [Průvodce](INSTALL-080.md) · [PDF](RidenLink-0.8.0-cs.pdf).

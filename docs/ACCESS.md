@@ -1,10 +1,10 @@
 # Přístup na ESP
 
-Všechny dosavadní čtecí cesty zůstávají veřejné. Autentizace je nezávislá na tom, zda konkrétní sestavení a stav zdroje dovolují fyzický zápis. Správce webu spravuje přihlašovací údaje. API klíč s rozsahem `write` smí řídit přístroj stejně jako správce webu. Klíč `read` identifikuje klienta. Správce vidí přes `GET /api/v1/audit` posledních 12 událostí řízení v RAM. Čtení telemetrie se neloguje.
+Měření, stav, historie, statistiky a paměti zůstávají veřejné. Nastavení sítě, vyhledávání Wi-Fi, restart a webová aktualizace vyžadují relaci správce. Podrobnosti viz [správa ESP](API.md). Autentizace je nezávislá na tom, zda konkrétní sestavení a stav zdroje dovolují fyzický zápis. Správce webu spravuje přihlašovací údaje. API klíč s rozsahem `write` smí řídit přístroj stejně jako správce webu. Klíč `read` identifikuje klienta. Správce vidí přes `GET /api/v1/audit` posledních 12 událostí řízení v RAM. Čtení telemetrie se neloguje.
 
 ## Přihlášení do webu
 
-Na webu ESP zvolte **Přihlásit**. Vyplňuje se pouze heslo. Pro první přihlášení použijte obsah souboru `local/admin-password.txt` z prostředí, ve kterém bylo zařízení poprvé nakonfigurováno pro správu přístupu. Jiný klon projektu může mít vlastní testovací údaje. Vytvoření API klíče heslo nemění.
+Na webu ESP zvolte **Přihlásit**. Vyplňuje se pouze heslo. Pro první přihlášení použijte obsah souboru `admin-password.txt` z původní instalace. Při vlastním sestavení je v `local/`, při první instalaci distribučního obrazu ve stejné složce jako `device.bin`. Jiný klon projektu může mít vlastní testovací údaje. Vytvoření API klíče heslo nemění.
 
 - Při HTTP 401 s chybou `invalid_password` zkontrolujte, zda správce hesel nedoplňuje staré údaje. Položka `password` v `access.json` sloužila pro HTTP Basic do rc1. OTA má samostatné heslo. Klíč aplikace neopravňuje ke správě webu.
 - Při HTTP 403 s chybou `origin_mismatch` otevřete stránku přímo na IP adrese ESP v důvěryhodné LAN.

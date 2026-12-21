@@ -1,6 +1,6 @@
 # RidenLink Desktop 0.8.0
 
-Samostatný panel pro Windows, Linux a macOS. Electron zobrazuje tentýž web sestavený přes `web/bundle.cjs` jako firmware a předává pevně povolené požadavky API přímo do ESP v místní síti. Raspberry Pi ani MCP nejsou k provozu potřeba.
+[Uživatelská příručka 0.8.0](../docs/RidenLink-0.8.0-cs.pdf) · Distribuční archivy pro Windows a Linux x64. Pro macOS je dostupné sestavení ze zdrojů. Electron zobrazuje tentýž web sestavený přes `web/bundle.cjs` jako firmware a předává pevně povolené požadavky API přímo do ESP v místní síti. Raspberry Pi ani MCP nejsou k provozu potřeba.
 
 ## Použití
 
@@ -59,6 +59,8 @@ python package.py darwin x64
 Pro macOS sestavujte na macOS a proveďte následné platformní podepsání/notarizaci podle způsobu distribuce. Linuxový archiv obnovuje spouštěcí příznaky Electronu i při sestavování na Windows. Cílová Linux distribuce musí umožňovat standardní Chromium sandbox. Archiv rozbalte pomocí `tar -xzf`. Nepoužívejte přepínač pro vypnutí sandboxu.
 
 Veškeré balíčky a rozbalená distribuce jsou ve `desktop/dist/`, závislosti v `desktop/node_modules/`; obě cesty jsou ignorované v Gitu. Před vydáním ověřte, že sestavení obsahuje aktuální výstup `renderWeb()` a sdílený validátor `profiles/library.js`.
+
+Ve verzi 0.8.0 prošlo 20 testů desktopu. Po rozbalení finálních archivů x64 prošlo místní demo, nastavení, deset pamětí a uložení profilu na Windows i na Ubuntu ve WSLg s vypnutou akcelerací GPU.
 
 U 0.8.0-alpha1 byly 21. 12. 2026 rozbaleny a spuštěny archivy pro Windows x64 a Ubuntu 24.04 x64 ve WSLg. V obou prošlo místní demo včetně nastavení, deseti pamětí a uložení profilu. Ubuntu vyžadovalo knihovny NSS a NSPR (balíčky libnss3 a libnspr4). Ve WSLg s výchozí akcelerací hlásil Chromium při vykreslování chyby SharedImage. Při spuštění `./ridenlink --disable-gpu` zmizely. Nativní Linux mimo WSL a macOS nejsou tímto testem pokryty.
 

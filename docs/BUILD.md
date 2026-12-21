@@ -1,4 +1,6 @@
-# Sestavení RidenLinku 0.7.0
+# Sestavení RidenLinku 0.8.0
+
+Pro hotové soubory z GitHubu a migraci ze starší verze použijte [instalační postup](INSTALL-080.md). Následující příklady popisují vlastní sestavení.
 
 ## Vývojové prostředí
 
@@ -25,9 +27,10 @@ I kontrolní sestavení vytvoří lokální údaje. Před sestavením pro již o
 | signing.pem | Soukromý klíč pro podpis OTA. Po jeho ztrátě je nutná sériová obnova. |
 | access.json | Heslo OTA a údaje pro kompatibilitu s původním Basic. |
 | admin-password.txt | Statické počáteční heslo konkrétní instalace. Změněné heslo uchovává ESP. |
+| setup-password.txt | Heslo první konfigurace AP u soukromého sestavení. |
 | wifi.json | Ručně vytvořený JSON s řetězci `ssid` a `password` pro stolní nastavení. |
 
-Wi-Fi se ukládá do emulované EEPROM. Web je součástí programu, přístupy mají samostatný svazek. Zachovejte rozložení 4 MB flash s 1 MB pro FS. Nesdílejte ani podepsaný obraz, obsahuje přihlašovací údaje.
+Wi-Fi a přístupy mají oddělené svazky. Při přechodu z 0.7.0 se Wi-Fi načte z původní emulované EEPROM. Zachovejte rozložení 4 MB flash s 1 MB pro FS. Běžné soukromé sestavení obsahuje instalační hesla. Pro distribuci použijte výhradně `--distributable` a [kontrolu balíčku](INSTALL-080.md#distribuce).
 
 ## Varianty a první instalace
 
@@ -74,9 +77,9 @@ python tools/build.py read-01 --baud 115200 --address 1
 python tools/deploy.py read-01 --ip $ip --isolated-bench
 
 # Po osazení a ověření čtení, výstup OFF a zátěž odpojená
-python tools/build.py 0.7.0 --baud 115200 --address 1 --control full
-python tools/deploy.py 0.7.0 --ip $ip --output-off
-python tests/installed_idle.py $ip 0.7.0
+python tools/build.py 0.8.0 --baud 115200 --address 1 --control full
+python tools/deploy.py 0.8.0 --ip $ip --output-off
+python tests/installed_idle.py $ip 0.8.0
 ```
 
 Při každé změně obrazu použijte novou verzi. Ověřte [přístup](ACCESS.md) a [postup návratu](OTA.md). Před nahráním musí být na PC dostupný balíček PlatformIO s nástrojem espota.py pod uživatelským profilem.
