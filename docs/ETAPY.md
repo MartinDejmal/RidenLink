@@ -119,6 +119,24 @@ Po návratu k nedostupnému serveru po dobu 45 s zůstal stav waiting a čas pok
 
 Po obnovení UTC bez NTP a dalším restartu se potvrdila nová adresa, původní konfigurace, zdroj času uptime a neznámé UTC. Po tomto startu se vyskytl jeden timeout registru 527. Před stabilním vydáním prověřit časování prvních dotazů UART po restartu. Obnoveno ON při 5 V / 0,5 A do 47 Ω. Odezva 4,99 V, 105–106 mA, 0,52 W v CV. Na nové adrese prošlo čtení MCP a desktop uložil 12 nenulových vzorků CSV bez mezer.
 
+### 0.8.2-rc3 · časování UART a příprava 0.8.2 · 21. 12. 2026
+
+Na RD6006 s UniSoft 1.42.1p a UART 115200/001 byla při vypnutém výstupu porovnána opakovaná softwarová restartování ESP. Samotný zdroj zůstal pod napětím.
+
+- rc2 při každém ze tří restartů zaznamenala právě jeden timeout. Dvakrát šlo o registr 525 a jednou o 527. Nejdelší cyklus trval 920–921 ms.
+- rc3 po podepsané OTA i při šesti dalších restartech zaznamenala nulu chyb. Při šesti restartech měřila před zahájením dotazování vždy prodlevu 884 ms. První spuštění polleru nastalo za 4 175–4 176 ms. V kontrolních odečtech po 7–9 s měly cykly 51–61 ms. Samostatně po OTA začal poller až za 7 556 ms.
+- Výsledky odpovídají prodlevě hlavní smyčky v době prvního čtení. Konkrétní původ prodlevy uvnitř ESP nebyl izolován. Nejde o důkaz vady konkrétního registru. Studený start celé sestavy nebyl v této sérii ověřen.
+
+První čtení nyní počká na 250 ms bez mezery přes 50 ms a nezačne před 3 250 ms. Po 5 s od startu se na ustálení dále nečeká. Nevyžaduje se funkční Wi-Fi. Timeout rámce 250 ms, počítání chyb, limity a ochrany zůstaly beze změny. Diagnostiku popisuje API.
+
+Po obnovení ON při 5 V / 0,5 A do 47 Ω proběhl na rc3 souběh po dobu 180,188 s. Web měl 120 odpovědí bez chyb a zastaralých odečtů, desktop 109 vzorků CSV bez mezer včetně přesahu, MCP 90/90 volání bez opakování. Přibylo 170 cyklů a 365 HTTP požadavků bez chyb UART, restartů a obnovení Wi-Fi. Maximum 0,52 W při limitu testu 10 W. Aktuální režim CV a odečet 4,99 V / 106 mA.
+
+Pro stabilní 0.8.2 vznikly podepsaný OTA obraz a odpovídající tovární obraz, manifest, veřejný klíč, příručka a archivy pro Windows a Linux x64. Rozbalené aplikace prošly testem dema, deseti pamětí a profilů ve Windows a v Linuxu přes WSL. Původní archiv z Windows neuchoval spustitelné příznaky Linuxu. Do ověřené sady byl zařazen nově zabalený archiv se správnými právy. Ověřen podpis OTA, shoda továrních dat a součty všech sedmi příloh.
+
+Příprava proběhla bez vydání tagu nebo zveřejnění příloh. Fyzicky testována rc3, finální obraz 0.8.2 ještě nebyl nahrán. Před publikací ověřit finální OTA, první odečty a přístup po restartu. Fyzický test instalátoru a AP na prázdném modulu zůstává v backlogu.
+
+[Návrh poznámek k vydání](RELEASE-082.md) · [Kontrolní součty připravené sady](SHA256SUMS-082.txt)
+
 ### Původní zadání 0.8.2
 
 Uživatel najde zdroj v desktopu i bez znalosti IP adresy.
