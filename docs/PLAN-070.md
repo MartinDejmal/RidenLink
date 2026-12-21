@@ -28,3 +28,13 @@ python tests/soak.py <IPv4> 170 --idle --memories
 ```
 
 První test porovnává seznam M0–M9 a jednotlivé sloty s průběžnou kontrolou výstupu, M0 také s nastavením a ochranami. Druhý vyžaduje čisté statistiky od startu, úplnou historii a shodu obsluhované stránky. S přepínačem `--anonymous` prohlížeč heslo nepoužije a zůstane nepřihlášený. Výchozí souběh přihlašuje a odhlašuje správce v dočasném prohlížeči, čte paměti tlačítkem MEM a sleduje Electron s CSV. Lokální MCP střídá osm čtecích nástrojů po dvou sekundách. Při běžné odezvě pokryje za 160 sekund deset detailů. V local/soak-*/mcp.jsonl ověřte pokrytí všech čísel slotů i případná opakování transportu. Žádný z těchto testů neposílá příkazy SET ani ON/OFF.
+
+## Fyzická přejímka 0.7.0-rc1 dne 21. 12. 2026
+
+Na RD6006 s UniSoftem 1.42.1p a UART 115200/001 proběhla OTA z 0.6.0 na kandidáta [9a9ba02](https://github.com/MartinDejmal/RidenLink/commit/9a9ba027e2ab6f605bfc63bbfe8d0bcca1d1fd9a). Ověřen podpis obou obrazů a shoda servírovaného webu. Výstup OFF po celou dobu, bez příkazů SET, ON nebo OFF. Ochrany a nastavení se nezměnily.
+
+- FC03 pro 60 registrů od 920 uspěl. M0 souhlasí s aktuálním nastavením i ochranami, všech deset detailů se shoduje se seznamem. Ověřeno přes API a MCP. Web přes MEM zobrazil deset karet s ochranami. Fyzické porovnání uložených předvoleb s panelem zůstává otevřené.
+- Dvouminutový souběh s přihlášením při startu prošel. Web 68 odpovědí, bez chyb a zastaralých odečtů, Electron 62 vzorků CSV bez mezer a MCP 65 volání bez opakování.
+- Při dvou pokusech přihlásit web do již běžícího souběhu se přerušilo HTTP. V prvním scénáři předcházelo chybné heslo z oddělené testovací sestavy a nové spuštění webu, ve druhém byl web spuštěn znovu po neúspěšné kontrole MEM s otevřeným dialogem správce. Zaznamenáno 14 a 12 neúspěšných volání MCP. Po zastavení klientů v prvním případě a samotného desktopu ve druhém se spojení obnovilo bez restartu ESP. Maximální doba obsluhy HTTP 2 012 ms. Časová souvislost s přihlášením neurčuje příčinu. Před vydáním ověřit zvlášť připojení klienta v průběhu provozu, dobu přihlášení a chování fronty při souběžných opakováních GET.
+- Anonymní souběh s `--idle --memories --anonymous` prošel. Web 88 odpovědí bez chyb, MEM zobrazilo i ochrany, Electron 87 nulových vzorků bez mezer a MCP 90/90 na první pokus s nejdelším voláním 141 ms. Ověřeno všech deset detailů proti seznamu.
+- Po 628 s běhu 552 vzorků, bez hlášených mezer, chyb UART, obnovení Wi-Fi nebo HTTP. Minimum volné haldy 20 424 B. Zkouška použití profilu na skutečném zařízení a porovnání s panelem zůstávají otevřené.
