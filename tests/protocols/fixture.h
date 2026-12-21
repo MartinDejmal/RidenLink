@@ -3,6 +3,7 @@
 
 inline lab::Cache fixtureCache() {
     lab::Cache cache{};
+    cache.version = "0.9.0-rc1";
     auto& s = cache.snapshot;
     s.model = 60062;
     s.serial = 0x1234abcd;

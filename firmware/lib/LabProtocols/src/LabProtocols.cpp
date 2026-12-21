@@ -229,8 +229,8 @@ FeedResult ScpiSession::execute(const Cache& cache, Response& response) {
             }
             const auto& s = cache.snapshot;
             if (idn) {
-                char text[64];
-                snprintf(text, sizeof(text), "RidenLink,RD6006,%lu,0.9.0\n", static_cast<unsigned long>(s.serial));
+                char text[96];
+                snprintf(text, sizeof(text), "RidenLink,RD6006,%lu,%.40s\n", static_cast<unsigned long>(s.serial), cache.version ? cache.version : "unknown");
                 reply(response, text);
             } else if (voltage) decimal(response, s.outputVoltageMv);
             else if (current) decimal(response, s.outputCurrentMa);

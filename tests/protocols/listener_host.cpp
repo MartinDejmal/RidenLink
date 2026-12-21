@@ -60,6 +60,7 @@ bool labScpiEnabled() { return enabled; }
 bool labModbusEnabled() { return enabled; }
 uint32_t t = 0;
 uint32_t millis() { return t; }
+#define RIDEN_VERSION "0.9.0-rc1"
 #include "LabListeners.h"
 
 int main() {

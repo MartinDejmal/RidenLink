@@ -45,7 +45,7 @@ int main() {
     ScpiSession a, b;
     Response response{};
     assert(scpi(a, cache, "*ID", response) == FeedResult::Pending && a.pending());
-    expect(a, cache, "N?\r\n", "RidenLink,RD6006,305441741,0.9.0\n");
+    expect(a, cache, "N?\r\n", "RidenLink,RD6006,305441741,0.9.0-rc1\n");
     expect(a, cache, "  meas:volt? \n", "12.340\n");
     expect(a, cache, "MEAS:CURR?\n", "1.234\n");
     expect(a, cache, "MEAS:POW?\n", "15.230\n");

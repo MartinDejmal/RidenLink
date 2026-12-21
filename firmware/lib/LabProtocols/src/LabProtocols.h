@@ -9,6 +9,7 @@ namespace lab {
 struct Cache {
     riden::Snapshot snapshot;
     bool fastFresh, settingsFresh, slowFresh;
+    const char* version;
 };
 
 struct Response {

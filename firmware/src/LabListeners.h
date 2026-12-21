@@ -51,6 +51,7 @@ struct LabListener {
     if (!active || !client.available()) return;
     // At most one reply and 64 bytes of input per loop. No waiting for data.
     lab::Cache cache{};
+    cache.version = RIDEN_VERSION;
     if (poller.controlFresh(now)) {
       cache.snapshot = poller.snapshot();
       cache.fastFresh = cache.settingsFresh = cache.slowFresh = true;
