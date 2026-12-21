@@ -67,7 +67,17 @@ Při přípravě testů se jednou uzavřelo spojení během přihlašování bez
 
 [Referenční příručka UniSoft, str. 77](https://github.com/wildekek/rdtech-firmware-unisoft/blob/main/RD60xx%20Custom%20Firmware%20Reference.pdf) uvádí registry 48–53 v pořadí rok, měsíc, den, hodina, minuta, sekunda. Dosavadní snímky z 1.42.1p tento rozsah neobsahují. Při OFF připravit dvě čtení FC03 od adresy 48 v délce šesti slov s odstupem několika sekund, zkontrolovat rozsahy, posun času a shodu s panelem. Do ověření ponechat zápisy hodin RD6006 vypnuté.
 
-Zbývá skutečný výpadek Wi-Fi a změna DHCP, ověření trvalého nastavení po restartu a ověření registrů hodin panelu.
+### Restart ESP a návrat na Wi-Fi · 21. 12. 2026
+
+Po ručním restartu zdroje desktop znovu našel RD6006 přes mDNS a přihlášení správce bylo dostupné. Před jednotlivými kroky a po nich byl ověřen výstup OFF.
+
+Po synchronizaci s pool.ntp.org v pásmu Europe/Prague vrátil restart ESP HTTP 202. Nový start s platným odečtem OFF byl ověřen za 6,28 s. Uložený server a pásmo přežily restart, čas se znovu synchronizoval (UTC+1) a seznam API klíčů zůstal shodný. Obnoveno UTC bez NTP.
+
+Při zkoušce připojení k nedostupnému náhodnému SSID se ESP skutečně odpojilo. Klient během čtení odpovědi POST /api/v1/network překročil časový limit 7 s a během odpojení selhalo i odhlášení. Požadavek nebyl opakován. Po návratu hlásilo API stav reverted, jedno obnovení Wi-Fi a žádný restart HTTP. Desktop znovu našel stejný modul na původní IP. Další restart ESP potvrdil stav configured, zachování sítě, jména, adresy a seznamu klíčů, UTC bez NTP a výstup OFF při 5 V / 6 A. Odhlášení vrátilo HTTP 200.
+
+**Pro rc2** prověřit, zda přepnutí sítě v následujícím průchodu smyčkou nepředběhne doručení celé odpovědi 202. Otestovat dokončení odpovědi před odpojením a obnovu klienta při nejasném výsledku bez opakování zápisu. Ověřit i úklid testovacích relací při chybě.
+
+Zkouška návratu z chybné konfigurace nepokrývá výpadek AP ani změnu adresy DHCP. Zbývá též ověřit hodiny fyzického panelu podle postupu výše.
 
 Uživatel najde zdroj v desktopu i bez znalosti IP adresy.
 
