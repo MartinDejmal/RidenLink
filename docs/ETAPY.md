@@ -46,6 +46,27 @@ Na fyzickém RD6006 s UniSoft 1.42.1p běžely současně přihlášený web v C
 
 Za 3 600 s provozu ESP přibylo 3 413 měřicích cyklů a 9 650 HTTP požadavků. Žádné chyby UART ani CRC, timeouty UART, restarty HTTP či ESP nebo obnovení Wi-Fi. Minimum volné haldy 14 488 B. Výstup zůstal OFF při nastavení 5 V / 6 A, nejvyšší zaznamenaný výkon 0 W. Test neověřuje spínání ani provoz pod zátěží.
 
+### Zátěž 47 Ω / 50 W · 21. 12. 2026
+
+Na stejném přístroji proběhly čtyři samostatné cykly. Při OFF se nastavil pracovní bod, po jeho kontrole se zapnul výstup. Po každé sérii následovalo OFF, kontrola nulového napětí, proudu a výkonu a obnova 5 V / 6 A. Při zapínání byl součin nastaveného napětí a proudového limitu nejvýše 3,6 W při povolených 10 W. Ochrany zůstaly beze změny.
+
+| Nastavení | Režim | Napětí | Proud | Výkon | Ustálené odečty |
+|---|---|---:|---:|---:|---:|
+| 5 V / 300 mA | CV | 4,99 V | 106 mA | 0,52 W | 5 |
+| 9 V / 300 mA | CV | 8,99 V | 191 mA | 1,71 W | 36 |
+| 12 V / 300 mA | CV | 11,98 V | 255 mA | 3,05 W | 5 |
+| 5 V / 75 mA | CC | 3,41–3,42 V | 72 mA | 0,24 W | 5 |
+
+Hodnoty hlásí RD6006 přes UART. Přesnost nebyla ověřena externím měřidlem. Během 105 s přibylo 99 cyklů a 230 HTTP požadavků bez nárůstu chyb měření, restartů HTTP nebo obnovení Wi-Fi. ESP evidovalo osm změn výstupu, dvě změny režimu a nejvýše 3,05 W.
+
+Při 9 V proběhl krátký souběh anonymního webu (12 odpovědí bez chyb a zastaralých odečtů), desktopu (12 nenulových vzorků CSV bez mezer) a lokálního nástroje MCP (18 volání riden_measure). Hodinová zkouška výše proběhla při OFF.
+
+Při přípravě testů se jednou uzavřelo spojení během přihlašování bez odpovědi. Po zátěžové zkoušce další přihlášení narazilo na HTTP 429 session_limit. Lokální skripty neodhlašovaly všechny relace. Při automatizaci opakovaně používat jednu relaci a v bloku finally provést odhlášení. [Přístup a limity](ACCESS.md).
+
+### Hodiny panelu
+
+[Referenční příručka UniSoft, str. 77](https://github.com/wildekek/rdtech-firmware-unisoft/blob/main/RD60xx%20Custom%20Firmware%20Reference.pdf) uvádí registry 48–53 v pořadí rok, měsíc, den, hodina, minuta, sekunda. Dosavadní snímky z 1.42.1p tento rozsah neobsahují. Při OFF připravit dvě čtení FC03 od adresy 48 v délce šesti slov s odstupem několika sekund, zkontrolovat rozsahy, posun času a shodu s panelem. Do ověření ponechat zápisy hodin RD6006 vypnuté.
+
 Zbývá skutečný výpadek Wi-Fi a změna DHCP, ověření trvalého nastavení po restartu a ověření registrů hodin panelu.
 
 Uživatel najde zdroj v desktopu i bez znalosti IP adresy.
