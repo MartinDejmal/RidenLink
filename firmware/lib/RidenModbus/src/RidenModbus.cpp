@@ -8,10 +8,25 @@ namespace {
 struct Block { uint16_t first, count; };
 const Block blocks8[] = {{0, 4}, {512, 2}, {515, 8}, {525, 1}, {527, 2}, {538, 8}};
 const Block blocks7[] = {{0, 4}, {512, 2}, {4, 2}, {8, 7}, {16, 3}};
+const Block blocksFast[] = {{519, 4}, {525, 1}};
+const Block blocksSettings[] = {{516, 3}, {538, 8}};
+const Block blocksSlow[] = {{0, 4}, {512, 2}, {515, 1}, {527, 2}};
 struct Map { const Block* blocks; size_t count; };
 const Map v8{blocks8, sizeof(blocks8)/sizeof(Block)};
 const Map v7{blocks7, sizeof(blocks7)/sizeof(Block)};
 const Map& mapFor(uint16_t protocol) { return protocol == 7 ? v7 : v8; }
+const Map fast{blocksFast, sizeof(blocksFast)/sizeof(Block)};
+const Map settings{blocksSettings, sizeof(blocksSettings)/sizeof(Block)};
+const Map slow{blocksSlow, sizeof(blocksSlow)/sizeof(Block)};
+const Map& mapForGroup(PollGroup group) {
+    switch (group) {
+    case PollGroup::Settings: return settings;
+    case PollGroup::Slow: return slow;
+    default: return fast;
+    }
+}
+const uint32_t groupIntervalMs[] = {200, 500, 1000};
+const uint32_t groupMaximumAgeMs[] = {500, 1200, 2500};
 const uint8_t readFunction = 3;
 
 uint16_t word(const uint8_t* bytes) {
@@ -38,7 +53,7 @@ bool allowedRead(uint16_t first, uint16_t count) {
     if (first == 660 && count == 2) return true;
     // Preserve the original public single-temperature request.
     if (first == 527 && count == 1) return true;
-    for (const Map* map : {&v7, &v8}) {
+    for (const Map* map : {&v7, &v8, &fast, &settings, &slow}) {
         for (size_t i = 0; i < map->count; ++i) {
             if (map->blocks[i].first == first && map->blocks[i].count == count) return true;
         }
@@ -93,15 +108,84 @@ Error parseReadResponse(const uint8_t* frame, size_t size, uint8_t address,
 }
 
 Poller::Poller(Transport& transport, uint8_t address, uint32_t intervalMs,
-               uint32_t timeoutMs, uint32_t quietMs)
+               uint32_t timeoutMs, uint32_t quietMs, bool splitRates)
     : transport_(transport), address_(address), intervalMs_(intervalMs),
       timeoutMs_(timeoutMs ? timeoutMs : 1), quietMs_(quietMs ? quietMs : 1),
       snapshot_{}, pending_{}, hasSnapshot_(false), initialized_(false),
       failed_(false), snapshotTimeMs_(0), sequence_(0), lastActivityMs_(0),
-      cycleEndMs_(0), requestMs_(0), cycleStartMs_(0), diagnostics_{},
+      cycleEndMs_(0), requestMs_(0), cycleStartMs_(0), splitRates_(splitRates), diagnostics_{},
       stage_(Stage::Idle),
       lastError_(Error::None), exceptionCode_(0), block_(0), frame_{},
       frameSize_(0) {}
+
+bool Poller::groupFresh(PollGroup group, uint32_t nowMs) const {
+    const size_t index = static_cast<size_t>(group);
+    const auto& status = groups_[index];
+    return status.valid && nowMs - status.timeMs <=
+           (splitRatesActive() ? groupMaximumAgeMs[index] : 3000u);
+}
+
+bool Poller::controlFresh(uint32_t nowMs) const {
+    return hasSnapshot_ && !needFull_ && groupFresh(PollGroup::Fast, nowMs) &&
+           groupFresh(PollGroup::Settings, nowMs) && groupFresh(PollGroup::Slow, nowMs);
+}
+
+uint16_t Poller::activeFirst() const {
+    return (fullCycle_ ? mapFor(pending_.protocolVersion) : mapForGroup(activeGroup_)).blocks[block_].first;
+}
+uint16_t Poller::activeCount() const {
+    return (fullCycle_ ? mapFor(pending_.protocolVersion) : mapForGroup(activeGroup_)).blocks[block_].count;
+}
+size_t Poller::activeBlockCount() const {
+    return (fullCycle_ ? mapFor(pending_.protocolVersion) : mapForGroup(activeGroup_)).count;
+}
+
+void Poller::recordGroups(Error error, uint32_t nowMs) {
+    for (size_t index = 0; index < PollGroupCount; ++index) {
+        if (!fullCycle_ && index != static_cast<size_t>(activeGroup_)) continue;
+        auto& group = groups_[index];
+        ++group.completedCycles;
+        ++group.errorCounts[static_cast<size_t>(error)];
+        group.lastError = error;
+        group.valid = error == Error::None;
+        if (group.valid) {
+            group.timeMs = nowMs;
+            ++group.sequence;
+            ++group.successfulCycles;
+        } else {
+            ++group.failedCycles;
+            if (error == Error::Timeout) ++group.timeoutCount;
+        }
+    }
+}
+
+bool Poller::chooseCycle(uint32_t nowMs) {
+    fullCycle_ = !splitRatesActive() || needFull_;
+    if (fullCycle_) {
+        if (!needFull_ && nowMs - cycleEndMs_ < intervalMs_) return false;
+        // Initial or recovery full reads use the existing complete map.
+        if (!splitRatesActive() && nowMs - cycleEndMs_ < intervalMs_) return false;
+        pending_ = Snapshot{};
+        for (size_t i = 0; i < PollGroupCount; ++i) groupLastStart_[i] = nowMs;
+        return true;
+    }
+    bool due = false;
+    uint32_t maxOverdue = 0;
+    for (size_t index = 0; index < PollGroupCount; ++index) {
+        const uint32_t elapsed = nowMs - groupLastStart_[index];
+        if (elapsed < groupIntervalMs[index]) continue;
+        const uint32_t overdue = elapsed - groupIntervalMs[index];
+        if (!due || overdue > maxOverdue) {
+            activeGroup_ = static_cast<PollGroup>(index);
+            maxOverdue = overdue;
+            due = true;
+        }
+    }
+    if (!due) return false;
+    groupLastStart_[static_cast<size_t>(activeGroup_)] = nowMs;
+    pending_ = snapshot_;
+    return true;
+}
 
 bool Poller::adopt(const Snapshot& snapshot, uint32_t nowMs, uint32_t readDurationMs) {
     if (busy() || snapshot.model != 60062 ||
@@ -116,7 +200,11 @@ bool Poller::adopt(const Snapshot& snapshot, uint32_t nowMs, uint32_t readDurati
     detectedProtocol = snapshot.protocolVersion;
     cycleStartMs_ = nowMs - readDurationMs;
     cycleEndMs_ = lastActivityMs_ = nowMs;
+    fullCycle_ = true;
+    needFull_ = false;
+    for (size_t i = 0; i < PollGroupCount; ++i) groupLastStart_[i] = nowMs;
     recordCycle(Error::None, nowMs);
+    recordGroups(Error::None, nowMs);
     failed_ = false;
     lastError_ = Error::None;
     exceptionCode_ = 0;
@@ -141,13 +229,18 @@ void Poller::recordCycle(Error error, uint32_t nowMs) {
 }
 
 void Poller::fail(Error error, uint32_t nowMs, uint8_t exception) {
-    failedRegister = mapFor(pending_.protocolVersion).blocks[block_].first;
+    failedRegister = activeFirst();
     ++failures;
     diagnostics_.lastFailure = error;
     diagnostics_.lastFailedRegister = failedRegister;
     diagnostics_.lastFailureExceptionCode = exception;
     diagnostics_.lastFailureMs = nowMs;
     recordCycle(error, nowMs);
+    recordGroups(error, nowMs);
+    if (fullCycle_ || error == Error::UnsupportedDevice) {
+        needFull_ = true;
+        for (auto& group : groups_) group.valid = false;
+    }
     lastError_ = error;
     exceptionCode_ = exception;
     stage_ = Stage::Idle;
@@ -159,7 +252,7 @@ void Poller::fail(Error error, uint32_t nowMs, uint8_t exception) {
 
 void Poller::startRequest(uint32_t nowMs) {
     uint8_t request[8];
-    if (!makeReadRequest(address_, mapFor(pending_.protocolVersion).blocks[block_].first, mapFor(pending_.protocolVersion).blocks[block_].count, request)) {
+    if (!makeReadRequest(address_, activeFirst(), activeCount(), request)) {
         fail(Error::Address, nowMs);
         return;
     }
@@ -173,11 +266,13 @@ void Poller::startRequest(uint32_t nowMs) {
 }
 
 Error Poller::decodeBlock(const uint16_t* words) {
-    switch (mapFor(pending_.protocolVersion).blocks[block_].first) {
+    switch (activeFirst()) {
     case 0:
         detectedModel = words[0];
         detectedFirmware = words[3];
-        if (words[0] != 60062) return Error::UnsupportedDevice;
+        if (words[0] != 60062 || (!fullCycle_ &&
+            (words[0] != snapshot_.model || pair(words + 1) != snapshot_.serial ||
+             words[3] != snapshot_.firmwareVersion))) return Error::UnsupportedDevice;
         pending_.model = words[0];
         pending_.serial = pair(words + 1);
         pending_.firmwareVersion = words[3];
@@ -186,6 +281,7 @@ Error Poller::decodeBlock(const uint16_t* words) {
         detectedProtocol = words[1];
         // Both variants must identify as UniSoft. V7 uses only standard measurements.
         if (words[0] != 0x1234 || (words[1] != 7 && words[1] != 8)) return Error::UnsupportedDevice;
+        if (!fullCycle_ && words[1] != snapshot_.protocolVersion) return Error::UnsupportedDevice;
         pending_.protocolVersion = words[1];
         break;
     case 4:
@@ -208,13 +304,25 @@ Error Poller::decodeBlock(const uint16_t* words) {
         pending_.outputEnabled = words[2] != 0;
         break;
     case 515:
+        if (!fullCycle_ && words[0] != snapshot_.firmwareExtension) return Error::UnsupportedDevice;
         pending_.firmwareExtension = words[0];
+        if (!fullCycle_) break;
         pending_.setVoltageMv = uint32_t(words[1]) * 10u;
         pending_.setCurrentMa = words[2];
         pending_.inputVoltageMv = uint32_t(words[3]) * 10u;
         pending_.outputVoltageMv = uint32_t(words[4]) * 10u;
         pending_.outputCurrentMa = words[5];
         if (!powerMw(words + 6, pending_.outputPowerMw)) return Error::InvalidData;
+        break;
+    case 516:
+        pending_.setVoltageMv = uint32_t(words[0]) * 10u;
+        pending_.setCurrentMa = words[1];
+        pending_.inputVoltageMv = uint32_t(words[2]) * 10u;
+        break;
+    case 519:
+        pending_.outputVoltageMv = uint32_t(words[0]) * 10u;
+        pending_.outputCurrentMa = words[1];
+        if (!powerMw(words + 2, pending_.outputPowerMw)) return Error::InvalidData;
         break;
     case 525:
         pending_.stateRaw = words[0];
@@ -259,7 +367,7 @@ void Poller::tick(uint32_t nowMs) {
     // attributed to this request. End the attempt before draining those bytes.
     if (stage_ == Stage::Reading && nowMs - requestMs_ >= timeoutMs_) {
         const size_t expected = frameSize_ >= 2 && frame_[1] == (readFunction | 0x80)
-            ? 5u : 5u + 2u * mapFor(pending_.protocolVersion).blocks[block_].count;
+            ? 5u : 5u + 2u * activeCount();
         fail(frameSize_ && frameSize_ < expected ? Error::Length : Error::Timeout, nowMs);
     }
 
@@ -284,25 +392,29 @@ void Poller::tick(uint32_t nowMs) {
             uint16_t words[8] = {};
             uint8_t exception = 0;
             const size_t expected = frameSize_ >= 2 && frame_[1] == (readFunction | 0x80) ? 5u :
-                5u + 2u * mapFor(pending_.protocolVersion).blocks[block_].count;
+                5u + 2u * activeCount();
             Error error;
             if (frameSize_ < expected) {
                 error = Error::Length;
             } else {
                 error = parseReadResponse(frame_, frameSize_, address_,
-                                          mapFor(pending_.protocolVersion).blocks[block_].count, words, exception);
+                                          activeCount(), words, exception);
             }
             if (error == Error::None) error = decodeBlock(words);
             if (error != Error::None) {
                 fail(error, nowMs, exception);
                 return;
             }
-            if (++block_ == mapFor(pending_.protocolVersion).count) {
+            if (++block_ == activeBlockCount()) {
                 snapshot_ = pending_;
                 hasSnapshot_ = true;
-                snapshotTimeMs_ = nowMs;
-                ++sequence_;
+                if (fullCycle_ || activeGroup_ == PollGroup::Fast) {
+                    snapshotTimeMs_ = nowMs;
+                    ++sequence_;
+                }
+                if (fullCycle_) needFull_ = false;
                 recordCycle(Error::None, nowMs);
+                recordGroups(Error::None, nowMs);
                 stage_ = Stage::Idle;
                 cycleEndMs_ = nowMs;
                 failed_ = false;
@@ -321,9 +433,7 @@ void Poller::tick(uint32_t nowMs) {
     if (stage_ == Stage::Idle) {
         // After failure, require at least a full extra response window before
         // transmitting again. Modbus RTU has no transaction identifier.
-        if (nowMs - cycleEndMs_ < intervalMs_ ||
-            (failed_ && nowMs - cycleEndMs_ < timeoutMs_)) return;
-        pending_ = Snapshot{};
+        if ((failed_ && nowMs - cycleEndMs_ < timeoutMs_) || !chooseCycle(nowMs)) return;
         cycleStartMs_ = nowMs;
         block_ = 0;
     }

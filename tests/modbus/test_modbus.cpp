@@ -21,6 +21,9 @@ class FaultTransport : public Transport {
 public:
     Fault fault = Fault::None;
     unsigned requests = 0;
+    uint16_t faultRegister = 0xffff;
+    unsigned requestsFast = 0, requestsSettings = 0, requestsSlow = 0;
+    bool differentSerial = false, changeSettings = false;
     uint32_t now = 0;
     bool send(const uint8_t* bytes, size_t size) override {
         assert(size == 8);
@@ -35,6 +38,15 @@ public:
         while ((b = sim.receive()) >= 0) frame[length++] = static_cast<uint8_t>(b);
         readyAt = now;
         const uint16_t first = (uint16_t(bytes[2]) << 8) | bytes[3];
+        if (first == 519) ++requestsFast;
+        if (first == 516) ++requestsSettings;
+        if (first == 515 && bytes[5] == 1) ++requestsSlow;
+        if (first == 0 && differentSerial) { frame[6] ^= 1; appendCrc(frame, length); }
+        if (changeSettings && (first == 516 || first == 538)) {
+            frame[3] = 0x07; frame[4] = 0xD0;
+            appendCrc(frame, length);
+        }
+        if (faultRegister != 0xffff && first != faultRegister) return true;
         switch (fault) {
         case Fault::WrongAddress: frame[0] = 2; appendCrc(frame, length); break;
         case Fault::WrongFunction: frame[1] = 4; appendCrc(frame, length); break;
@@ -188,6 +200,77 @@ int main() {
     run(transport, poller, 250, 150);
     assert(poller.snapshot().constantCurrent && poller.snapshot().outputEnabled);
     assert(poller.snapshot().protectionState == 8 && poller.snapshot().stateRaw == 0x4308);
+
+    // A three-group physical poller preserves fast sample timestamps while
+    // publishing settings and slow data with independent age and validity.
+    FaultTransport split;
+    Poller rapid(split, 1, 1000, 25, 5, true);
+    run(split, rapid, 0, 1000);
+    assert(rapid.splitRatesActive() && rapid.controlFresh(999));
+    assert(rapid.sequence() == 5 && split.requestsFast == 4);
+    assert(split.requestsSettings == 1 && split.requestsSlow == 0);
+    assert(rapid.group(PollGroup::Fast).sequence == 5);
+    assert(rapid.group(PollGroup::Settings).sequence == 2);
+    assert(rapid.group(PollGroup::Slow).sequence == 1);
+    assert(rapid.snapshot().setVoltageMv == 12500 && rapid.snapshot().outputVoltageMv == 12340);
+    run(split, rapid, 1000, 1000);
+    assert(split.requestsFast == 9 && split.requestsSettings == 3 && split.requestsSlow == 1);
+    assert(rapid.controlFresh(1999));
+    const auto settingsSeq = rapid.group(PollGroup::Settings).sequence;
+    const auto settingsTime = rapid.group(PollGroup::Settings).timeMs;
+    split.changeSettings = true;
+    split.faultRegister = 538;
+    split.fault = Fault::Disconnected;
+    run(split, rapid, 2000, 1000);
+    assert(rapid.groupFresh(PollGroup::Fast, 2999));
+    assert(!rapid.groupFresh(PollGroup::Settings, 2999) && !rapid.controlFresh(2999));
+    assert(rapid.group(PollGroup::Settings).timeoutCount == 2);
+    assert(rapid.group(PollGroup::Settings).sequence == settingsSeq);
+    assert(rapid.group(PollGroup::Settings).timeMs == settingsTime);
+    assert(rapid.group(PollGroup::Settings).lastError == Error::Timeout);
+    assert(rapid.snapshot().setVoltageMv == 12500 && rapid.snapshot().ovpMv == 14000);
+    split.fault = Fault::None;
+    run(split, rapid, 3000, 1000);
+    assert(rapid.controlFresh(3999));
+    assert(rapid.snapshot().setVoltageMv == 20000 && rapid.snapshot().ovpMv == 20000);
+    assert(!rapid.controlFresh(7000));
+    // Known identity change invalidates all groups until a complete scan.
+    const uint32_t previousSerial = rapid.snapshot().serial;
+    split.differentSerial = true;
+    run(split, rapid, 4000, 100);
+    assert(rapid.snapshot().serial != previousSerial || !rapid.controlFresh(4099));
+    run(split, rapid, 4100, 900);
+    assert(rapid.snapshot().serial != previousSerial && rapid.controlFresh(4999));
+
+    split.faultRegister = 525;
+    split.fault = Fault::FullState;
+    run(split, rapid, 5000, 1000);
+    assert(rapid.snapshot().protectionState == 8 && rapid.snapshot().outputEnabled &&
+           rapid.snapshot().constantCurrent);
+    split.fault = Fault::BadCrc;
+    const uint32_t previousSample = rapid.snapshotTimeMs();
+    run(split, rapid, 6000, 1000);
+    assert(!rapid.groupFresh(PollGroup::Fast, 6999) && !rapid.controlFresh(6999));
+    assert(rapid.group(PollGroup::Fast).lastError == Error::Crc);
+    assert(rapid.snapshotTimeMs() == previousSample);
+    assert(rapid.groupFresh(PollGroup::Settings, 6999));
+    assert(rapid.groupFresh(PollGroup::Slow, 6999));
+
+    // The enabled option still falls back to one complete cycle for protocol 7.
+    FaultTransport splitLegacy;
+    splitLegacy.fault = Fault::Protocol7;
+    Poller splitV7(splitLegacy, 1, 1000, 25, 5, true);
+    run(splitLegacy, splitV7, 0, 1000);
+    assert(!splitV7.splitRatesActive() && splitLegacy.requests == 5);
+    assert(splitV7.group(PollGroup::Fast).sequence == 1 &&
+           splitV7.group(PollGroup::Settings).sequence == 1 &&
+           splitV7.group(PollGroup::Slow).sequence == 1);
+
+    // Independent group elapsed-time comparisons also survive millis rollover.
+    FaultTransport rolloverSplit;
+    Poller rollover(rolloverSplit, 1, 1000, 25, 5, true);
+    run(rolloverSplit, rollover, UINT32_MAX - 100, 1000);
+    assert(rollover.sequence() == 5 && rollover.controlFresh(898));
 
     checkFault(Fault::WrongAddress, Error::Address);
     checkFault(Fault::WrongFunction, Error::Function);

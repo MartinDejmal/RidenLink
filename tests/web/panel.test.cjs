@@ -405,3 +405,87 @@ test('network change waits for a new state after either acknowledgement or lost 
     assert.equal(p.requests.filter(r=>r.options.method==='POST').length,1);
   }
 });
+
+test('rapid graph polling is opt-in, supported at 5 Hz, and backs off after an error',async()=>{
+  const p=panel(),real={...sample,source:'uart',poll_hz:5,sequence:1};
+  p.context.window={};
+  invoke(p,real,Date.now());
+  p.run('activeView="graphs"');
+  assert.equal(p.run('pollInterval()'),2000);
+  p.run('fastGraphEnabled=true;refreshFastGraph()');
+  assert.equal(p.run('pollInterval()'),200);
+  assert.equal(p.elements.get('fastGraph').disabled,false);
+  p.run('activeView="diagnostics"');assert.equal(p.run('pollInterval()'),2000);
+  p.run('activeView="graphs";paused=true');assert.equal(p.run('pollInterval()'),2000);
+  p.run('paused=false');
+  let calls=0;
+  p.context.fetch=async()=>{calls++;throw new TypeError('network');};
+  await p.run('poll()');
+  assert.equal(calls,1);
+  assert.equal(p.run('pollInterval()'),2000);
+  assert.match(p.elements.get('fastGraphState').textContent,/Zpomalení/);
+  invoke(p,real,Date.now());
+  assert.equal(p.run('pollInterval()'),2000);
+  p.run('fastBackoffUntil=0');
+  assert.equal(p.run('pollInterval()'),200);
+  invoke(p,{...real,poll_hz:2},Date.now());
+  assert.equal(p.run('pollInterval()'),2000);
+});
+
+test('rapid desktop polling serializes requests, throttles identity and deduplicates samples through gaps',async()=>{
+  const p=panel(),real={...sample,source:'uart',poll_hz:5,sequence:10,failures:0};
+  p.context.window={ridenDesktop:{}};
+  invoke(p,real,Date.now());
+  p.run('activeView="graphs";fastGraphEnabled=true;lastIdentityRead=Date.now();renderSession({identity:"write",can_write:true})');
+  let complete;
+  p.context.fetch=(url,options)=>{
+    p.requests.push({url,options});
+    return new Promise(resolve=>{complete=resolve;});
+  };
+  const pending=p.run('poll()');
+  assert.equal(p.requests.length,1);
+  await p.run('poll()');
+  assert.equal(p.requests.length,1);
+  complete({ok:true,json:async()=>real});
+  await pending;
+  assert.equal(p.run('session.identity'),'write');
+  assert.equal(p.run('history.length'),1);
+  p.run('gap=true');
+  invoke(p,real,Date.now());
+  assert.equal(p.run('history.length'),1);
+  invoke(p,{...real,sequence:11},Date.now());
+  assert.equal(p.run('history.length'),2);
+  assert.equal(p.run('history[1].gap'),true);
+  p.run('lastIdentityRead=0');
+  p.context.fetch=async(url,options)=>{
+    p.requests.push({url,options});
+    return {ok:true,json:async()=>url.endsWith('session')?{identity:'anonymous'}:{...real,sequence:12}};
+  };
+  await p.run('poll()');
+  assert.deepEqual(p.requests.slice(-2).map(r=>r.url),['/api/v1/status','/api/v1/auth/session']);
+  assert.equal(p.run('session.identity'),'anonymous');
+});
+
+test('system diagnostics render group validity and transport counters with old API fallbacks',()=>{
+  const p=panel();invoke(p,{...sample,source:'uart'});
+  p.context.data={source:'uart',poll_hz:5,fast_age_ms:20,settings_age_ms:350,slow_age_ms:900,
+    fast_valid:true,settings_valid:false,slow_valid:true,heap_largest:4096,heap_fragmentation:16,
+    uart_timeouts:9,http_max_ms:45,http_requests:123,http_restarts:1,http_queued:0};
+  p.run('renderSystem(data)');
+  assert.equal(p.elements.get('diagPollHz').textContent,'5,0 Hz');
+  assert.equal(p.elements.get('diagFast').textContent,'Platná · 20 ms');
+  assert.equal(p.elements.get('diagSettings').textContent,'Neplatná · 350 ms');
+  assert.equal(p.elements.get('diagSlow').textContent,'Platná · 900 ms');
+  assert.equal(p.elements.get('diagBlock').textContent,'4,0 KiB');
+  assert.equal(p.elements.get('diagFragmentation').textContent,'16 %');
+  assert.equal(p.elements.get('diagTimeouts').textContent,'9');
+  assert.equal(p.elements.get('diagHttpRequests').textContent,'123');
+  assert.equal(p.elements.get('diagHttpMax').textContent,'45 ms');
+  assert.equal(p.elements.get('diagHttpRestarts').textContent,'1');
+  assert.equal(p.elements.get('diagHttpQueued').textContent,'0');
+  p.context.data={source:'uart',timeouts:3,heap_max_block:2048,heap_fragmentation_pct:5};
+  p.run('renderSystem(data)');
+  assert.equal(p.elements.get('diagTimeouts').textContent,'3');
+  assert.equal(p.elements.get('diagBlock').textContent,'2,0 KiB');
+  assert.equal(p.elements.get('diagFast').textContent,'—');
+});

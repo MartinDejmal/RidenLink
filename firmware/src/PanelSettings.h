@@ -21,6 +21,10 @@ void getPanelSettings() {
 void putPanelSettings(bool rtc) {
   noStore();
   if (!permissions.requireAdmin(true)) return;
+#if !RIDEN_EXPERIMENTAL_PANEL_WRITE
+  // Isolate the unresolved connectivity loss during a panel write on rc1.
+  return (void)settingsError(403, "panel_write_disabled");
+#endif
   const auto who = permissions.identity();
   StaticJsonDocument<768> doc;
   if (!settingsCommand(server.arg("plain"), doc, rtc ? 10 : 12)) return;

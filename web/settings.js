@@ -218,7 +218,7 @@ function setupDeviceSettings(){
       $('settingsRelease').removeAttribute('href');setText('settingsRelease','Vydání: github.com/MartinDejmal/RidenLink/releases');
     }
     setText('releaseMessage','');
-    await refreshDeviceSettings();
+    if(!pollBusy)await refreshDeviceSettings();
   });
   $('releaseCheck').addEventListener('click',checkLatestRelease);
   $('settingsBrowser').addEventListener('click',()=>desktop?.openBrowser?.());

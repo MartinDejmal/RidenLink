@@ -38,4 +38,4 @@ jobs:
       - name: Check both builds with ephemeral test credentials
         run: |
           python tools/build.py 0.8.0-ci --baud 115200 --address 1 --control full --migrate-070 --check
-          python tools/build.py 0.8.3-ci --baud 115200 --address 1 --control full --distributable --check
+          python tools/build.py 0.8.4-ci --baud 115200 --address 1 --control full --distributable --check

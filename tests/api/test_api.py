@@ -57,7 +57,13 @@ def run_api(lab):
         power = 0 if lab else 15.23
         assert stats['power_w']['avg'] == power
         assert abs(stats['energy_wh'] - power * stats['covered_ms']/3600000) < 1e-7
-        assert len(history['samples']) == 60 and history['samples'][0]['age_ms'] > 59000
+        # The legacy simulator polls once per second plus the UART cycle.
+        # A rolling minute therefore has fewer than 60 distinct acquisitions.
+        ages = [row['age_ms'] for row in history['samples']]
+        assert 55 <= len(ages) <= 60 and 58000 <= ages[0] - ages[-1] < 60000, ages
+        assert all(1000 <= a - b < 1100 for a,b in zip(ages, ages[1:]))
+        assert system['poll_hz'] == 1 and system['uart_timeouts'] == 0
+        assert all(system[group + '_valid'] for group in ('fast','settings','slow'))
         assert all(obj['source'] == 'simulator' for obj in (status, measurement, protection, stats, system, history))
         print('PASS: 40 s Wi-Fi outage, simulated JSON routes, history, stale data and statistics')
 

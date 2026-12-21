@@ -27,6 +27,17 @@ struct PollDiagnostics {
     }
 };
 
+enum class PollGroup : uint8_t { Fast, Settings, Slow };
+constexpr size_t PollGroupCount = 3;
+
+struct PollGroupDiagnostics {
+    bool valid;
+    uint32_t timeMs, sequence;
+    uint32_t completedCycles, successfulCycles, failedCycles, timeoutCount;
+    Error lastError;
+    uint32_t errorCounts[ErrorCount];
+};
+
 struct Snapshot {
     uint16_t model;
     uint32_t serial;
@@ -65,7 +76,7 @@ class Poller {
 public:
     Poller(Transport& transport, uint8_t address = 1,
            uint32_t intervalMs = 1000, uint32_t timeoutMs = 250,
-           uint32_t quietMs = 5);
+           uint32_t quietMs = 5, bool splitRates = false);
     void tick(uint32_t nowMs);
     bool hasSnapshot() const { return hasSnapshot_; }
     const Snapshot& snapshot() const { return snapshot_; }
@@ -74,6 +85,10 @@ public:
     Error lastError() const { return lastError_; }
     uint8_t exceptionCode() const { return exceptionCode_; }
     const PollDiagnostics& diagnostics() const { return diagnostics_; }
+    const PollGroupDiagnostics& group(PollGroup group) const { return groups_[static_cast<size_t>(group)]; }
+    bool groupFresh(PollGroup group, uint32_t nowMs) const;
+    bool controlFresh(uint32_t nowMs) const;
+    bool splitRatesActive() const { return splitRates_ && hasSnapshot_ && snapshot_.protocolVersion == 8; }
     // Last CRC-checked identity words, even when the map is unsupported.
     uint16_t detectedModel = 0, detectedFirmware = 0, detectedProtocol = 0;
     uint16_t failedRegister = 0;
@@ -91,6 +106,11 @@ private:
     enum class Stage { Idle, BetweenReads, Reading };
     void fail(Error error, uint32_t nowMs, uint8_t exception = 0);
     void recordCycle(Error error, uint32_t nowMs);
+    void recordGroups(Error error, uint32_t nowMs);
+    bool chooseCycle(uint32_t nowMs);
+    uint16_t activeFirst() const;
+    uint16_t activeCount() const;
+    size_t activeBlockCount() const;
     Error decodeBlock(const uint16_t* words);
     void startRequest(uint32_t nowMs);
 
@@ -101,6 +121,10 @@ private:
     bool hasSnapshot_, initialized_, failed_;
     uint32_t snapshotTimeMs_, sequence_, lastActivityMs_, cycleEndMs_, requestMs_;
     uint32_t cycleStartMs_;
+    bool splitRates_, fullCycle_ = true, needFull_ = true;
+    PollGroup activeGroup_ = PollGroup::Fast;
+    PollGroupDiagnostics groups_[PollGroupCount]{};
+    uint32_t groupLastStart_[PollGroupCount]{};
     PollDiagnostics diagnostics_;
     Stage stage_;
     Error lastError_;

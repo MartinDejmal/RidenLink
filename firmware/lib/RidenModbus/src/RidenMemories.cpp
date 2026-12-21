@@ -340,6 +340,9 @@ WriteOutcome MemoryReader::writeSlot(const Snapshot& identity, uint8_t slot, con
         case 3: changed.ocpMa = desired.ocpMa; break;
         case 5: changed.oppMw = desired.oppMw; break;
         }
+        // Some panel revisions expose the OPP change after acknowledging it.
+        // Wait for propagation, never re-send FC06 on an ambiguous result.
+        if (i == 5 && !drain(200)) return WriteOutcome::Unknown;
         MemoryBank checked{};
         if (!freshOff(identity, observed) || read(observed, checked) != Error::None ||
             observed.setVoltageMv != identity.setVoltageMv || observed.setCurrentMa != identity.setCurrentMa)

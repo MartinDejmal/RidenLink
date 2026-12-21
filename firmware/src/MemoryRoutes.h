@@ -3,7 +3,7 @@
 #if RIDEN_SIM || RIDEN_BAUD
 riden::MemoryReader memoryReader(transport, []()->uint32_t { return millis(); }, [](){ yield(); }, RIDEN_UNIT);
 bool canReadMemory() {
-  return poller.hasSnapshot() && poller.lastError() == riden::Error::None &&
+  return poller.controlFresh(millis()) && poller.lastError() == riden::Error::None &&
          millis() - poller.snapshotTimeMs() < 3000 && riden::supportsMemories(poller.snapshot());
 }
 #endif

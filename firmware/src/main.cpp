@@ -59,7 +59,11 @@ UartTransport transport;
 #include <RidenSimulator.h>
 riden::SimulatorTransport transport;
 #endif
+#if RIDEN_POLL_FAST && RIDEN_BAUD == 115200 && !RIDEN_FIXTURE
+riden::Poller poller(transport, RIDEN_UNIT, 1000, 250, 5, true);
+#else
 riden::Poller poller(transport, RIDEN_UNIT);
+#endif
 #if RIDEN_SIM || RIDEN_FIXTURE
 #define DATA_SOURCE "simulator"
 #else
@@ -100,7 +104,7 @@ struct HttpGuard {
 bool online = false, connectedBefore = false;
 uint32_t reconnects = 0;
 #ifdef ARDUINO
-uint32_t httpRequests = 0, httpMaxMs = 0, httpRestarts = 0;
+uint32_t httpRequests = 0, httpMaxMs = 0, httpRestarts = 0, httpQueued = 0;
 #endif
 
 uint32_t minHeap = UINT32_MAX;
@@ -118,11 +122,24 @@ void sample() {
     device::controller->observe({});
 #endif
   }
-  if (!poller.hasSnapshot() || poller.sequence() == lastSequence) return;
+  if (!poller.hasSnapshot()) return;
+  const bool fast = poller.sequence() != lastSequence;
+#ifdef LIVE_CONTROL
+  static uint32_t settings = 0, slow = 0;
+  if (!fast && settings == poller.group(riden::PollGroup::Settings).sequence &&
+      slow == poller.group(riden::PollGroup::Slow).sequence) return;
+  settings = poller.group(riden::PollGroup::Settings).sequence;
+  slow = poller.group(riden::PollGroup::Slow).sequence;
+#else
+  if (!fast) return;
+#endif
   lastSequence = poller.sequence();
   const auto& s = poller.snapshot();
 #ifdef LIVE_CONTROL
-  device::controller->observe(device::convert(s,poller.snapshotTimeMs()));
+  if (poller.controlFresh(millis()))
+    device::controller->observe(device::convert(s,poller.snapshotTimeMs()));
+  else device::controller->observe({});
+  if (!fast) return;
 #endif
   telemetry.record(poller.snapshotTimeMs(), s.outputVoltageMv, s.outputCurrentMa,
                    s.outputPowerMw, s.outputEnabled, s.constantCurrent);
@@ -200,7 +217,11 @@ void capabilities() {
   const bool edit = who.canWrite() && memoryEditAllowed();
   caps += F(",\"memory_write\":"); caps += edit ? "true" : "false";
   caps += F(",\"protection_write\":"); caps += edit ? "true" : "false";
+#if RIDEN_EXPERIMENTAL_PANEL_WRITE
   caps += F(",\"panel_write\":"); caps += edit && who.kind == riden::AccessKind::Admin ? "true" : "false";
+#else
+  caps += F(",\"panel_write\":false");
+#endif
 #else
   caps += F(",\"memory_write\":false");
 #endif
@@ -273,11 +294,31 @@ void status(View view) {
   result += F(",\"model_raw\":"); result += poller.detectedModel;
   result += F(",\"firmware_raw\":"); result += poller.detectedFirmware;
   result += F(",\"protocol_raw\":"); result += poller.detectedProtocol;
-  if (systemInfo) appendDiagnostics(result, poller.diagnostics());
+  if (systemInfo || view == View::Status) {
+    result += F(",\"poll_hz\":"); result += poller.splitRatesActive() ? 5 : 1;
+  }
+  if (systemInfo) {
+    appendDiagnostics(result, poller.diagnostics());
+    const uint32_t now = millis();
+    const uint32_t timeouts = poller.diagnostics().errorCounts[static_cast<size_t>(riden::Error::Timeout)];
+    auto groupInfo = [&](const char* name, riden::PollGroup id) {
+      const auto& g = poller.group(id);
+      result += F(",\""); result += name; result += F("_age_ms\":");
+      if (g.sequence) result += uint32_t(now - g.timeMs); else result += "null";
+      result += F(",\""); result += name; result += F("_valid\":");
+      result += poller.groupFresh(id,now) ? "true" : "false";
+      result += F(",\""); result += name; result += F("_sequence\":"); result += g.sequence;
+      result += F(",\""); result += name; result += F("_failures\":"); result += g.failedCycles;
+    };
+    groupInfo("fast",riden::PollGroup::Fast);
+    groupInfo("settings",riden::PollGroup::Settings);
+    groupInfo("slow",riden::PollGroup::Slow);
+    result += F(",\"uart_timeouts\":"); result += timeouts;
+  }
   if (poller.hasSnapshot()) {
     const auto& s = poller.snapshot();
     const uint32_t age = millis() - poller.snapshotTimeMs();
-    result += F(",\"valid\":"); result += (age < 3000 && poller.lastError()==riden::Error::None ? "true" : "false");
+    result += F(",\"valid\":"); result += (age < 3000 && poller.controlFresh(millis()) && poller.lastError()==riden::Error::None ? "true" : "false");
     result += F(",\"age_ms\":"); result += age;
     if (view == View::Protection) {
       result += F(",\"protection\":"); result += s.protectionState;
@@ -325,6 +366,9 @@ void status(View view) {
     result += F("\",\"ip\":\""); result += WiFi.localIP().toString();
     result += F("\",\"mac\":\""); result += WiFi.macAddress();
     result += F("\",\"installation_saved\":"); result += riden::installationSaved() ? "true" : "false";
+    result += F(",\"heap_largest\":"); result += ESP.getMaxFreeBlockSize();
+    result += F(",\"heap_fragmentation\":"); result += ESP.getHeapFragmentation();
+    result += F(",\"http_queued\":"); result += httpQueued;
     result += F(",\"http_requests\":"); result += httpRequests;
     result += F(",\"http_max_ms\":"); result += httpMaxMs;
     result += F(",\"login_slice_max_ms\":"); result += permissions.maxLoginSliceMs();
@@ -480,7 +524,9 @@ void loop() {
       riden::webOtaHandle();
       const uint32_t duration = millis() - started;
       if (duration > httpMaxMs) httpMaxMs = duration;
-      if (httpGuard.stalled(millis(), before != httpRequests, server.getServer().hasClientData())) {
+      const bool queued = server.getServer().hasClientData();
+      if (queued && before != httpRequests) ++httpQueued;
+      if (httpGuard.stalled(millis(), before != httpRequests, queued)) {
         server.client().stop(50);
         server.begin();
         ++httpRestarts;

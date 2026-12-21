@@ -98,7 +98,7 @@ void sync(Access& auth) {
 }
 bool valid() {
   const State& s = controller->state();
-  return s.valid && millis()-s.sampledAtMs < FreshnessMs && !otaBusy();
+  return s.valid && poller.controlFresh(millis()) && millis()-s.sampledAtMs < FreshnessMs && !otaBusy();
 }
 bool settingAllowed() {
   const auto& s = controller->state();

@@ -1,8 +1,10 @@
 """Čtecí nástroje MCP nad pevně nakonfigurovaným rozhraním RidenLink."""
 
+from collections import deque
 import base64
 import errno
 import time
+import threading
 import http.client
 import json
 import math
@@ -83,6 +85,11 @@ class Backend:
         )
         self._host = parts.hostname
         self._port = parts.port
+        self._metrics_lock = threading.Lock()
+        self._requests = self._attempts = self._retries = 0
+        self._successes = self._failures = self._inflight = 0
+        self._latency_total = self._latency_max = 0.0
+        self._latency_recent = deque(maxlen=128)
         self._authorization = None
         if password:
             self._authorization = "Basic " + base64.b64encode(f"{username}:{password}".encode("ascii")).decode("ascii")
@@ -92,21 +99,63 @@ class Backend:
     def get(self, path):
         if path not in (STATUS, HISTORY, SYSTEM, STATISTICS, MEMORIES, *MEMORY_PATHS):
             raise ValueError("Nepovolená cesta RidenLink API")
-        # Only the allowlisted GET requests above may retry. A fresh TCP
-        # connection avoids reusing a broken response. Never replay HTTP errors.
-        for attempt, timeout in enumerate((TIMEOUT, 1)):
-            if attempt:
-                time.sleep(0.12)
-            try:
-                return self._get_once(path, timeout)
-            except (socket.timeout, TimeoutError, ConnectionError, http.client.IncompleteRead):
-                continue
-            except OSError as exc:
-                if exc.errno not in (errno.ENOBUFS, 10055):
+        start = time.monotonic()
+        success = False
+        with self._metrics_lock:
+            self._requests += 1
+            self._inflight += 1
+        try:
+            # Only the allowlisted GET requests above may retry. A fresh TCP
+            # connection avoids reusing a broken response. Never replay HTTP errors.
+            for attempt, timeout in enumerate((TIMEOUT, 1)):
+                if attempt:
+                    time.sleep(0.12)
+                with self._metrics_lock:
+                    self._attempts += 1
+                    self._retries += bool(attempt)
+                try:
+                    result = self._get_once(path, timeout)
+                    success = True
+                    return result
+                except (socket.timeout, TimeoutError, ConnectionError, http.client.IncompleteRead):
+                    continue
+                except OSError as exc:
+                    if exc.errno not in (errno.ENOBUFS, 10055):
+                        break
+                except http.client.HTTPException:
                     break
-            except http.client.HTTPException:
-                break
-        raise ToolError("RidenLink API nedostupné") from None
+            raise ToolError("RidenLink API nedostupné") from None
+        finally:
+            elapsed = (time.monotonic() - start) * 1000
+            with self._metrics_lock:
+                self._inflight -= 1
+                self._successes += success
+                self._failures += not success
+                self._latency_total += elapsed
+                self._latency_max = max(self._latency_max, elapsed)
+                self._latency_recent.append(elapsed)
+
+    def metrics(self):
+        """Aggregate client GET outcomes, excluding credentials, paths and bodies."""
+        with self._metrics_lock:
+            completed = self._successes + self._failures
+            recent = sorted(self._latency_recent)
+            percentile = recent[math.ceil(0.95 * len(recent)) - 1] if recent else None
+            return {
+                "requests": self._requests,
+                "attempts": self._attempts,
+                "retries": self._retries,
+                "successes": self._successes,
+                "failures": self._failures,
+                "inflight": self._inflight,
+                "latency_ms": {
+                    "last": round(self._latency_recent[-1], 3) if recent else None,
+                    "max": round(self._latency_max, 3) if completed else None,
+                    "avg": round(self._latency_total / completed, 3) if completed else None,
+                    "p95": round(percentile, 3) if recent else None,
+                    "p95_samples": len(recent),
+                },
+            }
 
     def _transport_error(self, stage, exc):
         """Optional diagnostic hook. Never expose request data to callers."""
@@ -265,7 +314,8 @@ def _statistics(data):
 def _diagnostics(data):
     result = _snapshot(data)
     for key in ("heap_free", "heap_min", "heap_fragmentation_pct", "heap_max_block",
-                "http_requests", "http_max_ms", "http_restarts",
+                "http_requests", "http_max_ms", "http_restarts", "http_queued",
+                "heap_largest", "heap_fragmentation", "uart_timeouts",
                 "wifi_reconnects", "uart_baud", "unit", "sequence", "failures", "crc_errors",
                 "timeouts", "cycle_min_ms", "cycle_last_ms", "cycle_max_ms", "last_error",
                 "uptime_s", "protocol_raw", "model_raw", "firmware_raw"):
@@ -273,6 +323,25 @@ def _diagnostics(data):
             if not _age(data[key]):
                 raise ToolError("Neplatný čítač diagnostiky")
             result[key] = data[key]
+    # New split acquisition groups are optional for older firmware. A currently
+    # unavailable group may report a null age, but validity must be explicit.
+    for group in ("fast", "settings", "slow"):
+        age_key = group + "_age_ms"
+        valid_key = group + "_valid"
+        if age_key in data:
+            age = data[age_key]
+            if age is not None and not _age(age):
+                raise ToolError("Neplatné stáří skupiny měření")
+            result[age_key] = age
+        if valid_key in data:
+            if type(data[valid_key]) is not bool:
+                raise ToolError("Neplatná platnost skupiny měření")
+            result[valid_key] = data[valid_key]
+    if "poll_hz" in data:
+        rate = data["poll_hz"]
+        if rate is not None and (not _number(rate) or rate < 0):
+            raise ToolError("Neplatná frekvence měření")
+        result["poll_hz"] = rate
     pct = data.get("success_pct")
     if pct is not None and (not _number(pct) or not 0 <= pct <= 100):
         raise ToolError("Neplatná úspěšnost")
@@ -328,7 +397,10 @@ def call(backend, name, arguments):
     if not arguments and name == "riden_statistics":
         return _statistics(backend.get(STATISTICS))
     if not arguments and name == "riden_diagnostics":
-        return _diagnostics(backend.get(SYSTEM))
+        result = _diagnostics(backend.get(SYSTEM))
+        if isinstance(backend, Backend):
+            result["mcp_backend"] = backend.metrics()
+        return result
     if name == "riden_history":
         if set(arguments) - {"limit"}:
             raise ValueError("Unknown arguments")

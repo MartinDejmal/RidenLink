@@ -25,6 +25,7 @@ class Telemetry {
 public:
     static constexpr size_t HistoryCapacity = 60;
     static constexpr uint32_t MaxGapMs = 3000;
+    static constexpr uint32_t HistoryIntervalMs = 1000;
 
     // Accept a new complete sample in acquisition order. Repeated timestamps
     // (the same acquisition) are ignored. Unsigned subtraction supports millis wrap.
@@ -36,7 +37,8 @@ public:
     void interrupt();
 
     size_t historySize() const { return count_; }
-    // Chronological order, with index 0 the oldest retained sample.
+    // Latest real acquisition per one-second history interval, independent of
+    // the frequency of integrator samples. Chronological order, oldest first.
     // Requires index < historySize().
     const TelemetrySample& historyAt(size_t index) const;
 
@@ -48,8 +50,11 @@ public:
 private:
     static void updateExtrema(ChannelStats& channel, uint32_t value, bool first);
     static double integral(uint32_t previous, uint32_t current, uint32_t durationMs);
+    void recordHistory(const TelemetrySample& sample);
 
     TelemetrySample history_[HistoryCapacity]{};
+    TelemetrySample previous_{};
+    uint32_t bucketStartMs_ = 0;
     size_t next_ = 0;
     size_t count_ = 0;
     bool continuous_ = false;

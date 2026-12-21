@@ -5,10 +5,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import threading
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from riden_mcp import Server
-from riden_tools import Backend, HISTORY, MEMORIES, MEMORY_PATHS, STATUS, TOOLS, ToolError, call
+from riden_tools import Backend, HISTORY, MEMORIES, MEMORY_PATHS, STATUS, SYSTEM, TOOLS, ToolError, call
 
 
 SAMPLE = {
@@ -87,11 +87,96 @@ class RetryTests(unittest.TestCase):
             self.backend._connection_type.assert_called_once()
 
 
+    def test_metrics_cover_retries_success_failure_and_latency(self):
+        backend = self.backend
+        backend._get_once = Mock(side_effect=[TimeoutError(), {"ok": True}, ToolError("HTTP")])
+        with patch("riden_tools.time.sleep"), patch("riden_tools.time.monotonic",
+                                                    side_effect=[10, 10.25, 11, 11.05]):
+            self.assertEqual(backend.get(STATUS), {"ok": True})
+            with self.assertRaises(ToolError):
+                backend.get(STATUS)
+        self.assertEqual(backend.metrics(), {
+            "requests": 2, "attempts": 3, "retries": 1, "successes": 1, "failures": 1,
+            "inflight": 0, "latency_ms": {"last": 50.0, "max": 250.0,
+                                        "avg": 150.0, "p95": 250.0, "p95_samples": 2},
+        })
+        with self.assertRaises(ValueError):
+            backend.get("/write")
+        self.assertEqual(backend.metrics()["requests"], 2)
+
+    def test_metrics_are_thread_safe_and_percentile_is_bounded(self):
+        backend = self.backend
+        started = threading.Barrier(3)
+        release = threading.Event()
+
+        def respond(*_):
+            started.wait(timeout=2)
+            if not release.wait(timeout=2):
+                raise RuntimeError("test timed out")
+            return {"ok": True}
+
+        backend._get_once = respond
+        workers = [threading.Thread(target=backend.get, args=(STATUS,)) for _ in range(2)]
+        for worker in workers:
+            worker.start()
+        try:
+            started.wait(timeout=2)
+            pending = backend.metrics()
+            self.assertEqual(pending["inflight"], 2)
+            self.assertEqual(pending["attempts"], 2)
+            self.assertIsNone(pending["latency_ms"]["p95"])
+        finally:
+            release.set()
+            for worker in workers:
+                worker.join(timeout=2)
+        backend._get_once = Mock(return_value={"ok": True})
+        for _ in range(150):
+            backend.get(STATUS)
+        metrics = backend.metrics()
+        self.assertEqual(metrics["requests"], 152)
+        self.assertEqual(metrics["successes"], 152)
+        self.assertEqual(metrics["inflight"], 0)
+        self.assertEqual(metrics["latency_ms"]["p95_samples"], 128)
+
+    def test_metrics_are_exposed_via_existing_diagnostics_tool(self):
+        backend = self.backend
+        backend._get_once = Mock(return_value={**status(), "reset_reason": "test"})
+        result = call(backend, "riden_diagnostics", {})
+        backend._get_once.assert_called_once_with(SYSTEM, 1.25)
+        self.assertEqual(result["mcp_backend"]["requests"], 1)
+        self.assertEqual(result["mcp_backend"]["successes"], 1)
+        self.assertTrue(result["simulated"])
+        self.assertEqual(len(TOOLS), 8)
+
+
 class ToolTests(unittest.TestCase):
     def setUp(self):
         self.backend = Mock()
         self.backend.get.return_value = status()
 
+    def test_split_group_diagnostics_and_legacy_compatibility(self):
+        old = {**status(), "reset_reason": "test"}
+        new_fields = {
+            "poll_hz": 4.875, "fast_valid": True, "settings_valid": True,
+            "slow_valid": False, "fast_age_ms": 40, "settings_age_ms": 200,
+            "slow_age_ms": None, "heap_largest": 20480, "heap_fragmentation": 12,
+            "uart_timeouts": 3, "http_max_ms": 125, "http_requests": 99,
+            "http_restarts": 1, "http_queued": 2,
+        }
+        self.backend.get.return_value = old
+        result = call(self.backend, "riden_diagnostics", {})
+        self.assertTrue(result["valid"])
+        self.assertFalse(set(new_fields) & set(result))
+        self.backend.get.return_value = {**old, **new_fields}
+        result = call(self.backend, "riden_diagnostics", {})
+        self.assertEqual({key: result[key] for key in new_fields}, new_fields)
+        for key, invalid in (("fast_valid", 1), ("slow_age_ms", -1),
+                             ("poll_hz", "5"), ("poll_hz", -1),
+                             ("http_queued", False), ("uart_timeouts", -2)):
+            with self.subTest(key=key):
+                self.backend.get.return_value = {**old, **new_fields, key: invalid}
+                with self.assertRaises(ToolError):
+                    call(self.backend, "riden_diagnostics", {})
     def test_simulator_and_uart_are_explicit(self):
         for name in ("riden_status", "riden_measure", "riden_protection"):
             with self.subTest(name=name):

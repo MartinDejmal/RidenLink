@@ -62,6 +62,8 @@ bool SimulatorTransport::send(const uint8_t* bytes, size_t size) {
     case 16: words = legacyState; break;
     case 512: words = protocol; break;
     case 515: words = data; break;
+    case 516: words = data + 1; break;
+    case 519: words = data + 4; break;
     case 525: words = state; break;
     case 527: words = temperature; break;
     case 538: words = limits; break;

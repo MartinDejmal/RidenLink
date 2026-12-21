@@ -46,6 +46,20 @@ Mapa rozšířených registrů pochází z [RD60xx Custom Firmware Reference](ht
 
 `SimulatorTransport` poskytuje deterministickou odpověď na stejnou sadu požadavků, kterou zpracuje běžný poller. Výsledný vzorek API se při simulaci získává z RTU rámců s CRC. Simulátor nevyužívá žádný sériový port. Volitelný druhý parametr konstruktoru umožňuje simulaci mapy 7 a třetí parametr hodnotu registru 528 v mapě 8. Testy používají i hodnotu mimo rozsah bez předpokladu konkrétního kódu pro odpojenou sondu.
 
+## Skupinový polling v 0.8.4
+
+Volitelný šestý parametr `Poller(..., splitRates)` je ve výchozím stavu false. Pro fyzickou sestavu na 115200 Bd lze povolit následující rozdělení po prvním úspěšném úplném čtení mapy 8. Protokol 7 i exkluzivní čtení pro ověření zápisů používají původní úplný cyklus.
+
+| Skupina | Perioda | FC03 bloky | Údaje |
+|---|---:|---|---|
+| Fast | 200 ms | 519/4, 525/1 | Výstupní U/I/P, výstup ON/OFF, CV/CC, stav ochrany |
+| Settings | 500 ms | 516/3, 538/8 | Nastavené U/I, vstupní napětí, ochranné prahy |
+| Slow | 1000 ms | 0/4, 512/2, 515/1, 527/2 | Identita, verze, interní a externí teplota |
+
+Plánování je od začátku předchozího pokusu skupiny. Při souběhu se odbaví nejvíce opožděná skupina. Mezi skupinami se uvolní vlastnictví linky. Jmenovitá zátěž je 18 požadavků FC03 za sekundu; po chybě zůstává karanténa 250 ms, bez vynucení frekvence. Nové hodnoty se zveřejní po úplném ověření celé skupiny, chybná skupina si uchová poslední dobré údaje a označí je jako neplatné. Změna identity zneplatní všechny skupiny a vyvolá nový úplný cyklus.
+
+`group(PollGroup::Fast/Settings/Slow)` poskytuje validitu, čas poslední dobré skupiny, pořadí, poslední chybu a čítače pokusů, úspěchů, chyb podle typu včetně timeoutu. Úplný cyklus aktualizuje diagnostiku všech tří skupin. `sequence()` a `snapshotTimeMs()` sledují rychlé měření pro telemetrii. `groupFresh()` při zapnutém skupinovém pollingu vyžaduje platný výsledek starý nejvýše 500/1200/2500 ms podle skupiny. `controlFresh()` vyžaduje čerstvost všech tří skupin a ucelenou ověřenou identitu. Data složeného snapshotu vznikají v různých časech, proto se před každým fyzickým příkazem zachovává samostatné úplné ověření.
+
 ## Diagnostika hodin panelu
 
 `MemoryReader::readPanelClock` posílá jediné čtení FC03 48/6 podle příručky UniSoft, s. 77. Vyžaduje čerstvý stav RD6006 1.42.1p s protokolem 8 a potvrzeným OFF bez ochrany i nenulových U/I/P. Výsledkem je šest slov roku, měsíce, dne, hodiny, minuty a sekundy. Knihovna očekává úplný rok 2000–2099 a platný gregoriánský kalendář. Sdílí karanténu linky s čtením banky pamětí. Platný rámec ani platné datum samy nepotvrzují správnost času. Na RD6006 s UniSoft 1.42.1p byl v 0.8.2-rc2 potvrzen čtyřmístný rok i shoda data a času s displejem. Zápis hodin používá FC06 pro jednotlivá slova 48–53, v případě změny roku nebo měsíce nejprve nastavuje den na 1. Potvrzuje úplný čas s tolerancí +2 s. Při částečném zápisu nebo nejisté odpovědi hlásí neznámý výsledek; FC16 nebyl doložen.

@@ -118,6 +118,47 @@ static void testHourOfOutput() {
     assert(near(stats.wattHours, 12) && near(stats.ampHours, 1));
 }
 
+static void testFastHistoryAndIntegration() {
+    Telemetry t;
+    // 1 hour at 5 Hz. The narrow excursions must contribute to extrema,
+    // power and charge even though the history is sampled once per second.
+    for (uint32_t i = 0; i <= 18000; ++i) {
+        const bool pulse = i % 5 == 1;
+        assert(t.record(i * 200, 12000, pulse ? 2001 : 1001,
+                        pulse ? 24012 : 12012, true, pulse));
+    }
+    const auto stats = t.stats();
+    assert(stats.samples == 18001 && stats.durationMs == 3600000);
+    assert(stats.outputOnMs == 3600000 && stats.outputChanges == 0);
+    assert(stats.modeChanges == 7200 && stats.gaps == 0);
+    assert(stats.current.min == 1001 && stats.current.max == 2001);
+    assert(near(stats.ampHours, 1.201));
+    assert(near(stats.wattHours, 14.412));
+    assert(near(stats.current.average, 1201));
+    assert(t.historySize() == Telemetry::HistoryCapacity);
+    assert(t.historyAt(0).timeMs == 3541800);
+    assert(t.historyAt(t.historySize() - 1).timeMs == 3600000);
+}
+
+static void testFastGapsAndWrap() {
+    Telemetry t;
+    const uint32_t start = UINT32_MAX - 400;
+    assert(t.record(start, 1000, 1000, 1000, true, false));
+    assert(t.record(start + 200, 1000, 1000, 1000, true, false));
+    t.interrupt();
+    t.interrupt();
+    assert(t.record(start + 600, 2000, 2000, 4000, false, true));
+    assert(t.record(start + 800, 2000, 2000, 4000, false, true));
+    assert(t.historySize() == 1);
+    assert(t.historyAt(0).timeMs == start + 800);
+    assert(t.stats().durationMs == 400 && t.stats().gaps == 1);
+    assert(t.stats().outputOnMs == 200 && t.stats().outputChanges == 0);
+    assert(near(t.stats().ampHours, 600000.0 / 3600000000.0));
+    assert(near(t.stats().wattHours, 1000000.0 / 3600000000.0));
+    assert(t.record(start + 62000, 0, 0, 0, false, false));
+    assert(t.historySize() == 1);
+    assert(t.stats().durationMs == 400 && t.stats().gaps == 2);
+}
 int main() {
     testEmptyAndDuplicate();
     testWeightedStatisticsAndStates();
@@ -125,5 +166,7 @@ int main() {
     testHistoryRing();
     testMillisWrapAndLargeInputs();
     testHourOfOutput();
-    puts("Telemetry native tests OK (6)");
+    testFastHistoryAndIntegration();
+    testFastGapsAndWrap();
+    puts("Telemetry native tests OK (8)");
 }

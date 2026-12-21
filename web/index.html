@@ -67,15 +67,15 @@
 </section>
 <section id="view-graphs" aria-label="Grafy" hidden></section><section id="controlEditor" class="card control-editor" hidden aria-label="Ovládání zdroje"><h2 id="controlTitle">Ovládání zdroje</h2><p id="controlMessage" role="status">Čekám na ověření dat.</p><div class="control-fields"><label>Napětí [V] <input id="editVoltage" type="number" step=".01" min="0" inputmode="decimal"></label><label>Proud [A] <input id="editCurrent" type="number" step=".001" min="0" inputmode="decimal"></label><button id="controlSet" class="btn">Potvrdit U / I</button><button id="controlCancel" class="btn">Zrušit změnu</button><button id="controlOn" class="btn blue">ON · zapnout</button><button id="controlOff" class="btn">OFF · vypnout</button></div><button id="controlReconcile" class="btn" hidden>Ověřit stav</button><small id="controlLimits"></small></section><div id="sharedHistory">
 <div class="stats" aria-label="Statistiky vybraného časového okna"><div><span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M5 6l14 12 M10 18h9V9"/></svg>Minimum</span><b id="windowMin">—</b></div><div><span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M5 18L19 6 M10 6h9v9"/></svg>Maximum</span><b id="windowMax">—</b></div><div><span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M3 12h18 M12 5v.1 M12 19v.1"/></svg>Průměr</span><b id="windowAvg">—</b></div><div><span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M2 17c7 0 5-11 10-11s3 11 10 11 M3 20h18"/></svg>Směr. odchylka</span><b id="windowSd">—</b></div></div>
-<section class="card history"><div class="chartHead"><h2>Průběh měření</h2><small id="historyInfo">Zatím žádná platná měření.</small><div class="actions"><select id="channel" aria-label="Veličina"><option value="voltage_v">Napětí</option><option value="current_a">Proud</option><option value="power_w">Výkon</option><option value="all">U / I / P</option></select><div class="times quick-times" aria-label="Rychlá volba období"><button id="quick10" type="button" aria-pressed="false">10 s</button><button id="quick30" type="button" aria-pressed="false">30 s</button><button id="quick60" type="button" aria-pressed="true">60 s</button></div><select id="longRange" aria-label="Delší období"><option value="" disabled selected>Další</option><option value="300">5 min</option><option value="900">15 min</option><option value="3600">1 h</option></select><select id="range" aria-label="Období"><option value="10">10 s</option><option value="30">30 s</option><option value="60" selected>60 s</option><option value="300">5 min</option><option value="900">15 min</option><option value="3600">1 h</option></select><div class="times"><button id="showGraph" aria-label="Graf" aria-pressed="true"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M3 4v16h18 M6 15l4-6 4 3 6-7"/></svg></button><button id="showTable" aria-label="Tabulka" aria-pressed="false"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M3 4h18v16H3z M3 10h18 M3 15h18 M9 4v16"/></svg></button></div></div></div><div id="charts"><div id="chartV"><div class="chart-title"><span>Napětí [V]</span><small id="voltageRange">—</small></div><canvas id="voltageChart" aria-label="Historie napětí" role="img"></canvas></div><div id="chartI" hidden><div class="chart-title"><span>Proud [A]</span><small id="currentRange">—</small></div><canvas id="currentChart" aria-label="Historie proudu" role="img"></canvas></div><div id="chartP" hidden><div class="chart-title power"><span>Výkon [W]</span><small id="powerRange">—</small></div><canvas id="powerChart" aria-label="Historie výkonu" role="img"></canvas></div></div><div id="historyTableWrap" class="history-table" hidden><table class="table"><thead><tr><th>Čas</th><th>U [V]</th><th>I [A]</th><th>P [W]</th><th>Zdroj</th></tr></thead><tbody id="historyRows"></tbody></table></div></section></div>
+<section class="card history"><div class="chartHead"><h2>Průběh měření</h2><small id="historyInfo">Zatím žádná platná měření.</small><div class="actions"><button id="fastGraph" type="button" aria-pressed="false" disabled>Rychlé měření · 5 Hz</button><small id="fastGraphState" role="status">Standardně 2 s</small><select id="channel" aria-label="Veličina"><option value="voltage_v">Napětí</option><option value="current_a">Proud</option><option value="power_w">Výkon</option><option value="all">U / I / P</option></select><div class="times quick-times" aria-label="Rychlá volba období"><button id="quick10" type="button" aria-pressed="false">10 s</button><button id="quick30" type="button" aria-pressed="false">30 s</button><button id="quick60" type="button" aria-pressed="true">60 s</button></div><select id="longRange" aria-label="Delší období"><option value="" disabled selected>Další</option><option value="300">5 min</option><option value="900">15 min</option><option value="3600">1 h</option></select><select id="range" aria-label="Období"><option value="10">10 s</option><option value="30">30 s</option><option value="60" selected>60 s</option><option value="300">5 min</option><option value="900">15 min</option><option value="3600">1 h</option></select><div class="times"><button id="showGraph" aria-label="Graf" aria-pressed="true"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M3 4v16h18 M6 15l4-6 4 3 6-7"/></svg></button><button id="showTable" aria-label="Tabulka" aria-pressed="false"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M3 4h18v16H3z M3 10h18 M3 15h18 M9 4v16"/></svg></button></div></div></div><div id="charts"><div id="chartV"><div class="chart-title"><span>Napětí [V]</span><small id="voltageRange">—</small></div><canvas id="voltageChart" aria-label="Historie napětí" role="img"></canvas></div><div id="chartI" hidden><div class="chart-title"><span>Proud [A]</span><small id="currentRange">—</small></div><canvas id="currentChart" aria-label="Historie proudu" role="img"></canvas></div><div id="chartP" hidden><div class="chart-title power"><span>Výkon [W]</span><small id="powerRange">—</small></div><canvas id="powerChart" aria-label="Historie výkonu" role="img"></canvas></div></div><div id="historyTableWrap" class="history-table" hidden><table class="table"><thead><tr><th>Čas</th><th>U [V]</th><th>I [A]</th><th>P [W]</th><th>Zdroj</th></tr></thead><tbody id="historyRows"></tbody></table></div></section></div>
 <div id="instrumentDetails"><div class="instrument-facts" aria-label="Podrobnosti měření"><div class="card detail"><span>Výstup</span><strong id="instOutput">—</strong></div><div class="card detail"><span>Regulace</span><strong id="instMode">—</strong></div><div class="card detail"><span>Ochrany</span><strong id="instProtection">—</strong></div><div class="card detail"><span>Nastavené napětí</span><strong id="instSetV">—</strong></div><div class="card detail"><span>Nastavený proud</span><strong id="instSetI">—</strong></div><div class="card detail"><span>Externí čidlo</span><strong id="instExternalTemp">—</strong></div></div></div><section id="view-stats" aria-label="Statistiky" hidden><div class="view-heading"><h2>Statistiky zařízení</h2><small>Souhrn měření počítaný přímo v ESP. Není omezen otevřenou kartou.</small></div><p id="statsNotice" class="notice" role="status">Čekám na statistiky…</p>
 <div class="detail-grid"><div class="card summary"><div class="label">Energie</div><div class="value" id="statEnergy">—</div></div><div class="card summary"><div class="label">Náboj</div><div class="value" id="statCharge">—</div></div><div class="card summary"><div class="label">Doba zapnutí výstupu</div><div class="value" id="statOutputTime">—</div></div><div class="card summary"><div class="label">Platné vzorky</div><div class="value" id="statSamples">—</div></div><div class="card summary"><div class="label">Pokrytí měřením</div><div class="value" id="statCovered">—</div></div><div class="card summary"><div class="label">Mezery v měření</div><div class="value" id="statGaps">—</div></div></div>
 <div class="section-title"><h2>Minimum a maximum</h2></div><div class="card table-wrap"><table class="table"><thead><tr><th>Veličina</th><th>Minimum</th><th>Průměr</th><th>Maximum</th></tr></thead><tbody><tr><th>Napětí [V]</th><td id="statVmin">—</td><td id="statVavg">—</td><td id="statVmax">—</td></tr><tr><th>Proud [A]</th><td id="statImin">—</td><td id="statIavg">—</td><td id="statImax">—</td></tr><tr><th>Výkon [W]</th><td id="statPmin">—</td><td id="statPavg">—</td><td id="statPmax">—</td></tr></tbody></table></div>
 <div class="card info"><dl><div><dt>Změny výstupu</dt><dd id="statOutputChanges">—</dd></div><div><dt>Změny CV/CC</dt><dd id="statModeChanges">—</dd></div></dl></div></section>
 <section id="view-diagnostics" aria-label="Diagnostika" hidden><div class="view-heading"><h2>Diagnostika</h2><small>Stav systému, spojení a komunikační linky zdroje.</small></div><p id="diagNotice" class="notice" role="status">Čekám na diagnostiku…</p>
 <div class="detail-grid"><div class="card summary"><div class="label">Úspěšnost komunikace</div><div class="value" id="diagSuccess">—</div></div><div class="card summary"><div class="label">Chybné pokusy</div><div class="value" id="diagFailures">—</div></div><div class="card summary"><div class="label">Pořadí vzorku</div><div class="value" id="diagSequence">—</div></div></div>
-<div class="section-title"><h2>Komunikace RD6006</h2></div><div class="card info"><dl><div><dt>Rychlost UART</dt><dd id="diagBaud">—</dd></div><div><dt>Adresa Modbus</dt><dd id="diagUnit">—</dd></div><div><dt>Cyklus · poslední</dt><dd id="diagLastCycle">—</dd></div><div><dt>Cyklus · min / max</dt><dd id="diagCycleRange">—</dd></div><div><dt>Chyby CRC</dt><dd id="diagCrc">—</dd></div><div><dt>Vypršené časové limity</dt><dd id="diagTimeouts">—</dd></div><div><dt>Poslední chyba</dt><dd id="diagError">—</dd></div><div><dt>Stáří poslední chyby</dt><dd id="diagErrorAge">—</dd></div></dl></div>
-<div class="section-title"><h2>Informace o zařízení</h2></div><div class="card info"><dl><div><dt>Firmware RidenLink</dt><dd id="diagVersion">—</dd></div><div><dt>Doba provozu</dt><dd id="diagUptime">—</dd></div><div><dt>Příčina restartu</dt><dd id="diagReset">—</dd></div><div><dt>Volná paměť ESP</dt><dd id="diagHeap">—</dd></div><div><dt>Fragmentace paměti</dt><dd id="diagFragmentation">—</dd></div><div><dt>Největší volný blok</dt><dd id="diagBlock">—</dd></div><div><dt>Signál Wi-Fi</dt><dd id="diagRssi">—</dd></div><div><dt>Opakovaná spojení Wi-Fi</dt><dd id="diagReconnects">—</dd></div><div><dt>OTA rozhraní</dt><dd id="diagOta">—</dd></div><div><dt>Model zdroje · ID</dt><dd id="diagModel">—</dd></div><div><dt>Firmware zdroje · ID</dt><dd id="diagFirmware">—</dd></div><div><dt>Verze protokolu</dt><dd id="diagProtocol">—</dd></div></dl></div>
+<div class="section-title"><h2>Komunikace RD6006</h2></div><div class="card info"><dl><div><dt>Rychlost UART</dt><dd id="diagBaud">—</dd></div><div><dt>Adresa Modbus</dt><dd id="diagUnit">—</dd></div><div><dt>Cyklus · poslední</dt><dd id="diagLastCycle">—</dd></div><div><dt>Cyklus · min / max</dt><dd id="diagCycleRange">—</dd></div><div><dt>Chyby CRC</dt><dd id="diagCrc">—</dd></div><div><dt>Vypršené časové limity UART</dt><dd id="diagTimeouts">—</dd></div><div><dt>Frekvence měření</dt><dd id="diagPollHz">—</dd></div><div><dt>Rychlá skupina U/I/P</dt><dd id="diagFast">—</dd></div><div><dt>Skupina nastavení</dt><dd id="diagSettings">—</dd></div><div><dt>Pomalá skupina</dt><dd id="diagSlow">—</dd></div><div><dt>Poslední chyba</dt><dd id="diagError">—</dd></div><div><dt>Stáří poslední chyby</dt><dd id="diagErrorAge">—</dd></div></dl></div>
+<div class="section-title"><h2>Informace o zařízení</h2></div><div class="card info"><dl><div><dt>Firmware RidenLink</dt><dd id="diagVersion">—</dd></div><div><dt>Doba provozu</dt><dd id="diagUptime">—</dd></div><div><dt>Příčina restartu</dt><dd id="diagReset">—</dd></div><div><dt>Volná paměť ESP</dt><dd id="diagHeap">—</dd></div><div><dt>Fragmentace paměti</dt><dd id="diagFragmentation">—</dd></div><div><dt>Největší volný blok</dt><dd id="diagBlock">—</dd></div><div><dt>Signál Wi-Fi</dt><dd id="diagRssi">—</dd></div><div><dt>Opakovaná spojení Wi-Fi</dt><dd id="diagReconnects">—</dd></div><div><dt>HTTP požadavky</dt><dd id="diagHttpRequests">—</dd></div><div><dt>HTTP · nejdelší odezva</dt><dd id="diagHttpMax">—</dd></div><div><dt>HTTP · restart serveru</dt><dd id="diagHttpRestarts">—</dd></div><div><dt>HTTP · fronta</dt><dd id="diagHttpQueued">—</dd></div><div><dt>OTA rozhraní</dt><dd id="diagOta">—</dd></div><div><dt>Model zdroje · ID</dt><dd id="diagModel">—</dd></div><div><dt>Firmware zdroje · ID</dt><dd id="diagFirmware">—</dd></div><div><dt>Verze protokolu</dt><dd id="diagProtocol">—</dd></div></dl></div>
 <section id="desktopSettings" hidden><div class="section-title"><h2>Připojení desktopu</h2></div><form class="card desktop-config" id="desktopForm"><label>Adresa ESP <input id="desktopHost" autocomplete="off" placeholder="IPv4, např. 192.168.1.25"></label><div class="desktop-wide" id="desktopDiscovery" hidden><button type="button" id="desktopDiscover">Vyhledat přístroje v síti</button><label id="desktopResultsLabel" hidden>Nalezené přístroje <select id="desktopResults"></select></label><p class="notice" role="status" id="desktopDiscoveryMessage"></p></div><label class="desktop-wide">API klíč <input id="desktopApiKey" type="password" autocomplete="off" placeholder="Volitelné"></label><label><input id="desktopForget" type="checkbox"> Odstranit uložený klíč</label><div class="checks desktop-wide"><label><input id="desktopDemo" type="checkbox"> Offline demo</label><label><input id="desktopPin" type="checkbox"> Vždy nahoře</label></div><div class="desktop-wide"><button id="desktopSave" type="submit">Uložit připojení</button></div><p class="notice desktop-wide" role="status" id="desktopMessage">Načítám připojení…</p></form></section><div class="section-title"><h2>Nastavení zobrazení</h2></div><div class="card settings"><label for="themeChoice">Vzhled<select id="themeChoice"><option value="system">Podle systému</option><option value="dark">Tmavý</option><option value="light">Světlý</option></select></label><small>Ukládá se pouze v tomto prohlížeči.</small></div></section>
 <div class="compact-status"><span id="source" class="tag warn">Zdroj neznámý</span><span id="sample">Čekám na první odpověď.</span><button id="statsOpen" class="btn">Statistiky ESP</button><button id="diagnosticsOpen" class="btn">Diagnostika</button></div>
 <dialog id="settingsDialog" class="help-dialog settings-dialog"><div class="settings-heading"><h2>Nastavení zařízení</h2><button id="settingsClose" type="button">Zavřít</button></div>
@@ -124,7 +124,7 @@ const sourceNames = {disabled:'UART neaktivní',simulator:'SIMULACE',uart:'UART 
 const numericFields = ['voltage_v','current_a','power_w','set_voltage_v','set_current_a','input_v','temperature_c','protection'];
 const history = [];
 const retentionMs = 3600000;
-const LIMIT = 1801;
+const LIMIT = 18001;
 const measureFields = ['externalTemperature','regulation','voltage','current','power','setVoltage','setCurrent','mode','output','protection','input','temperature'];
 let lastSample = null;
 let lastSource = null;
@@ -148,12 +148,12 @@ function resetDraft() {
 }
 let profileUi=null;
 function updateControl(){
-  profileUi?.refresh(); refreshBankControls();
+  profileUi?.refresh(); refreshBankControls(); refreshFastGraph();
   refreshSettingsControls();
   const c=capabilities(), m=currentStatus?.measurement;
   $('controlEditor').hidden=!c||activeView==='profiles';
   const demo=currentStatus?.local_demo===true;
-  setText('accessMode',c?(demo?'Ovládání místního dema':'Povolené ovládání zdroje')+' · aktualizace 2 s':session?.identity==='invalid'?'Neplatný API klíč · pouze čtení':'Rozhraní pouze pro čtení · aktualizace 2 s');
+  setText('accessMode',c?(demo?'Ovládání místního dema':'Povolené ovládání zdroje')+' · '+(pollInterval()===200?'graf až 5 Hz':'aktualizace 2 s'):session?.identity==='invalid'?'Neplatný API klíč · pouze čtení':'Rozhraní pouze pro čtení · aktualizace 2 s');
   setText('controlTitle',demo?'Ovládání · místní demo':'Ovládání zdroje');
   if(!c){draft=null;setText('controlCaption','Virtuální panel · pouze odečet z API');}
   else{
@@ -206,6 +206,8 @@ async function submitCommand(action){
   controlBusy=true;connectionEpoch++;updateControl();
   const epoch=connectionEpoch;
   try {
+    while(pollBusy||supplementBusy||settingsReadBusy)await waitSettings(100);
+    if(epoch!==connectionEpoch)return;
     const status=window.ridenDesktop?await window.ridenDesktop.command(command):await apiMutation(action==='set'?'/api/v1/setpoint':'/api/v1/output','PUT',command);
     if(epoch!==connectionEpoch)return;
     draft=null;applyStatus(status);
@@ -248,10 +250,32 @@ function setupControl(){
 }
 let paused=false, frozenAt=null, showingTable=false;
 let activeView = 'instrument', currentStatus = null, supplementBusy = false, supplementEpoch = 0, lastSupplement = 0;
+let fastGraphEnabled=false, fastBackoffUntil=0, lastIdentityRead=0;
+function supportsFastGraph(status=currentStatus){
+  return !!status&&status.source==='uart'&&!status.local_demo&&validMeasurement(status)&&
+    finite(status.poll_hz)&&status.poll_hz>=5&&Number.isSafeInteger(status.sequence);
+}
+function pollInterval(now=Date.now()){
+  return fastGraphEnabled&&supportsFastGraph()&&activeView==='graphs'&&!paused&&!draft&&!networkAwaitingState&&
+    !$('settingsDialog').open&&!$('authDialog').open&&!controlBusy&&!settingsBusy&&!authBusy&&
+    now>=fastBackoffUntil ? 200 : 2000;
+}
+function refreshFastGraph(now=Date.now()){
+  const supported=supportsFastGraph();
+  $('fastGraph').disabled=!supported&&!fastGraphEnabled;
+  $('fastGraph').setAttribute('aria-pressed',String(fastGraphEnabled));
+  setText('fastGraphState',pollInterval(now)===200?'Aktivní · až 5 Hz':
+    fastGraphEnabled&&now<fastBackoffUntil?'Zpomalení po chybě · 2 s':
+    !supported?'Rychlé měření nedostupné · 2 s':fastGraphEnabled?'Aktivní v zobrazení Grafy · 2 s':'Standardně 2 s');
+}
+function slowFastGraph(now=Date.now()){
+  fastBackoffUntil=Math.max(fastBackoffUntil,now+10000);
+}
+
 const views = ['instrument','panel','profiles','graphs','stats','diagnostics'];
 const protectionNames = ['Bez aktivní ochrany','OVP','OCP','OTP','OPP','ORP','UVP','UCP','IUVP'];
 const statFields = ['statEnergy','statCharge','statOutputTime','statSamples','statCovered','statGaps','statVmin','statVavg','statVmax','statImin','statIavg','statImax','statPmin','statPavg','statPmax','statOutputChanges','statModeChanges'];
-const diagFields = ['diagSuccess','diagFailures','diagSequence','diagBaud','diagUnit','diagLastCycle','diagCycleRange','diagCrc','diagTimeouts','diagError','diagErrorAge','diagVersion','diagUptime','diagReset','diagHeap','diagFragmentation','diagBlock','diagRssi','diagReconnects','diagOta','diagModel','diagFirmware','diagProtocol'];
+const diagFields = ['diagSuccess','diagFailures','diagSequence','diagBaud','diagUnit','diagLastCycle','diagCycleRange','diagCrc','diagTimeouts','diagError','diagErrorAge','diagVersion','diagUptime','diagReset','diagHeap','diagFragmentation','diagBlock','diagRssi','diagReconnects','diagOta','diagModel','diagFirmware','diagProtocol','diagPollHz','diagFast','diagSettings','diagSlow','diagHttpRequests','diagHttpMax','diagHttpRestarts','diagHttpQueued'];
 const finite = value => typeof value === 'number' && Number.isFinite(value);
 const fmt = (n, decimals = 0) => n.toLocaleString('cs-CZ',{minimumFractionDigits:decimals,maximumFractionDigits:decimals});
 function put(id, value, kind = '') { const el = $(id); el.textContent = value; el.className = id === 'source' ? `tag ${kind}` : id==='connection' ? `connection ${kind}` : kind; }
@@ -302,7 +326,9 @@ function record(status, now) {
   const m = status.measurement;
   if (lastSource !== status.source || (lastSample !== null && time - lastSample > 5000) || (finite(status.uptime_s) && lastUptime !== null && status.uptime_s < lastUptime)) gap = true;
   if (!gap && finite(status.failures) && lastFailures !== null && status.failures > lastFailures) gap = true;
-  if (!gap && finite(status.sequence) && lastSequence === status.sequence) return;
+  // A repeated sample must never become a second graph point, even after a gap.
+  if (lastSource===status.source && finite(status.sequence) && lastSequence===status.sequence &&
+      !(finite(status.uptime_s)&&lastUptime!==null&&status.uptime_s<lastUptime)) return;
   // Repeated fetches can observe the same underlying sample. Tolerate small clock jitter.
   if (!gap && !finite(status.sequence) && time-lastSample < 500) return;
   history.push({time, source:status.source, gap, ...m});
@@ -393,11 +419,18 @@ function drawChart(id, rangeId, samples, field, now, seconds, unit, decimals, co
   setText(rangeId,values.length ? `${fmt(min,decimals)} – ${fmt(max,decimals)} ${unit}` : '—');
   if (!values.length) {ctx.textAlign='center';ctx.fillText('Bez platných měření',left+plotWidth/2,top+plotHeight/2);return;}
   ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=2;ctx.lineJoin='round';
-  for(let i=0;i<samples.length;i++) {
-    const p=samples[i], previous=samples[i-1];
-    ctx.setLineDash(p.source==='simulator' ? [4,4] : []);
-    if(previous && !p.gap && previous.source===p.source) {ctx.beginPath();ctx.moveTo(x(previous.time),y(previous[field]));ctx.lineTo(x(p.time),y(p[field]));ctx.stroke();}
-    else {ctx.beginPath();ctx.arc(x(p.time),y(p[field]),2,0,Math.PI*2);ctx.fill();}
+  // Draw each contiguous series as a single path (up to 18,000 samples).
+  for(let i=0;i<samples.length;){
+    const first=samples[i];
+    ctx.setLineDash(first.source==='simulator'?[4,4]:[]);
+    ctx.beginPath();ctx.moveTo(x(first.time),y(first[field]));
+    let j=i+1;
+    while(j<samples.length&&!samples[j].gap&&samples[j].source===first.source){
+      ctx.lineTo(x(samples[j].time),y(samples[j][field]));j++;
+    }
+    if(j===i+1){ctx.arc(x(first.time),y(first[field]),2,0,Math.PI*2);ctx.fill();}
+    else ctx.stroke();
+    i=j;
   }
 }
 function redraw(now = Date.now()) {
@@ -454,15 +487,20 @@ function renderStatistics(stats, now = Date.now()) {
   const state=stats.source==='disabled' ? 'UART neaktivní' : stats.samples===0 || stats.samples===null ? 'Bez platných vzorků' : 'Souhrn platných měření';
   setText('statsNotice',`${sourceNames[stats.source]} · ${state} · aktualizace ${new Date(now).toLocaleTimeString('cs-CZ')}`);
 }
+function readGroup(valid,age){
+  return typeof valid==='boolean' ? (valid?'Platná':'Neplatná')+' · '+readNumber(age,0,' ms') : '—';
+}
 function renderSystem(system, now = Date.now()) {
   if (!system || !Object.hasOwn(sourceNames,system.source) || !currentStatus || system.source !== currentStatus.source) throw new Error('Zdroj diagnostiky neodpovídá měření.');
   const values={diagSuccess:readNumber(system.success_pct,1,' %'),diagFailures:readNumber(system.failures),diagSequence:readNumber(system.sequence),
     diagBaud:readNumber(system.uart_baud,0,' Bd'),diagUnit:readNumber(system.unit),diagLastCycle:readNumber(system.cycle_last_ms,0,' ms'),
     diagCycleRange:`${readNumber(system.cycle_min_ms,0,' ms')} / ${readNumber(system.cycle_max_ms,0,' ms')}`,
-    diagCrc:readNumber(system.crc_errors),diagTimeouts:readNumber(system.timeouts),diagError:readText(system.last_error),diagErrorAge:readTime(system.last_error_age_ms),
+    diagCrc:readNumber(system.crc_errors),diagTimeouts:readNumber(system.uart_timeouts??system.timeouts),diagPollHz:readNumber(system.poll_hz,1,' Hz'),
+    diagFast:readGroup(system.fast_valid,system.fast_age_ms),diagSettings:readGroup(system.settings_valid,system.settings_age_ms),diagSlow:readGroup(system.slow_valid,system.slow_age_ms),
+    diagHttpRequests:readNumber(system.http_requests),diagHttpMax:readNumber(system.http_max_ms,0,' ms'),diagHttpRestarts:readNumber(system.http_restarts),diagHttpQueued:readNumber(system.http_queued),diagError:readText(system.last_error),diagErrorAge:readTime(system.last_error_age_ms),
     diagVersion:readText(system.version),diagUptime:finite(system.uptime_s)?duration(system.uptime_s):'—',diagReset:readText(system.reset_reason),
-    diagHeap:readNumber(finite(system.heap_free)?system.heap_free/1024:null,1,' KiB'),diagFragmentation:readNumber(system.heap_fragmentation_pct,0,' %'),
-    diagBlock:readNumber(finite(system.heap_max_block)?system.heap_max_block/1024:null,1,' KiB'),diagRssi:readNumber(system.rssi_dbm,0,' dBm'),diagReconnects:readNumber(system.wifi_reconnects),
+    diagHeap:readNumber(finite(system.heap_free)?system.heap_free/1024:null,1,' KiB'),diagFragmentation:readNumber(system.heap_fragmentation??system.heap_fragmentation_pct,0,' %'),
+    diagBlock:readNumber(finite(system.heap_largest??system.heap_max_block)?(system.heap_largest??system.heap_max_block)/1024:null,1,' KiB'),diagRssi:readNumber(system.rssi_dbm,0,' dBm'),diagReconnects:readNumber(system.wifi_reconnects),
     diagOta:system.ota_ready===true?'Připraveno':system.ota_ready===false?'Nepřipraveno':'—',diagModel:readText(system.model_raw),diagFirmware:readText(system.firmware_raw),diagProtocol:readText(system.protocol_raw)};
   Object.entries(values).forEach(([id,value])=>setText(id,value));
   setText('diagNotice',`${sourceNames[system.source]} · aktualizace ${new Date(now).toLocaleTimeString('cs-CZ')}`);
@@ -522,7 +560,7 @@ async function refreshKeys(){
 async function manage(action){
   if(authBusy||controlBusy)return;
   authBusy=true; connectionEpoch++; updateControl();
-  try{await action();}
+  try{while(pollBusy||supplementBusy||settingsReadBusy)await waitSettings(100);await action();}
   catch(error){setText('authMessage',error.name==='AbortError'?'Časový limit požadavku.':error.message||'Požadavek se nezdařil.');}
   finally{authBusy=false;updateControl();}
 }
@@ -567,7 +605,7 @@ function setupAuth(){
   });
 }
 
-async function requestJson(path) {
+async function requestJson(path, allowRetry=true) {
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),1900);
   try {
@@ -577,7 +615,7 @@ async function requestJson(path) {
     try { response=await read(); }
     catch(error) {
       // Only browser polling GETs. Electron already retries in its transport.
-      if(error.name!=='TypeError'||controller.signal.aborted||typeof window==='undefined'||window.ridenDesktop||
+      if(!allowRetry||error.name!=='TypeError'||controller.signal.aborted||typeof window==='undefined'||window.ridenDesktop||
          path!=='/api/v1/status?panel=1'||epoch!==connectionEpoch||authBusy||controlBusy) throw error;
       recoveringRead=true;
       try {
@@ -592,7 +630,7 @@ async function requestJson(path) {
   } finally {clearTimeout(timeout);}
 }
 async function refreshSupplement(now=Date.now()) {
-  if (settingsBusy || !currentStatus || supplementBusy || !['stats','diagnostics'].includes(activeView) || (lastSupplement && now-lastSupplement<8000)) return;
+  if (settingsBusy || controlBusy || authBusy || settingsReadBusy || !currentStatus || supplementBusy || !['stats','diagnostics'].includes(activeView) || (lastSupplement && now-lastSupplement<8000)) return;
   const view=activeView, epoch=supplementEpoch;
   supplementBusy=true; lastSupplement=now;
   try {
@@ -615,7 +653,7 @@ function selectView(view) {
   updateControl();
   if (['stats','diagnostics'].includes(view)) clearSupplement(view,currentStatus?'Načítám data…':'Čekám na připojení k ESP…');
   redraw();
-  refreshSupplement();
+  if(!pollBusy)refreshSupplement();
 }
 let themeChoice='system';
 function setTheme(choice) {
@@ -647,6 +685,7 @@ function start() {
   $('help').addEventListener('click',()=>$('helpDialog').showModal());
   $('hold').addEventListener('click',()=>{paused=!paused;frozenAt=paused?Date.now():null;$('hold').setAttribute('aria-pressed',String(paused));$('hold').innerHTML=paused?'<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M7 4l12 8-12 8z"/></svg>Pokračovat':'<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M7 5h3v14H7z M14 5h3v14h-3z"/></svg>Pozastavit';if(!paused&&currentStatus)applyStatus(currentStatus);updateControl();redraw();});
   $('channel').addEventListener('change',()=>redraw());
+  $('fastGraph').addEventListener('click',()=>{if(!supportsFastGraph()&&!fastGraphEnabled)return;fastGraphEnabled=!fastGraphEnabled;refreshFastGraph();});
   function tableMode(table){showingTable=table;$('historyTableWrap').hidden=!table;$('charts').hidden=table;$('showTable').setAttribute('aria-pressed',String(table));$('showGraph').setAttribute('aria-pressed',String(!table));redraw();}
   $('showGraph').addEventListener('click',()=>tableMode(false));$('showTable').addEventListener('click',()=>tableMode(true));
   window.addEventListener('resize',()=>redraw());
@@ -659,6 +698,7 @@ function start() {
   poll();
 }
 function resetConnection() {
+  fastGraphEnabled=false;fastBackoffUntil=0;lastIdentityRead=0;
   connectionEpoch++; session=null; history.length=0; lastSample=null; lastSource=null; lastSequence=null; lastUptime=null; lastFailures=null;
   offline('Čekám na data z nového připojení.');
 }
@@ -729,30 +769,44 @@ async function setupDesktop(bridge) {
   catch (_) { setText('desktopMessage','Nastavení desktopu se nepodařilo načíst.'); }
 }
 async function poll() {
-  const started=Date.now(), epoch=connectionEpoch;
+  if(pollBusy)return;
+  const started=Date.now(), epoch=connectionEpoch, fast=pollInterval(started)===200;
   try {
-    if(controlBusy||settingsBusy)return;
+    if(controlBusy||settingsBusy||authBusy||supplementBusy||settingsReadBusy||settingsScanBusy)return;
     pollBusy=true;
     const browser=typeof window!=='undefined'&&!window.ridenDesktop;
-    const status=await requestJson(browser?'/api/v1/status?panel=1':'/api/v1/status');
+    const status=await requestJson(browser?'/api/v1/status?panel=1':'/api/v1/status',!fast);
     const sampledAt=Date.now();
     if(epoch!==connectionEpoch||controlBusy)return;
+    if(fast&&(!supportsFastGraph(status)||status.age_ms>1000||sampledAt-started>400))slowFastGraph(sampledAt);
     if(!status.local_demo&&typeof window!=='undefined'){
       let identity=status.session;
       delete status.session;
-      // Older ESP versions and the desktop bridge use the separate endpoint.
-      if(identity===undefined){
+      // The desktop and older ESP versions use a separate endpoint. During
+      // rapid acquisition, never double traffic with an identity read per sample.
+      if(identity===undefined&&(!fast||sampledAt-lastIdentityRead>=2000)){
         try{identity=await requestJson('/api/v1/auth/session');}catch(_){identity=null;}
+        lastIdentityRead=sampledAt;
       }
       if(epoch!==connectionEpoch||controlBusy||authBusy)return;
-      renderSession(identity);
+      if(identity!==undefined)renderSession(identity);
     }
     applyStatus(status,sampledAt);
-    refreshSupplement();
-    if($('settingsDialog').open)refreshDeviceSettings();
+    await refreshSupplement();
+    if($('settingsDialog').open)await refreshDeviceSettings();
     else if(networkAwaitingState&&browserAdmin())await refreshNetworkState(epoch);
-  } catch(error) { if(epoch===connectionEpoch)offline(error.name==='AbortError'?'Časový limit požadavku. Čekám na obnovení spojení.':error.message || 'Spojení přerušeno.'); }
-  finally {pollBusy=false;setTimeout(poll,Math.max(100,2000-(Date.now()-started)));}
+  } catch(error) {
+    if(epoch===connectionEpoch){
+      if(fastGraphEnabled)slowFastGraph();
+      lastIdentityRead=0;
+      offline(error.name==='AbortError'?'Časový limit požadavku. Čekám na obnovení spojení.':error.message || 'Spojení přerušeno.');
+    }
+  } finally{
+    pollBusy=false;
+    const interval=pollInterval();
+    refreshFastGraph();
+    setTimeout(poll,Math.max(interval===200?50:100,interval-(Date.now()-started)));
+  }
 }
 /*@settings-js*/
 /*@profiles-js*/

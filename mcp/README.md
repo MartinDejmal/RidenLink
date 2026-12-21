@@ -8,7 +8,7 @@ Samostatná čtecí brána překládá osm nástrojů MCP na HTTP GET rozhraní 
 | `riden_diagnostics` | Výsledky čtení UART, chyby, paměť, důvod restartu a obnovení Wi-Fi (od 0.4.0) |
 | `riden_status` | Verze firmware, uptime, paměť, RSSI, dostupnost OTA a platnost vzorku |
 | `riden_measure` | Aktuální U/I/P, nastavení, další měření, CV/CC a výstup ze vzorku |
-| `riden_history` | Posledních až 60 dostupných historických vzorků U/I/P a stáří v chronologickém pořadí (výchozí limit 20) |
+| `riden_history` | Posledních až 60 historických vzorků U/I/P (nejnovější skutečný vzorek v každé sekundě) a stáří v chronologickém pořadí (výchozí limit 20) |
 | `riden_protection` | Číselný stav ochran z platného aktuálního vzorku |
 | `riden_list_memories` | Všech deset pamětí M0–M9 a jejich U/I, OVP/OCP/OPP (od 0.7.0) |
 | `riden_get_memory` | Paměť podle povinného celočíselného argumentu `id` 0–9 (od 0.7.0) |
@@ -45,3 +45,5 @@ Připravený `compose.yaml` lze nasadit se samostatnou místní konfigurací a k
 Přejímka po autorizovaném nasazení: porovnat všech osm nástrojů s přímým API, ověřit odmítnutí chybného oprávnění, simulaci, stáří a chování při odpojeném ESP. Zastavit bránu a ověřit nezávislou dostupnost webu na ESP. Návrat spočívá v zastavení a odebrání služby `riden` z Compose a odebrání jejího proxy/MCP endpointu; firmware změnu nevyžaduje. Přenos MCP byl ověřen proti testovacímu serveru. Původních šest funkcí prošlo přes lokální MCP proti skutečnému RD6006. Nové dva nástroje mají nativní testy s mock API a čekají na fyzickou přejímku čtení pamětí.
 
 Při timeoutu, ztrátě spojení nebo nedokončeném přenosu čtecí klient zopakuje GET jednou na novém spojení. První pokus má časový limit socketu 1,25 s, druhý 1 s. Před opakováním klient počká 120 ms. Stejné pravidlo platí při nedostatku vyrovnávací paměti socketu (ENOBUFS). Při chybovém kódu HTTP nebo neplatném JSON se dotaz neopakuje. Klient neposílá příkazy k ovládání zdroje.
+
+Diagnostika brány od 0.8.4 obsahuje objekt "mcp_backend" s kumulativními počty GET dotazů ("requests"), pokusů ("attempts"), opakování ("retries"), úspěšných a chybných dotazů ("successes", "failures") a právě zpracovávaných dotazů ("inflight"). "latency_ms" obsahuje poslední, maximální a průměrnou dobu celého ukončeného GET včetně opakování a čekání; p95 je percentil nejvýše 128 posledních dokončených dotazů, jejichž počet uvádí "p95_samples". Hodnoty se počítají od startu brány, bez ukládání adres, hesel či obsahu požadavků.

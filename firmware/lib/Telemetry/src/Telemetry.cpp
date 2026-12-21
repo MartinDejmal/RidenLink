@@ -4,6 +4,7 @@ namespace riden {
 
 constexpr size_t Telemetry::HistoryCapacity;
 constexpr uint32_t Telemetry::MaxGapMs;
+constexpr uint32_t Telemetry::HistoryIntervalMs;
 
 void Telemetry::updateExtrema(ChannelStats& channel, uint32_t value, bool first) {
     if (first || value < channel.min) channel.min = value;
@@ -18,8 +19,8 @@ double Telemetry::integral(uint32_t previous, uint32_t current, uint32_t duratio
 
 bool Telemetry::record(uint32_t timeMs, uint32_t mv, uint32_t ma, uint32_t mw,
                        bool output, bool constantCurrent) {
-    if (count_ != 0) {
-        const TelemetrySample& previous = historyAt(count_ - 1);
+    if (stats_.samples != 0) {
+        const TelemetrySample& previous = previous_;
         const uint32_t delta = timeMs - previous.timeMs;
         if (delta == 0) return false;
         if (continuous_ && delta <= MaxGapMs) {
@@ -43,11 +44,28 @@ bool Telemetry::record(uint32_t timeMs, uint32_t mv, uint32_t ma, uint32_t mw,
     updateExtrema(stats_.power, mw, first);
     ++stats_.samples;
 
-    history_[next_] = {timeMs, mv, ma, mw, output, constantCurrent};
-    next_ = (next_ + 1) % HistoryCapacity;
-    if (count_ < HistoryCapacity) ++count_;
+    previous_ = {timeMs, mv, ma, mw, output, constantCurrent};
+    recordHistory(previous_);
     continuous_ = true;
     return true;
+}
+
+void Telemetry::recordHistory(const TelemetrySample& sample) {
+    // Replace the newest point in the same interval. Keep the actual acquisition
+    // timestamp, so a failed poll cannot fabricate a point in a missing interval.
+    if (!count_) bucketStartMs_ = sample.timeMs;
+    const uint32_t sinceBucket = sample.timeMs - bucketStartMs_;
+    if (count_ && sinceBucket < HistoryIntervalMs) {
+        history_[(next_ + HistoryCapacity - 1) % HistoryCapacity] = sample;
+    } else {
+        bucketStartMs_ += sinceBucket / HistoryIntervalMs * HistoryIntervalMs;
+        history_[next_] = sample;
+        next_ = (next_ + 1) % HistoryCapacity;
+        if (count_ < HistoryCapacity) ++count_;
+    }
+    // Remove points older than the rolling history window when new data arrives.
+    while (count_ > 1 && sample.timeMs - historyAt(0).timeMs >= HistoryCapacity * HistoryIntervalMs)
+        --count_;
 }
 
 void Telemetry::interrupt() {
