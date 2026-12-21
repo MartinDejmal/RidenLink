@@ -14,6 +14,8 @@ STATUS = "/api/v1/status"
 HISTORY = "/api/v1/history"
 SYSTEM = "/api/v1/system"
 STATISTICS = "/api/v1/statistics"
+MEMORIES = "/api/v1/memories"
+MEMORY_PATHS = tuple(f"{MEMORIES}/{slot}" for slot in range(10))
 FRESH_MS = 3000
 TIMEOUT = 1.25
 MAX_RESPONSE = 128 * 1024
@@ -23,12 +25,13 @@ class ToolError(RuntimeError):
     """Chyba dostupnosti nebo formátu čtecího API."""
 
 
-def _tool(name, description, properties=None):
+def _tool(name, description, properties=None, required=None):
     return {
         "name": name,
         "description": description,
         "inputSchema": {
             "type": "object", "properties": properties or {}, "additionalProperties": False,
+            **({"required": required} if required else {}),
         },
         "annotations": {
             "readOnlyHint": True, "destructiveHint": False,
@@ -46,6 +49,10 @@ TOOLS = [
         "limit": {"type": "integer", "minimum": 1, "maximum": 240, "default": 20},
     }),
     _tool("riden_protection", "Čtení stavu ochran pouze z platného aktuálního vzorku; označená simulace."),
+    _tool("riden_list_memories", "Čtení všech místních pamětí M0–M9, včetně nastavení ochran. M0 představuje aktuální nastavení."),
+    _tool("riden_get_memory", "Čtení jedné místní paměti s číslem M0–M9, včetně nastavení ochran.", {
+        "id": {"type": "integer", "minimum": 0, "maximum": 9},
+    }, required=["id"]),
 ]
 
 
@@ -54,7 +61,7 @@ def _invalid_constant(_):
 
 
 class Backend:
-    """Čtecí klient zařízení, povoluje jen čtyři pevné GET cesty."""
+    """Čtecí klient zařízení, povoluje jen výslovně vyjmenované GET cesty."""
 
     def __init__(self, url, password=None, *, api_key=None, username="riden"):
         try:
@@ -83,7 +90,7 @@ class Backend:
             self._authorization = "Bearer " + api_key
 
     def get(self, path):
-        if path not in (STATUS, HISTORY, SYSTEM, STATISTICS):
+        if path not in (STATUS, HISTORY, SYSTEM, STATISTICS, MEMORIES, *MEMORY_PATHS):
             raise ValueError("Nepovolená cesta RidenLink API")
         # Only the allowlisted GET requests above may retry. A fresh TCP
         # connection avoids reusing a broken response. Never replay HTTP errors.
@@ -276,7 +283,48 @@ def _diagnostics(data):
     return {**result, "success_pct": pct}
 
 
+def _memory(slot):
+    fields = ("id", "voltage_mv", "current_ma", "ovp_mv", "ocp_ma", "opp_mw")
+    if (not isinstance(slot, dict) or set(slot) != set(fields)
+            or any(type(slot[field]) is not int or not 0 <= slot[field] <= 0xffffffff for field in fields)
+            or not 0 <= slot["id"] <= 9):
+        raise ToolError("Neplatný formát paměti RidenLink")
+    return {field: slot[field] for field in fields}
+
+
+def _memories(backend, slot_id=None):
+    data = backend.get(MEMORIES if slot_id is None else MEMORY_PATHS[slot_id])
+    field = "memories" if slot_id is None else "memory"
+    if not isinstance(data, dict) or set(data) != {"source", "valid", field}:
+        raise ToolError("Neplatný formát čtení pamětí RidenLink")
+    source = _source(data)
+    if source["simulated"] is None or data.get("valid") is not True:
+        raise ToolError("Čtení paměti RidenLink je nedostupné")
+    # Firmware returns a fresh read in each successful request, without age_ms.
+    result = {**source, "valid": True}
+    if slot_id is not None:
+        slot = _memory(data.get("memory"))
+        if slot["id"] != slot_id:
+            raise ToolError("Nesouhlasí číslo paměti RidenLink")
+        return {**result, "memory": slot}
+
+    slots = data.get("memories")
+    if not isinstance(slots, list) or len(slots) != 10:
+        raise ToolError("Neúplný seznam pamětí RidenLink")
+    slots = [_memory(slot) for slot in slots]
+    if {slot["id"] for slot in slots} != set(range(10)):
+        raise ToolError("Nesouhlasí čísla pamětí RidenLink")
+    return {**result, "memories": sorted(slots, key=lambda slot: slot["id"])}
+
+
 def call(backend, name, arguments):
+    if not arguments and name == "riden_list_memories":
+        return _memories(backend)
+    if name == "riden_get_memory":
+        slot_id = arguments.get("id")
+        if set(arguments) != {"id"} or type(slot_id) is not int or not 0 <= slot_id <= 9:
+            raise ValueError("Invalid memory id")
+        return _memories(backend, slot_id)
     if not arguments and name == "riden_statistics":
         return _statistics(backend.get(STATISTICS))
     if not arguments and name == "riden_diagnostics":

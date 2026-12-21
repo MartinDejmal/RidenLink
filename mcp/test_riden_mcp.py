@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import Mock
 
 from riden_mcp import Server
-from riden_tools import Backend, HISTORY, STATUS, ToolError, call
+from riden_tools import Backend, HISTORY, MEMORIES, MEMORY_PATHS, STATUS, TOOLS, ToolError, call
 
 
 SAMPLE = {
@@ -20,6 +20,15 @@ SAMPLE = {
 
 def status(source="simulator", age=100, valid=True, measurement=SAMPLE):
     return {"source": source, "valid": valid, "age_ms": age, "measurement": measurement, "version": "test"}
+
+
+def memory_slot(slot_id):
+    return {"id": slot_id, "voltage_mv": 3300, "current_ma": 1000, "ovp_mv": 4500,
+            "ocp_ma": 2500, "opp_mw": 0}
+
+
+def memory_bank():
+    return {"source": "simulator", "valid": True, "memories": [memory_slot(i) for i in range(10)]}
 
 
 def history_sample(age):
@@ -132,6 +141,91 @@ class ToolTests(unittest.TestCase):
             call(self.backend, "riden_protection", {})
 
 
+class MemoryTests(unittest.TestCase):
+    def setUp(self):
+        self.backend = Mock()
+
+    def test_strict_ids_before_backend(self):
+        for arguments in ({}, {"id": True}, {"id": -1}, {"id": 10}, {"id": 1.0},
+                          {"id": "1"}, {"id": "0/../status"}, {"id": 0, "extra": 1}):
+            with self.subTest(arguments=arguments), self.assertRaises(ValueError):
+                call(self.backend, "riden_get_memory", arguments)
+        with self.assertRaises(ValueError):
+            call(self.backend, "riden_list_memories", {"id": 1})
+        self.backend.get.assert_not_called()
+
+    def test_full_bank_sorted_and_simulation_explicit(self):
+        data = memory_bank()
+        data["memories"].reverse()
+        self.backend.get.return_value = data
+        result = call(self.backend, "riden_list_memories", {})
+        self.assertEqual(result, {**memory_bank(), "simulated": True})
+        self.backend.get.assert_called_once_with(MEMORIES)
+
+    def test_all_ten_details_accepted_individually(self):
+        for slot_id in range(10):
+            data = {"source": "uart", "valid": True, "memory": memory_slot(slot_id)}
+            self.backend.get.return_value = data
+            result = call(self.backend, "riden_get_memory", {"id": slot_id})
+            self.assertEqual(result, {**data, "simulated": False})
+            self.backend.get.assert_called_with(f"{MEMORIES}/{slot_id}")
+
+    def test_bad_envelope_is_rejected(self):
+        for change in ({"source": "disabled"}, {"source": "other"}, {"valid": False},
+                       {"valid": 1}, {"age_ms": 4000}, {"memory": memory_slot(0)}):
+            with self.subTest(change=change), self.assertRaises(ToolError):
+                self.backend.get.return_value = {**memory_bank(), **change}
+                call(self.backend, "riden_list_memories", {})
+
+    def test_bad_list_is_rejected(self):
+        slots = memory_bank()["memories"]
+        for malformed in (slots[:9], slots + [memory_slot(10)], slots[:9] + [slots[0]],
+                          slots[:9] + [memory_slot(10)], {"0": slots[0]}, None):
+            with self.subTest(malformed=malformed), self.assertRaises(ToolError):
+                self.backend.get.return_value = {**memory_bank(), "memories": malformed}
+                call(self.backend, "riden_list_memories", {})
+
+    def test_missing_extra_or_invalid_row_fields_are_rejected(self):
+        cases = [
+            {"id": False}, {"id": 3}, {"voltage_mv": -1}, {"current_ma": 1.5},
+            {"ovp_mv": None}, {"ocp_ma": True}, {"opp_mw": 2**32},
+            {"opp_mw": "0"}, {"unexpected": 0},
+        ]
+        for change in cases:
+            row = {**memory_slot(0), **change}
+            with self.subTest(change=change), self.assertRaises(ToolError):
+                self.backend.get.return_value = {"source": "uart", "valid": True, "memory": row}
+                call(self.backend, "riden_get_memory", {"id": 0})
+        row = memory_slot(0)
+        del row["opp_mw"]
+        self.backend.get.return_value = {"source": "uart", "valid": True, "memory": row}
+        with self.assertRaises(ToolError):
+            call(self.backend, "riden_get_memory", {"id": 0})
+
+    def test_readonly_annotations_and_required_id(self):
+        tools = {tool["name"]: tool for tool in TOOLS}
+        for name in ("riden_list_memories", "riden_get_memory"):
+            tool = tools[name]
+            self.assertTrue(tool["annotations"]["readOnlyHint"])
+            self.assertFalse(tool["annotations"]["destructiveHint"])
+            self.assertFalse(tool["inputSchema"]["additionalProperties"])
+        self.assertEqual(tools["riden_get_memory"]["inputSchema"]["required"], ["id"])
+
+    def test_fixed_paths(self):
+        backend = Backend("http://127.0.0.1")
+        backend._get_once = Mock()
+        for path in (MEMORIES, *MEMORY_PATHS):
+            backend.get(path)
+            backend._get_once.assert_called_with(path, 1.25)
+        backend._get_once.reset_mock()
+        for path in (f"{MEMORIES}/10", f"{MEMORIES}/01", f"{MEMORIES}/true",
+                     f"{MEMORIES}/0?x=1", f"{MEMORIES}/0/../1", f"{MEMORIES}/%30",
+                     f"{MEMORIES}/1/", f"{MEMORIES}/write"):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                backend.get(path)
+        backend._get_once.assert_not_called()
+
+
 class MockApi(BaseHTTPRequestHandler):
     requests = []
 
@@ -143,7 +237,13 @@ class MockApi(BaseHTTPRequestHandler):
         if self.headers.get("Authorization") != "Basic " + base64.b64encode(b"riden:fixture-secret").decode():
             self.send_error(401)
             return
-        payload = status() if self.path == STATUS else {"source": "simulator", "samples": []}
+        if self.path == MEMORIES:
+            payload = memory_bank()
+        elif self.path in MEMORY_PATHS:
+            payload = {"source": "simulator", "valid": True,
+                       "memory": memory_slot(MEMORY_PATHS.index(self.path))}
+        else:
+            payload = status() if self.path == STATUS else {"source": "simulator", "samples": []}
         body = json.dumps(payload).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -216,7 +316,7 @@ class TransportTests(unittest.TestCase):
         _, listed = self.rpc("tools/list")
         self.assertEqual({tool["name"] for tool in listed["result"]["tools"]},
                          {"riden_status", "riden_measure", "riden_history", "riden_protection",
-                          "riden_statistics", "riden_diagnostics"})
+                          "riden_statistics", "riden_diagnostics", "riden_list_memories", "riden_get_memory"})
         code, result = self.rpc("tools/call", {"name": "riden_measure"})
         self.assertEqual(code, 200)
         self.assertFalse(result["result"]["isError"])
@@ -226,6 +326,18 @@ class TransportTests(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertTrue(result["result"]["structuredContent"]["historical"])
         self.assertEqual(MockApi.requests[-1][0], HISTORY)
+
+    def test_memory_rpc_uses_only_fixed_get_paths(self):
+        code, result = self.rpc("tools/call", {"name": "riden_list_memories"})
+        self.assertEqual(code, 200)
+        self.assertEqual(result["result"]["structuredContent"]["memories"], memory_bank()["memories"])
+        code, result = self.rpc("tools/call", {"name": "riden_get_memory", "arguments": {"id": 9}})
+        self.assertEqual(code, 200)
+        self.assertEqual(result["result"]["structuredContent"]["memory"], memory_slot(9))
+        code, result = self.rpc("tools/call", {"name": "riden_get_memory", "arguments": {"id": True}})
+        self.assertEqual(code, 200)
+        self.assertEqual(result["error"]["code"], -32602)
+        self.assertEqual([path for path, _ in MockApi.requests], [MEMORIES, f"{MEMORIES}/9"])
 
     def test_authorization_and_origin_before_device_access(self):
         self.assertEqual(self.rpc("tools/call", {"name": "riden_status"}, key="wrong")[0], 401)
