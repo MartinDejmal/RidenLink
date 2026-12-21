@@ -4,12 +4,24 @@ const chrome=process.env.CHROME_PATH || ['C:/Program Files/Google/Chrome/Applica
 if(!chrome)throw new Error('Zadejte CHROME_PATH k instalaci Chrome nebo Chromium.');
 const profile=fs.mkdtempSync(path.join(os.tmpdir(),'ridenlink-preview-'));
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
-(async()=>{let child,ws;try{
+(async()=>{let child,ws,send,url,sessionCookie,loginAttempted=false;
+const captureSession=async()=>{
+ if(!send||!url)return;
+ const {cookies}=await send('Network.getCookies',{urls:[url+'/']});
+ const cookie=cookies.find(c=>c.name==='riden_session');
+ if(cookie&&!sessionCookie)sessionCookie=cookie.value;
+};
+try{
  child=cp.spawn(chrome,['--headless','--disable-gpu','--no-first-run','--disable-extensions','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
  const portFile=path.join(profile,'DevToolsActivePort');for(let i=0;i<100&&!fs.existsSync(portFile);i++)await delay(100);
  const port=fs.readFileSync(portFile,'utf8').split(/\r?\n/)[0];const [page]=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();ws=new WebSocket(page.webSocketDebuggerUrl);await new Promise(r=>ws.addEventListener('open',r,{once:true}));let id=0;const calls=new Map();const exceptions=[];
  ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.method==='Runtime.exceptionThrown')exceptions.push(m.params.exceptionDetails.text);if(calls.has(m.id)){const done=calls.get(m.id);calls.delete(m.id);m.error?done.reject(Error(m.error.message)):done.resolve(m.result);}});
- const send=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;calls.set(n,{resolve,reject});ws.send(JSON.stringify({id:n,method,params}));});
+ send=(method,params={})=>new Promise((resolve,reject)=>{
+ const n=++id;
+ const timer=setTimeout(()=>{calls.delete(n);reject(Error('CDP timeout: '+method));},15000);
+ calls.set(n,{resolve:value=>{clearTimeout(timer);resolve(value);},reject:error=>{clearTimeout(timer);reject(error);}});
+ try{ws.send(JSON.stringify({id:n,method,params}));}catch(error){calls.delete(n);clearTimeout(timer);reject(error);}
+});
  const evaluate=async expression=>(await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true})).result.value;
  const click=async selector=>evaluate(`document.querySelector('${selector}').click()`);
 const [host,previous,target,bin,sha,flag]=process.argv.slice(2);
@@ -19,7 +31,7 @@ assert.match(target,/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.]+)?$/);
 assert.notEqual(previous,target);
 assert.equal(path.basename(bin),'ridenlink-'+target+'-esp8266-ota.bin');
 assert.equal(require('node:crypto').createHash('sha256').update(fs.readFileSync(bin)).digest('hex'),sha);
-const url='http://'+host;
+url='http://'+host;
 async function read(path){
  const r=await fetch(url+path,{redirect:'error',signal:AbortSignal.timeout(6000)});
  assert.equal(r.status,200);return r;
@@ -43,7 +55,7 @@ ws.addEventListener('message',e=>{
  if(m.method==='Page.javascriptDialogOpening'){
   const accept=!accepted&&m.params.type==='confirm'&&m.params.message.includes('firmware '+target+' ');
   if(accept)accepted++;
-  send('Page.handleJavaScriptDialog',{accept});
+  send('Page.handleJavaScriptDialog',{accept}).catch(error=>exceptions.push(error.message));
  }
  if(m.method==='Network.responseReceived'&&m.params.response.url===url+'/api/v1/ota'){
    uploaded++;console.log('OTA HTTP',m.params.response.status);
@@ -55,8 +67,11 @@ assert.equal(await evaluate('location.href'),url+'/');
 await click('#authOpen');
 await waitFor("!authBusy && !$('loginForm').hidden");
 const pass=fs.readFileSync(process.env.RIDEN_TEST_PASSWORD_FILE,'ascii').trim();
+loginAttempted=true;
 await evaluate("$('loginPassword').value="+JSON.stringify(pass)+";$('loginForm').requestSubmit()");
 await waitFor('browserAdmin()&&!authBusy');
+await captureSession();
+assert(sessionCookie,'Login cookie missing');
 await evaluate("$('authDialog').close()");
 await click('#settingsOpen');
 await waitFor('networkLoaded && !settingsReadBusy && settingsSystem?.installation_saved');
@@ -75,7 +90,24 @@ assert(message.includes('Restart ověřen')&&message.includes(target));
 const after=await (await read('/api/v1/system')).json();
 assert(after.boot_id!==before.boot_id&&after.version===target&&after.measurement.output===false);
 assert.deepEqual(exceptions,[]);
- }catch(e){console.error(e);process.exitCode=1;}finally{if(ws?.readyState===1) ws.send(JSON.stringify({id:999999,method:'Browser.close'}));
+ }catch(e){console.error(e);process.exitCode=1;}finally{
+ if(loginAttempted){
+  try{
+   // Login may be in flight when an early assertion fails. Keep the cookie
+   // saved before OTA even if the device has restarted in the meantime.
+   const deadline=Date.now()+8000;
+   while(ws?.readyState===1){
+    await captureSession();
+    if(sessionCookie||Date.now()>=deadline)break;
+    await delay(250);
+   }
+  }catch(_){if(!sessionCookie){console.error('Could not recover browser session cookie');process.exitCode=1;}}
+  try{
+   if(!sessionCookie)throw new Error('No session cookie available to verify logout');
+   await require('./close-session.cjs')(url,sessionCookie);
+  }catch(e){console.error(e.message);process.exitCode=1;}
+ }
+ if(ws?.readyState===1) ws.send(JSON.stringify({id:999999,method:'Browser.close'}));
  await delay(1200);
  ws?.close();
  if(child?.exitCode===null) child.kill();
