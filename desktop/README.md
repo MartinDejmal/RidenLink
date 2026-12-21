@@ -1,4 +1,4 @@
-# RidenLink Desktop 0.8.0-alpha1
+# RidenLink Desktop 0.8.0
 
 Samostatný panel pro Windows, Linux a macOS. Electron zobrazuje tentýž web sestavený přes `web/bundle.cjs` jako firmware a předává pevně povolené požadavky API přímo do ESP v místní síti. Raspberry Pi ani MCP nejsou k provozu potřeba.
 
