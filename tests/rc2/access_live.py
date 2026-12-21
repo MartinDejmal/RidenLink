@@ -73,7 +73,7 @@ def verify_identity(document, kind):
 
 def check_public(get, version, kind):
     get('GET', '/', 200)
-    if version == '0.6.0-rc5':
+    if version in ('0.6.0-rc5', '0.6.0'):
         panel = get('GET', '/api/v1/status?panel=1', 200)
         verify_identity(panel['session'], kind)
         if kind not in ('write', 'admin'):
