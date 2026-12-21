@@ -7,12 +7,17 @@ using namespace riden::control;
 
 #ifdef TEST_ARDUINOJSON
 #include <ArduinoJson.h>
+#include "SettingsCommand.h"
 static bool read(const char* body) {
   DynamicJsonDocument doc(512);
   LoadLimits load{};
   return !deserializeJson(doc, body, DeserializationOption::NestingLimit(2)) &&
     CommandShape{}.matches(body, std::strlen(body), doc.size(), 3) &&
     readLoad(doc["load"].as<JsonObjectConst>(), load);
+}
+static bool settings(const char* body, size_t count) {
+  DynamicJsonDocument doc(1024);
+  return parseSettingsCommand(body, strlen(body), doc, count);
 }
 #endif
 
@@ -22,6 +27,15 @@ static bool shape(const char* body, size_t rootFields, size_t loadFields = 0) {
 
 int main() {
 #ifdef TEST_ARDUINOJSON
+  assert(settings(R"({"confirm":true,"epoch":"0123456789abcdef","revision":2,"request_id":1,"previous_ovp_mv":7000,"previous_ocp_ma":3000,"previous_opp_mw":0,"ovp_mv":10000,"ocp_ma":3000,"opp_mw":25000})", 10));
+  assert(settings(R"({"confirm":true,"epoch":"0123456789abcdef","revision":2,"request_id":1,"previous_voltage_mv":5000,"previous_current_ma":1000,"previous_ovp_mv":7000,"previous_ocp_ma":3000,"previous_opp_mw":0,"voltage_mv":5000,"current_ma":2000,"ovp_mv":10000,"ocp_ma":3000,"opp_mw":25000})", 14));
+  assert(!settings(R"({"confirm":false,"epoch":"abc","revision":2,"request_id":1})", 4));
+  assert(!settings(R"({"confirm":1,"epoch":"abc","revision":2,"request_id":1})", 4));
+  assert(!settings(R"({"confirm":true,"epoch":"abc","revision":2,"request_id":1,"request_id":2})", 4));
+  assert(!settings(R"({"confirm":true,"epoch":"abc","revision":2,"request_id":4294967296})", 4));
+  assert(!settings(R"({"confirm":true,"epoch":"abc","revision":2,"request_id":1} {})", 4));
+  assert(!settings(R"({"confirm":true,"epoch":"abc","revision":2,"request_id":1e0})", 4));
+  assert(!settings(R"({"confirm":true,"epoch":"abc","revision":2,"request_id":1,"extra":2})", 4));
   assert(read(R"({"load":{"max_voltage_mv":12000,"max_current_ma":2000,"max_power_mw":5000}})"));
   assert(read(R"({"action":"set","epoch":"0123456789abcdef","revision":4294967295,"request_id":4294967295,"confirm":true,"voltage_mv":4294967295,"current_ma":4294967295,"load":{"max_voltage_mv":4294967295,"max_current_ma":4294967295,"max_power_mw":4294967295}})"));
   assert(read(R"({"load":{"max_voltage_mv":4294967295,"max_current_ma":4294967295,"max_power_mw":4294967295}})"));

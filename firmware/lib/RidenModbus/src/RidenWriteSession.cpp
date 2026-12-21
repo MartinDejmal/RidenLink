@@ -39,6 +39,23 @@ bool registerEnabled(uint16_t reg, uint16_t value) {
     if (reg == 18) return value == 0;
 #endif
 #endif
+#if defined(RIDEN_WRITE_SETTINGS)
+    if (reg == 48) return value >= 2000 && value <= 2099;
+    if (reg == 49) return value >= 1 && value <= 12;
+    if (reg == 50) return value >= 1 && value <= 31;
+    if (reg == 51) return value <= 23;
+    if (reg == 52 || reg == 53) return value <= 59;
+    if (reg == 590) return value <= 4;
+    if (reg == 660 || reg == 720) return value <= 1;
+    if (reg == 661) return value <= 5;
+    if (reg == 889) return value == 0x5A11 || value == 0x5A22 || value == 0x5A44;
+    if (reg >= 922 && reg <= 979) {
+        const uint16_t offset = (reg - 920) % 6;
+        if (offset <= 3) return value <= (offset == 0 ? 6000 : offset == 1 ? 6100 : 6200) && (offset < 2 || value != 0);
+        // 360 W = 36000 raw, entirely contained in the low word.
+        return offset == 4 ? value == 0 : value <= 36000;
+    }
+#endif
     (void)reg;
     (void)value;
     return false;
@@ -46,9 +63,9 @@ bool registerEnabled(uint16_t reg, uint16_t value) {
 }
 
 bool allowedWriteRequest(const uint8_t* bytes, size_t size) {
-    if (!bytes || size != 8 || bytes[0] < 1 || bytes[0] > 247 || bytes[1] != 6 || bytes[2] != 0)
+    if (!bytes || size != 8 || bytes[0] < 1 || bytes[0] > 247 || bytes[1] != 6)
         return false;
-    return registerEnabled(bytes[3], (uint16_t(bytes[4]) << 8) | bytes[5]) &&
+    return registerEnabled((uint16_t(bytes[2]) << 8) | bytes[3], (uint16_t(bytes[4]) << 8) | bytes[5]) &&
            crc16(bytes, 6) == (uint16_t(bytes[7]) << 8 | bytes[6]);
 }
 

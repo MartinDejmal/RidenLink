@@ -48,7 +48,26 @@ Mapa rozšířených registrů pochází z [RD60xx Custom Firmware Reference](ht
 
 ## Diagnostika hodin panelu
 
-`MemoryReader::readPanelClock` posílá jediné čtení FC03 48/6 podle příručky UniSoft, s. 77. Vyžaduje čerstvý stav RD6006 1.42.1p s protokolem 8 a potvrzeným OFF bez ochrany i nenulových U/I/P. Výsledkem je šest slov roku, měsíce, dne, hodiny, minuty a sekundy. Knihovna očekává úplný rok 2000–2099 a platný gregoriánský kalendář. Sdílí karanténu linky s čtením banky pamětí. Platný rámec ani platné datum samy nepotvrzují správnost času. Na RD6006 s UniSoft 1.42.1p byl v 0.8.2-rc2 potvrzen čtyřmístný rok i shoda data a času s displejem. Zápis hodin není implementován.
+`MemoryReader::readPanelClock` posílá jediné čtení FC03 48/6 podle příručky UniSoft, s. 77. Vyžaduje čerstvý stav RD6006 1.42.1p s protokolem 8 a potvrzeným OFF bez ochrany i nenulových U/I/P. Výsledkem je šest slov roku, měsíce, dne, hodiny, minuty a sekundy. Knihovna očekává úplný rok 2000–2099 a platný gregoriánský kalendář. Sdílí karanténu linky s čtením banky pamětí. Platný rámec ani platné datum samy nepotvrzují správnost času. Na RD6006 s UniSoft 1.42.1p byl v 0.8.2-rc2 potvrzen čtyřmístný rok i shoda data a času s displejem. Zápis hodin používá FC06 pro jednotlivá slova 48–53, v případě změny roku nebo měsíce nejprve nastavuje den na 1. Potvrzuje úplný čas s tolerancí +2 s. Při částečném zápisu nebo nejisté odpovědi hlásí neznámý výsledek; FC16 nebyl doložen.
+
+## Zápisy nastavení v 0.8.3
+
+Výhradně při kompilaci s `RIDEN_WRITE_SETTINGS` pro RD6006 60062, UniSoft 1.42.1p, protokol 8. Před každým FC06 se ověří čerstvý úplný snapshot s odpovídajícím sériovým číslem, OFF bez aktivní ochrany a nulové měřené U/I/P. Povolené adresy a hodnoty kontroluje také UART gate. Výsledek potvrzuje zpětné čtení.
+
+| Registr | Nastavení | Povolená hodnota |
+|---|---|---|
+| 48–53 | RTC | platný kalendář 2000–2099 |
+| 590 | Jazyk | 0–4 |
+| 660 | Logo při startu | 0/1 |
+| 661 | Jas | 0–5 |
+| 720 | Mute | 0/1, 1 znamená ztlumení |
+| 889 | Uložení skupiny nastavení | 0x5A11 (display), 0x5A22 (home), 0x5A44 (mute) |
+| 922–925 | Aktuální OVP/OCP/OPP M0 | 10 mV, mA, 10 mW (OPP horní/dolní slovo) |
+| 926–979 | Předvolby M1–M9, šest slov na slot | U, I, OVP, OCP, OPP HI/LO |
+
+Zdroj mapy: příručka UniSoft, část 20, s. 77, 81, 84, 86–87. Panel dovoluje změnit jednu položku na volání a ukládá celou příslušnou skupinu nastavení; další dříve neuložené změny z panelu v téže skupině mohou být uloženy zároveň. Readback potvrzuje aktuální RAM, nikoli uchování po vypnutí napájení.
+
+Paměťové zápisy vyžadují odpovídající předchozí hodnotu slotu či aktuálních ochran a kontrolují celou banku po operaci. Rozsah U/I je 0–60000 mV (krok 10 mV), 0–6100 mA. OVP/OCP musí být nenulové, nejvýše 62000 mV (krok 10 mV) a 6200 mA, a ne menší než setpoint. OPP lze nastavit na 0 (vypnuta) nebo do 360000 mW včetně (krok 10 mW), při nenulové hodnotě nesmí být nižší než U×I. Pokud původní hodnoty nelze obnovit v těchto mezích, zápis se odmítne. Pro zápis pamětí a ochran nepoužívá knihovna příkazy výběru předvolby; fyzické chování zápisu a přetrvání změn vyžaduje ověření. Při nejednoznačné odpovědi se další změny neposílají.
 
 ## Testy na PC
 

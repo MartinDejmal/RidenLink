@@ -71,6 +71,9 @@ riden::Poller poller(transport, RIDEN_UNIT);
 
 #ifdef LIVE_CONTROL
 #include "DeviceControl.h"
+#ifdef RIDEN_WRITE_SETTINGS
+#include "SettingsCommand.h"
+#endif
 #endif
 
 namespace {
@@ -169,6 +172,10 @@ void history() {
 #include "MemoryRoutes.h"
 #ifdef ARDUINO
 #include "Maintenance.h"
+#ifdef RIDEN_WRITE_SETTINGS
+#include "MemoryEdit.h"
+#include "PanelSettings.h"
+#endif
 #endif
 
 void capabilities() {
@@ -180,7 +187,7 @@ void capabilities() {
   }
 #endif
   String caps; caps = F("{\"version\":\"" RIDEN_VERSION "\",\"source\":\"" DATA_SOURCE "\","
-    "\"memory\":false,\"memory_write\":false,\"history_capacity\":60,\"statistics\":true,"
+    "\"memory\":false,\"history_capacity\":60,\"statistics\":true,"
     "\"diagnostics\":true,\"memory_read\":");
 #if RIDEN_SIM || RIDEN_BAUD
   caps += canReadMemory() ? "true" : "false";
@@ -189,12 +196,21 @@ void capabilities() {
 #endif
 #ifdef LIVE_CONTROL
   const auto who = permissions.identity();
+#ifdef RIDEN_WRITE_SETTINGS
+  const bool edit = who.canWrite() && memoryEditAllowed();
+  caps += F(",\"memory_write\":"); caps += edit ? "true" : "false";
+  caps += F(",\"protection_write\":"); caps += edit ? "true" : "false";
+  caps += F(",\"panel_write\":"); caps += edit && who.kind == riden::AccessKind::Admin ? "true" : "false";
+#else
+  caps += F(",\"memory_write\":false");
+#endif
   const bool write = who.canWrite() && device::valid();
   caps += F(",\"read_only\":"); caps += write ? "false" : "true";
   caps += F(",\"setpoint\":"); caps += write && device::settingAllowed() ? "true" : "false";
   caps += F(",\"output\":"); caps += write && device::canOutput ? "true" : "false";
   caps += F(",\"enable\":"); caps += write && device::settingAllowed() && device::canOutput ? "true}" : "false}";
 #else
+  caps += F(",\"memory_write\":false");
 #ifdef RIDEN_WRITE_TEST
   caps += F(",\"control_lab_passed\":true");
 #endif
@@ -363,6 +379,10 @@ void setup() {
 #ifdef ARDUINO
   riden::otaBegin(networkHostname());
   maintenanceRoutes();
+#ifdef RIDEN_WRITE_SETTINGS
+  memoryEditRoutes();
+  panelSettingsRoutes();
+#endif
 #else
   riden::otaBegin(host);
 #endif

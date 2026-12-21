@@ -18,11 +18,11 @@ def run_api(lab):
                      'riden_build', 'riden_config', 'riden_web'):
             (folder / (name + '.h')).touch()
         includes = [folder, HERE, MOD, TEL, FW / 'src']
-        files = [HERE / 'run.cpp', MOD / 'RidenModbus.cpp', MOD / 'RidenMemories.cpp', MOD / 'RidenSimulator.cpp', TEL / 'Telemetry.cpp']
+        files = [HERE / 'run.cpp', MOD / 'RidenModbus.cpp', MOD / 'RidenMemories.cpp', MOD / 'RidenWriteSession.cpp', MOD / 'RidenSimulator.cpp', TEL / 'Telemetry.cpp']
         if lab:
             policy = FW / 'lib/ControlPolicy/src'
             includes.append(policy)
-            files.extend([MOD / 'RidenWriteSession.cpp', policy / 'ControlPolicy.cpp', policy / 'ControlController.cpp'])
+            files.extend([policy / 'ControlPolicy.cpp', policy / 'ControlController.cpp'])
         binary = folder / 'api.exe'
         if shutil.which('cl'):
             cmd = ['cl', '/nologo', '/EHsc', '/std:c++14', '/Fe:' + str(binary)]

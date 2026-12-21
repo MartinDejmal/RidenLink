@@ -55,6 +55,25 @@ function commandPath(input) {
   return action === 'set' ? '/api/v1/setpoint' : '/api/v1/output';
 }
 
+function bankPath(id, input) {
+  if (!Number.isInteger(id) || id < 0 || id > 9 || !input || typeof input !== 'object' || Array.isArray(input))
+    throw new Error('Neplatná položka paměti.');
+  const keys = ['ovp_mv', 'ocp_ma', 'opp_mw'];
+  if (id) keys.unshift('voltage_mv', 'current_ma');
+  const uint = value => Number.isSafeInteger(value) && value >= 0 && value <= 0xffffffff;
+  const fields = ['confirm', 'epoch', 'revision', 'request_id', ...keys, ...keys.map(k => 'previous_' + k)];
+  if (Object.keys(input).length !== fields.length || Object.keys(input).some(k => !fields.includes(k)) ||
+      input.confirm !== true || typeof input.epoch !== 'string' || !input.epoch || input.epoch.length > 128 ||
+      !uint(input.revision) || !uint(input.request_id) || keys.some(k => !uint(input[k]) || !uint(input['previous_' + k])))
+    throw new Error('Neplatné hodnoty nebo potvrzení paměti.');
+  return id ? '/api/v1/memories/' + id : '/api/v1/protection';
+}
+function putBank(connection, id, input, request = http.request) {
+  const path = bankPath(id, input);
+  if (!connection.apiKey) throw new ApiError(401, 'Je nutný API klíč.');
+  return requestJson(connection, path, request, 8000, JSON.stringify(input));
+}
+
 class ApiError extends Error {
   constructor(status, message) {
     super(message);
@@ -158,4 +177,4 @@ function requestJson(connection, path, send, timeoutMs, body) {
   });
 }
 
-module.exports = { API_PATHS, ApiError, normalizeHost, normalizeApiKey, getJson, putCommand, commandPath, deviceBrowserUrl };
+module.exports = { API_PATHS, ApiError, normalizeHost, normalizeApiKey, getJson, putCommand, commandPath, deviceBrowserUrl, bankPath, putBank };

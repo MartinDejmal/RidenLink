@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const http = require('node:http');
-const { normalizeHost, normalizeApiKey, getJson, API_PATHS, putCommand, commandPath, deviceBrowserUrl } = require('./network.cjs');
+const { normalizeHost, normalizeApiKey, getJson, API_PATHS, putCommand, commandPath, deviceBrowserUrl, bankPath, putBank } = require('./network.cjs');
 const { Demo } = require('./demo.cjs');
 
 const connection = { host: '127.0.0.1', apiKey: 'fixture-only' };
@@ -214,4 +214,27 @@ test('profile command validates exact load limits, and memory read paths are lit
   const cmd = {...input,epoch:status.control.epoch,revision:status.control.revision,request_id:status.control.request_id,
     voltage_mv:1000};
   assert.equal(demo.command(cmd).measurement.output,false);
+});
+
+test('bank mutation validates original values and never repeats a lost PUT', async () => {
+  const values = {voltage_mv:5000,current_ma:500,ovp_mv:6000,ocp_ma:600,opp_mw:3000};
+  const payload = {confirm:true,epoch:'fixture',revision:1,request_id:1,...values,
+    ...Object.fromEntries(Object.entries(values).map(([k,v])=>['previous_'+k,v]))};
+  assert.equal(bankPath(1,payload),'/api/v1/memories/1');
+  assert.equal(bankPath(9,payload),'/api/v1/memories/9');
+  assert.throws(()=>bankPath(10,payload));
+  assert.throws(()=>bankPath(1,{...payload,previous_voltage_mv:null}));
+  assert.throws(()=>bankPath(1,{...payload,confirm:false}));
+  assert.throws(()=>bankPath(1,{...payload,output:true}));
+  const {voltage_mv,current_ma,previous_voltage_mv,previous_current_ma,...protection}=payload;
+  assert.equal(bankPath(0,protection),'/api/v1/protection');
+  let writes=0;
+  const {EventEmitter}=require('node:events');
+  const send=(options)=>{
+    writes++;assert.equal(options.method,'PUT');assert.equal(options.path,'/api/v1/memories/1');
+    const req=new EventEmitter();req.end=()=>queueMicrotask(()=>req.emit('error',new Error('lost')));
+    req.destroy=()=>{};return req;
+  };
+  await assert.rejects(putBank(connection,1,payload,send), e=>e.status===503);
+  assert.equal(writes,1);
 });

@@ -46,7 +46,7 @@
     </div>
   </section>
   <section id="profileMemories" class="card profile-memories" aria-labelledby="profileMemoryHeading">
-    <div class="label-row"><div><h2 id="profileMemoryHeading">Paměti zdroje RD6006</h2><small>M0 aktuální nastavení · M1–M9 předvolby · pouze čtení</small></div><button id="profileMemoryRefresh" type="button">Načíst paměti</button></div>
+    <div class="label-row"><div><h2 id="profileMemoryHeading">Paměti zdroje RD6006</h2><small>M0 aktuální nastavení · M1–M9 předvolby</small></div><button id="profileMemoryRefresh" type="button">Načíst paměti</button></div>
     <p id="profileMemoryNotice" class="profile-notice" role="status">Paměti zatím nebyly načteny.</p>
     <div id="profileMemoryList" class="profile-memory-grid"></div>
     <div id="profileMemoryActions" class="profile-memory-actions" hidden>
@@ -55,5 +55,18 @@
       <small id="profileMemoryValidation"></small>
     </div>
     <small>OVP, OCP a OPP jsou zobrazeny jako údaje uložené v paměti. Při použití se přenáší pouze U/I se zvolenou zátěží.</small>
+  </section>
+  <section class="card profile-memories">
+    <h2>Editor pamětí a ochran</h2>
+    <p class="notice">Zápis pouze při OFF. Před obnovou uložte původní JSON. M0 mění pouze ochranné prahy, nikoli U/I.</p>
+    <div class="actions"><button id="bankRead" type="button">Načíst stav pro úpravu</button><button id="bankExport" type="button" disabled>Záloha JSON</button><button id="bankImport" type="button">Porovnat JSON</button><input id="bankFile" type="file" accept=".json,application/json" hidden></div>
+    <pre id="bankDiff" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+    <form id="bankForm" class="profile-form">
+      <label>Cíl<select id="bankSlot"></select></label>
+      <div class="actions"><label>Zdroj kopie<select id="bankCopySource"></select></label><button id="bankCopy" type="button">Převzít do návrhu</button><button id="bankRestore" type="button" disabled>Převzít ze zálohy</button></div>
+      <div id="bankFields" class="profile-fields"></div>
+      <button id="bankWrite" type="submit" disabled>Ověřit a zapsat vybranou položku</button>
+    </form>
+    <p id="bankMessage" class="notice" role="status">Načtěte stav přístroje.</p>
   </section>
 </section>

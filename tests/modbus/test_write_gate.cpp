@@ -39,4 +39,42 @@ int main() {
     assert(!writeAllowed(18, 2));
     assert(!writeAllowed(16, 0));
     assert(!writeAllowed(516, 1));
+#ifdef RIDEN_WRITE_SETTINGS
+    assert(writeAllowed(48, 2026));
+    assert(writeAllowed(590, 4));
+    assert(writeAllowed(660, 1));
+    assert(writeAllowed(661, 5));
+    assert(writeAllowed(720, 1));
+    assert(writeAllowed(889, 0x5A11));
+    assert(writeAllowed(889, 0x5A22));
+    assert(writeAllowed(889, 0x5A44));
+    assert(writeAllowed(922, 6200));
+    assert(writeAllowed(923, 6200));
+    assert(writeAllowed(927, 6100));
+    assert(writeAllowed(979, 36000));
+#else
+    assert(!writeAllowed(48, 2026));
+    assert(!writeAllowed(590, 4));
+    assert(!writeAllowed(661, 5));
+    assert(!writeAllowed(889, 0x5A11));
+    assert(!writeAllowed(922, 6100));
+#endif
+    assert(!writeAllowed(48, 2100));
+    assert(!writeAllowed(49, 13));
+    assert(!writeAllowed(50, 0));
+    assert(!writeAllowed(590, 5));
+    assert(!writeAllowed(661, 6));
+    assert(!writeAllowed(720, 2));
+    assert(!writeAllowed(920, 0));
+    assert(!writeAllowed(921, 0));
+    assert(!writeAllowed(19, 1));
+    assert(!writeAllowed(687, 0));
+    assert(!writeAllowed(922, 0));
+    assert(!writeAllowed(923, 0));
+    assert(!writeAllowed(922, 6201));
+    assert(!writeAllowed(927, 6101));
+    assert(!writeAllowed(924, 1));
+    assert(!writeAllowed(979, 36001));
+    assert(!writeAllowed(665, 1));
+    assert(!writeAllowed(889, 0x1234));
 }

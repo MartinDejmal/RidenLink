@@ -31,7 +31,7 @@ else()
 endif()
 add_test(NAME riden-write COMMAND riden-write-tests)
 
-foreach(mode read set off full)
+foreach(mode read set off full settings)
     add_executable(riden-gate-${mode} test_write_gate.cpp
         "${LIB_DIR}/RidenModbus.cpp"
         "${LIB_DIR}/RidenWriteSession.cpp")
@@ -42,6 +42,9 @@ foreach(mode read set off full)
     endif()
     if(mode STREQUAL "off" OR mode STREQUAL "full")
         target_compile_definitions(riden-gate-${mode} PRIVATE RIDEN_WRITE_OUTPUT)
+    endif()
+    if(mode STREQUAL "settings")
+        target_compile_definitions(riden-gate-${mode} PRIVATE RIDEN_WRITE_SETTINGS)
     endif()
     if(MSVC)
         target_compile_options(riden-gate-${mode} PRIVATE /UNDEBUG /W4 /WX)
@@ -55,6 +58,7 @@ add_executable(riden-memory-tests
     test_memories.cpp
     "${LIB_DIR}/RidenModbus.cpp"
     "${LIB_DIR}/RidenMemories.cpp"
+    "${LIB_DIR}/RidenWriteSession.cpp"
     "${LIB_DIR}/RidenSimulator.cpp")
 target_include_directories(riden-memory-tests PRIVATE "${LIB_DIR}")
 set_target_properties(riden-memory-tests PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO)
@@ -74,3 +78,17 @@ else()
     target_compile_options(riden-startup-tests PRIVATE -UNDEBUG -Wall -Wextra -Werror)
 endif()
 add_test(NAME riden-startup COMMAND riden-startup-tests)
+
+add_executable(riden-settings-tests test_settings.cpp
+    "${LIB_DIR}/RidenModbus.cpp"
+    "${LIB_DIR}/RidenMemories.cpp"
+    "${LIB_DIR}/RidenWriteSession.cpp")
+target_include_directories(riden-settings-tests PRIVATE "${LIB_DIR}")
+target_compile_definitions(riden-settings-tests PRIVATE RIDEN_WRITE_SETTINGS)
+set_target_properties(riden-settings-tests PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO)
+if(MSVC)
+    target_compile_options(riden-settings-tests PRIVATE /UNDEBUG /W4 /WX)
+else()
+    target_compile_options(riden-settings-tests PRIVATE -UNDEBUG -Wall -Wextra -Werror -pedantic)
+endif()
+add_test(NAME riden-settings COMMAND riden-settings-tests)

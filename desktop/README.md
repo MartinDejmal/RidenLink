@@ -1,4 +1,4 @@
-# RidenLink Desktop 0.8.2
+# RidenLink Desktop 0.8.3-rc1
 
 [Uživatelská příručka 0.8.2](../docs/RidenLink-0.8.2-cs.pdf) · Distribuční archivy pro Windows a Linux x64. Pro macOS je dostupné sestavení ze zdrojů. Electron zobrazuje tentýž web sestavený přes `web/bundle.cjs` jako firmware a předává pevně povolené požadavky API přímo do ESP v místní síti. Raspberry Pi ani MCP nejsou k provozu potřeba.
 

@@ -79,8 +79,10 @@ function refreshSettingsControls(){
   $('releaseCheck').hidden=desktop; $('releaseCheck').disabled=releaseCheckBusy||settingsBusy||!parseReleaseVersion(settingsSystem?.version);
   setText('otaInstallation',settingsSystem?.installation_saved===true?'':'Webová aktualizace vyžaduje uloženou konfiguraci zařízení.');
   $('settingsClose').disabled=settingsBusy;
+  refreshPanelSettings();
 }
 function clearDeviceSettings(){
+  clearPanelSettings();
   clockLoaded=false;
   setText('clockStatus','Čekám na údaje o čase.');
   setText('clockMessage','Změna se týká pouze ESP. Čas z počítače platí do restartu nebo další synchronizace.');
@@ -203,6 +205,7 @@ async function freshDeviceForMaintenance(){
   return system;
 }
 function setupDeviceSettings(){
+  setupPanelSettings();
   const desktop=window.ridenDesktop;
   $('settingsOpen').addEventListener('click',async()=>{
     clearDeviceSettings();$('settingsDialog').showModal();refreshSettingsControls();
@@ -287,4 +290,231 @@ function setupDeviceSettings(){
       await apiMutation('/api/v1/restart','POST',{confirm:true});await verifyDeviceRestart(system.boot_id,system.version);
     },'otaMessage');
   });
+}
+const bankKeys=['voltage_mv','current_ma','ovp_mv','ocp_ma','opp_mw'];
+const bankLabels=['U (mV)','I (mA)','OVP (mV)','OCP (mA)','OPP (mW)'];
+let bankInitialized=false,bankData=null, bankBackup=null, bankCaps=null, bankBusy=false;
+function bankRows(data){
+  if(!Array.isArray(data)||data.length!==10||data.some((row,id)=>row?.id!==id||bankKeys.some(k=>!Number.isSafeInteger(row[k])||row[k]<0||row[k]>0xffffffff)))
+    throw new Error('Neplatné hodnoty pamětí.');
+  return data.map(row=>({id:row.id,...Object.fromEntries(bankKeys.map(k=>[k,row[k]]))}));
+}
+function bankCompare(){
+  if(!bankData||!bankBackup){setText('bankDiff','');return;}
+  setText('bankDiff',bankData.flatMap((row,id)=>bankKeys.filter(k=>row[k]!==bankBackup[id][k]).map(k=>'M'+id+' '+bankLabels[bankKeys.indexOf(k)]+': '+row[k]+' → '+bankBackup[id][k])).join('\n')||'Záloha a přístroj se shodují.');
+}
+function bankFields(){return Number($('bankSlot').value)===0?bankKeys.slice(2):bankKeys;}
+function bankFill(row){
+  $('bankFields').replaceChildren(...bankFields().map(k=>{
+    const label=document.createElement('label'),input=document.createElement('input');
+    label.textContent=bankLabels[bankKeys.indexOf(k)];input.type='number';input.min=['ovp_mv','ocp_ma'].includes(k)?'1':'0';input.max=String([60000,6100,62000,6200,360000][bankKeys.indexOf(k)]);input.step=['voltage_mv','ovp_mv','opp_mw'].includes(k)?'10':'1';
+    if(k==='ovp_mv')input.min='10';input.required=true;
+    input.id='bank-'+k;input.value=row?.[k]??'';label.append(input);return label;
+  }));refreshBankControls();
+}
+function resetBank(){
+  bankData=null;bankCaps=null;
+  if(bankInitialized){bankFill(null);bankCompare();}
+}
+function refreshBankControls(){
+  if(!bankInitialized)return;
+  const c=capabilities(),id=Number($('bankSlot').value);
+  const ready=!!bankData&&!!c&&!c.uncertain&&!controlBusy&&!bankBusy&&!paused&&!draft&&safeDeviceStatus()&&bankCaps?.[id===0?'protection_write':'memory_write']===true;
+  $('bankWrite').disabled=!ready;
+  $('bankRead').disabled=bankBusy||controlBusy||paused||!currentStatus;
+  $('bankExport').disabled=!bankData||bankBusy;
+  $('bankCopy').disabled=!bankData||bankBusy;
+  $('bankRestore').disabled=!bankBackup||!bankData||bankBusy;
+  $('bankSlot').disabled=bankBusy;
+  $('bankCopySource').disabled=bankBusy;
+}
+async function loadBank(){
+  const data=await requestJson('/api/v1/memories');
+  if(data.valid!==true||data.source!=='uart')throw new Error('Paměti nejsou ověřené na skutečném přístroji.');
+  const rows=bankRows(data.memories);
+  const protection=await requestJson('/api/v1/protection');
+  if(protection.valid!==true||protection.source!=='uart'||!Number.isFinite(protection.age_ms)||protection.age_ms>3000)throw new Error('Ochrany nejsou aktuální.');
+  for(const [key,field] of [['ovp_mv','ovp_v'],['ocp_ma','ocp_a'],['opp_mw','opp_w']]){
+    const value=protection.limits?.[field];
+    if(!Number.isFinite(value)||value<0)throw new Error('Ochrany nejsou dostupné.');
+    rows[0][key]=Math.round(value*1000);
+  }
+  return rows;
+}
+async function withBank(action){
+  if(bankBusy||controlBusy||settingsBusy)return;
+  bankBusy=true;controlBusy=true;const epoch=++connectionEpoch;updateControl();
+  try{
+    while(pollBusy||supplementBusy||settingsReadBusy)await waitSettings(100);
+    await action(epoch);
+  }catch(error){resetBank();setText('bankMessage',error.message+' Načtěte znovu skutečné hodnoty.');}
+  finally{bankBusy=false;controlBusy=false;updateControl();}
+}
+function acceptBankBackup(data){
+  if(data.schema_version!==1)throw new Error('Neznámá verze zálohy.');
+  bankBackup=bankRows(data.memories);bankCompare();refreshBankControls();
+  setText('bankMessage','Záloha načtena. Vyberte jednotlivou položku a potvrďte její změnu.');
+}
+function setupBank(){
+  if(!$('bankSlot'))return;
+  bankInitialized=true;
+  for(let id=0;id<10;id++){
+    $('bankSlot').add(new Option(id===0?'Aktivní ochrany (M0)':'M'+id,String(id)));
+    $('bankCopySource').add(new Option('M'+id,String(id)));
+  }
+  $('bankSlot').value='1';
+  $('bankSlot').onchange=()=>bankFill(bankData?.[Number($('bankSlot').value)]);
+  $('bankRead').onclick=()=>withBank(async epoch=>{
+    const caps=await requestJson('/api/v1/capabilities'), rows=await loadBank();
+    if(epoch!==connectionEpoch)throw new Error('Připojení se změnilo.');
+    bankData=rows;bankCaps=caps;bankFill(rows[Number($('bankSlot').value)]);bankCompare();setText('bankMessage','Načteno M0–M9 a aktivní ochrany.');
+  });
+  $('bankCopy').onclick=()=>bankFill(bankData?.[Number($('bankCopySource').value)]);
+  $('bankRestore').onclick=()=>bankFill(bankBackup?.[Number($('bankSlot').value)]);
+  $('bankExport').onclick=async()=>{
+    if(!bankData)return;
+    if(window.ridenDesktop){
+      try{await window.ridenDesktop.bankExport({schema_version:1,memories:bankData});}
+      catch(error){setText('bankMessage',error.message);}
+      return;
+    }
+    const link=document.createElement('a');link.download='RidenLink-memories.json';
+    link.href=URL.createObjectURL(new Blob([JSON.stringify({schema_version:1,memories:bankData},null,2)],{type:'application/json'}));
+    link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  };
+  $('bankImport').onclick=async()=>{
+    if(!window.ridenDesktop){$('bankFile').click();return;}
+    try{const data=await window.ridenDesktop.bankImport();if(data)acceptBankBackup(data);}
+    catch(error){bankBackup=null;bankCompare();refreshBankControls();setText('bankMessage',error.message);}
+  };
+  $('bankFile').onchange=async()=>{
+    try{
+      const file=$('bankFile').files[0];if(!file)return;
+      if(file.size>65536)throw new Error('Záloha je příliš velká.');
+      acceptBankBackup(JSON.parse(await file.text()));
+    }catch(error){bankBackup=null;bankCompare();refreshBankControls();setText('bankMessage',error.message);}
+    finally{$('bankFile').value='';}
+  };
+  $('bankForm').onsubmit=event=>{
+    event.preventDefault();
+    if($('bankWrite').disabled)return;
+    const id=Number($('bankSlot').value),keys=bankFields(),previous=bankData[id];
+    const proposed=Object.fromEntries(keys.map(k=>[k,$('bank-'+k).valueAsNumber]));
+    if(keys.some(k=>!$('bank-'+k).checkValidity()))return;
+    const target={...previous,...proposed};
+    if(target.voltage_mv>target.ovp_mv||target.current_ma>target.ocp_ma||
+       (target.opp_mw&&target.voltage_mv*target.current_ma>target.opp_mw*1000)){setText('bankMessage','U/I překračují navržené ochrany.');return;}
+    if(!keys.some(k=>proposed[k]!==previous[k]))return;
+    if(!window.confirm((id?'M'+id:'Aktivní ochrany')+' · OFF\n'+keys.map(k=>bankLabels[bankKeys.indexOf(k)]+': '+previous[k]+' → '+proposed[k]).join('\n')))return;
+    withBank(async epoch=>{
+      const rows=await loadBank();
+      if(keys.some(k=>rows[id][k]!==previous[k]))throw new Error('Původní hodnoty se změnily.');
+      const status=await requestJson(window.ridenDesktop?'/api/v1/status':'/api/v1/status?panel=1');
+      const c=status.control;
+      if(epoch!==connectionEpoch||!safeDeviceStatus(status,0)||c?.uncertain||!c?.epoch||!Number.isSafeInteger(c.revision)||!Number.isSafeInteger(c.request_id))throw new Error('Chybí ověřený stav OFF.');
+      const payload={confirm:true,epoch:c.epoch,revision:c.revision,request_id:c.request_id,...proposed,...Object.fromEntries(keys.map(k=>['previous_'+k,previous[k]]))};
+      resetBank();
+      const path=id?'/api/v1/memories/'+id:'/api/v1/protection';
+      const result=window.ridenDesktop?await window.ridenDesktop.bankWrite(id,payload):await apiMutation(path,'PUT',payload);
+      if(result?.result!=='applied')throw new Error('Zápis není potvrzen.');
+      const refreshed=await requestJson(window.ridenDesktop?'/api/v1/status':'/api/v1/status?panel=1');
+      if(!safeDeviceStatus(refreshed,0))throw new Error('Stav po zápisu není potvrzen.');
+      delete refreshed.session;applyStatus(refreshed);
+      const after=await loadBank();
+      if(epoch!==connectionEpoch||keys.some(k=>after[id][k]!==proposed[k]))throw new Error('Zpětný odečet se neshoduje.');
+      bankData=after;bankCaps=await requestJson('/api/v1/capabilities');bankFill(after[id]);bankCompare();setText('bankMessage','Zápis a zpětné čtení potvrzeny.');
+    });
+  };
+  bankFill(null);
+}
+let panelOriginal=null,panelClockOriginal=null,panelSupported=false;
+const panelKeys=['brightness','muted','language','logo'];
+const rtcKeys=['year','month','day','hour','minute','second'];
+function panelReady(){
+  return browserAdmin()&&!settingsBusy&&!networkAwaitingState&&!settingsScanBusy&&!authBusy&&!controlBusy&&!paused&&safeDeviceStatus();
+}
+function refreshPanelSettings(){
+  if(typeof window==='undefined'||!$('panelRead'))return;
+  const ready=panelReady();
+  $('panelRead').disabled=!ready;
+  $('panelClockRead').disabled=!ready;
+  $('panelFields').disabled=!ready||!panelOriginal||!panelSupported;
+  $('panelClockFields').disabled=!ready||!panelClockOriginal||!panelSupported;
+}
+function clearPanelSettings(){
+  if(typeof window==='undefined')return;
+  panelOriginal=null;panelClockOriginal=null;panelSupported=false;
+  setText('panelMessage','Načtěte hodnoty při OFF.');setText('panelClockMessage','');refreshPanelSettings();
+}
+function fillPanel(){
+  const key=$('panelKey').value;
+  $('panelValue').max=key==='brightness'?5:key==='language'?4:1;
+  $('panelValue').value=panelOriginal?Number(panelOriginal[key]):'';
+}
+function rtcString(value){
+  return rtcKeys.map((k,i)=>String(value[k]).padStart(i===0?4:2,'0')).map((v,i)=>v+(['-','-','T',':',':',''][i])).join('');
+}
+async function panelToken(){
+  const status=await requestJson('/api/v1/status?panel=1'),c=status.control;
+  if(!safeDeviceStatus(status,0)||!browserAdmin()||!c?.epoch||c.uncertain||!Number.isSafeInteger(c.revision)||!Number.isSafeInteger(c.request_id))throw new Error('Je nutný ověřený stav OFF.');
+  return {confirm:true,epoch:c.epoch,revision:c.revision,request_id:c.request_id};
+}
+async function readPanel(){
+  const value=await requestJson('/api/v1/panel');
+  if(!Number.isInteger(value.brightness)||value.brightness<0||value.brightness>5||
+     !Number.isInteger(value.language)||value.language<0||value.language>4||
+     typeof value.muted!=='boolean'||typeof value.logo!=='boolean')throw new Error('Neplatné hodnoty panelu.');
+  return Object.fromEntries(panelKeys.map(k=>[k,value[k]]));
+}
+function setupPanelSettings(){
+  if(typeof window==='undefined'||!$('panelRead'))return;
+  $('panelKey').onchange=fillPanel;
+  $('panelRead').onclick=()=>exclusiveSettings(async()=>{
+    panelOriginal=null;
+    panelSupported=(await requestJson('/api/v1/capabilities')).panel_write===true;
+    panelOriginal=await readPanel();fillPanel();setText('panelMessage','Jas '+panelOriginal.brightness+' · zvuk ztlumen '+Number(panelOriginal.muted)+' · jazyk '+panelOriginal.language+' · logo '+Number(panelOriginal.logo));
+  },'panelMessage');
+  $('panelWrite').onclick=()=>{
+    if($('panelFields').disabled)return;
+    const key=$('panelKey').value,n=$('panelValue').valueAsNumber,previous=panelOriginal;
+    if(!Number.isInteger(n)||n<0||n>Number($('panelValue').max)||n===Number(previous[key]))return;
+    if(!window.confirm(key+': '+Number(previous[key])+' → '+n+' · výstup OFF'))return;
+    const next={...previous,[key]:typeof previous[key]==='boolean'?Boolean(n):n};
+    exclusiveSettings(async()=>{
+      panelOriginal=null;
+      const actual=await readPanel();
+      if(panelKeys.some(k=>actual[k]!==previous[k]))throw new Error('Panel se mezitím změnil. Načtěte hodnoty znovu.');
+      const result=await apiMutation('/api/v1/panel','PUT',{...next,...Object.fromEntries(panelKeys.map(k=>['previous_'+k,previous[k]])),...await panelToken()});
+      if(result?.ok!==true&&result?.result!=='applied')throw new Error('Výsledek nepotvrzen. Načtěte panel.');
+      const after=await readPanel();
+      if(panelKeys.some(k=>after[k]!==next[k]))throw new Error('Zpětný odečet se neshoduje.');
+      panelOriginal=after;fillPanel();setText('panelMessage','Zpětné čtení potvrzeno.');
+    },'panelMessage');
+  };
+  $('panelClockRead').onclick=()=>exclusiveSettings(async()=>{
+    panelClockOriginal=null;panelSupported=(await requestJson('/api/v1/capabilities')).panel_write===true;
+    const value=await apiMutation('/api/v1/clock/panel','POST',{});
+    if(rtcKeys.some(k=>!Number.isInteger(value[k])))throw new Error('Neplatný čas panelu.');
+    panelClockOriginal=value;$('panelClockValue').value=rtcString(value);setText('panelClockMessage','Panel: '+rtcString(value));
+  },'panelClockMessage');
+  $('panelClockPC').onclick=()=>{
+    const now=new Date();
+    $('panelClockValue').value=rtcString({year:now.getFullYear(),month:now.getMonth()+1,day:now.getDate(),hour:now.getHours(),minute:now.getMinutes(),second:now.getSeconds()});
+  };
+  $('panelClockWrite').onclick=()=>{
+    if($('panelClockFields').disabled)return;
+    const parts=$('panelClockValue').value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/);
+    if(!parts)return;
+    const next=Object.fromEntries(rtcKeys.map((k,i)=>[k,Number(parts[i+1]||0)]));
+    if(!window.confirm('Hodiny panelu '+rtcString(panelClockOriginal)+' → '+rtcString(next)+'?'))return;
+    exclusiveSettings(async()=>{
+      panelClockOriginal=null;
+      const result=await apiMutation('/api/v1/clock/panel','PUT',{...next,...await panelToken()});
+      if(result?.ok!==true)throw new Error('Výsledek nepotvrzen. Načtěte hodiny.');
+      const after=await apiMutation('/api/v1/clock/panel','POST',{});
+      const delta=(Date.parse(rtcString(after)+'Z')-Date.parse(rtcString(next)+'Z'))/1000;
+      if(!Number.isFinite(delta)||delta<0||delta>10)throw new Error('Zpětný odečet času se neshoduje.');
+      panelClockOriginal=after;$('panelClockValue').value=rtcString(after);setText('panelClockMessage','Ověřeno: '+rtcString(after));
+    },'panelClockMessage');
+  };
 }

@@ -97,4 +97,19 @@ function exportProfiles(file, input) {
   return true;
 }
 
-module.exports = { loadProfiles, saveProfiles, importProfiles, exportProfiles };
+function checkedBank(input) {
+  const keys = ['voltage_mv','current_ma','ovp_mv','ocp_ma','opp_mw'];
+  if (input?.schema_version !== 1 || !Array.isArray(input.memories) || input.memories.length !== 10 ||
+      input.memories.some((row,id) => row?.id !== id || keys.some(k => !Number.isSafeInteger(row[k]) || row[k]<0 || row[k]>0xffffffff)))
+    throw new Error('Neplatná záloha pamětí.');
+  return {schema_version:1,memories:input.memories.map(row => ({id:row.id,...Object.fromEntries(keys.map(k => [k,row[k]]))}))};
+}
+function importBank(file) {
+  return checkedBank(JSON.parse(boundedRead(file,65536)));
+}
+function exportBank(file,input) {
+  writeAtomic(file,JSON.stringify(checkedBank(input),null,2)+'\n');
+  return true;
+}
+
+module.exports = { importBank, exportBank, loadProfiles, saveProfiles, importProfiles, exportProfiles };

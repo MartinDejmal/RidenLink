@@ -5,10 +5,10 @@ const { readFile } = require('node:fs/promises');
 const { createHash } = require('node:crypto');
 const path = require('node:path');
 const { loadSettings, saveSettings, connectionUpdate, publicSettings, visibleBounds, storedKey, withStoredKey } = require('./settings.cjs');
-const { getJson, API_PATHS, ApiError, putCommand, commandPath, deviceBrowserUrl } = require('./network.cjs');
+const { getJson, API_PATHS, ApiError, putCommand, commandPath, deviceBrowserUrl, bankPath, putBank } = require('./network.cjs');
 const { Demo } = require('./demo.cjs');
 const { Recording } = require('./recording.cjs');
-const { loadProfiles, saveProfiles, importProfiles, exportProfiles } = require('./profiles.cjs');
+const { loadProfiles, saveProfiles, importProfiles, exportProfiles, importBank, exportBank } = require('./profiles.cjs');
 const { discoverDevices } = require('./discovery.cjs');
 
 const scheme = 'riden';
@@ -169,6 +169,33 @@ function register() {
       });
       if (choice.canceled || !choice.filePath) return false;
       return exportProfiles(choice.filePath, input);
+    },
+    bankImport: async () => {
+      const choice = await dialog.showOpenDialog(win, {title:'Načíst zálohu pamětí',properties:['openFile'],filters:[{name:'JSON',extensions:['json']}]});
+      if (choice.canceled || choice.filePaths.length !== 1) return null;
+      return importBank(choice.filePaths[0]);
+    },
+    bankExport: async input => {
+      const choice = await dialog.showSaveDialog(win, {title:'Uložit zálohu pamětí',defaultPath:'RidenLink-memories.json',filters:[{name:'JSON',extensions:['json']}]});
+      if (choice.canceled || !choice.filePath) return false;
+      return exportBank(choice.filePath,input);
+    },
+    bankWrite: async (id, input) => {
+      bankPath(id, input);
+      const status = lastStatus, c = status?.control, m = status?.measurement;
+      if (settings.demo || !apiKey || commandPending || !c || c.uncertain ||
+          c.epoch !== input.epoch || c.revision !== input.revision || c.request_id !== input.request_id ||
+          status.source !== 'uart' || status.valid !== true || status.age_ms > 3000 ||
+          m?.output !== false || m.protection !== 0 || m.voltage_v !== 0 || m.current_a !== 0 || m.power_w !== 0)
+        throw new Error('Chybí ověřený stav OFF.');
+      const currentGeneration = generation;
+      commandPending = true;
+      lastStatus = null;
+      try {
+        const result = await putBank({ host: settings.host, apiKey }, id, input);
+        if (generation !== currentGeneration) throw new Error('Připojení se změnilo.');
+        return result;
+      } finally { commandPending = false; }
     },
     command: async input => {
       commandPath(input);

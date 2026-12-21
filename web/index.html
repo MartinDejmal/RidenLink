@@ -82,8 +82,8 @@
 <p id="settingsStatus" class="notice" role="status">Načítám informace o zařízení…</p><p id="maintenanceResult" class="notice" role="status"></p>
 <div class="card"><dl><div><dt>Firmware RidenLink</dt><dd id="settingsVersion">—</dd></div><div><dt>Název zařízení</dt><dd id="settingsHostname">—</dd></div><div><dt>IP adresa</dt><dd id="settingsIp">—</dd></div><div><dt>MAC adresa</dt><dd id="settingsMac">—</dd></div><div><dt>OTA rozhraní</dt><dd id="settingsOta">—</dd></div></dl></div>
 <div class="form-actions"><button id="releaseCheck" type="button" disabled>Zkontrolovat aktualizace</button><a id="settingsRelease" href="https://github.com/MartinDejmal/RidenLink/releases" target="_blank" rel="noopener noreferrer">Vydání RidenLink na GitHubu</a></div><p id="releaseMessage" class="notice" role="status"></p>
-<div id="settingsDesktop" hidden><p>Správa Wi-Fi a aktualizace probíhají ve webovém rozhraní ESP.</p><p id="settingsBrowserAddress"></p><button id="settingsBrowser" hidden type="button">Otevřít ESP v prohlížeči</button></div>
-<div id="settingsAdminHint" hidden><p>Pro změnu Wi-Fi, restart a aktualizaci je nutné přihlášení správce.</p><button id="settingsLogin" type="button">Přihlásit správce</button></div>
+<div id="settingsDesktop" hidden><p>Správa Wi-Fi, panelu, hodin RD6006 a aktualizace probíhá ve webovém rozhraní ESP.</p><p id="settingsBrowserAddress"></p><button id="settingsBrowser" hidden type="button">Otevřít ESP v prohlížeči</button></div>
+<div id="settingsAdminHint" hidden><p>Pro změnu Wi-Fi, nastavení panelu a hodin, restart a aktualizaci je nutné přihlášení správce.</p><button id="settingsLogin" type="button">Přihlásit správce</button></div>
 <section id="settingsAdmin" hidden><h3>Wi-Fi a síť</h3><div class="card"><form id="networkForm" class="auth-form"><fieldset id="networkFields" disabled><div class="auth-form"><label>Název Wi-Fi (SSID)<input id="networkSsid" minlength="1" maxlength="32" required autocomplete="off"></label><div class="form-actions"><button id="networkScan" type="button">Vyhledat Wi-Fi</button><select id="networkResults" aria-label="Nalezené Wi-Fi" hidden></select></div><label>Heslo Wi-Fi<input id="networkPassword" type="password" maxlength="63" autocomplete="new-password" placeholder="Zadejte nové heslo"><small>Prázdné pole ponechá stávající heslo stejné sítě.</small></label><label>Název zařízení<input id="networkHostname" required maxlength="63" pattern="[A-Za-z0-9][A-Za-z0-9-]*" autocomplete="off"></label><dl><div><dt>Maska sítě</dt><dd id="networkMask">—</dd></div><div><dt>Brána</dt><dd id="networkGateway">—</dd></div></dl><button id="networkSave" type="submit">Uložit síť</button></div></fieldset></form><p id="networkSafety" class="notice"></p><p id="networkMessage" role="status" class="notice">Načítám konfiguraci…</p></div>
 <h3>Datum a čas ESP</h3>
 <div class="card"><p id="clockStatus" role="status">Čekám na údaje o čase.</p>
@@ -92,6 +92,12 @@
 <label>Server NTP (prázdný vypne synchronizaci)<input id="clockHost" maxlength="127" placeholder="pool.ntp.org" autocomplete="off"></label>
 <div class="row"><button id="clockSave" type="button">Uložit nastavení času</button> <button id="clockSync" type="button">Převzít čas z počítače</button></div>
 </div></fieldset><p id="clockMessage" role="status">Změna se týká pouze ESP. Čas z počítače platí do restartu nebo další synchronizace.</p></div>
+<h3>Panel RD6006</h3><div class="card"><p id="panelMessage" role="status">Načtěte hodnoty při OFF.</p><button id="panelRead" type="button">Načíst panel</button>
+<fieldset id="panelFields" disabled><div class="auth-form">
+<label>Pro úpravu vyberte položku<select id="panelKey"><option value="brightness">Jas</option><option value="muted">Ztlumení zvuku</option><option value="language">Jazyk</option><option value="logo">Logo</option></select></label>
+<label>Hodnota<input id="panelValue" type="number" min="0" max="5" step="1"></label>
+<button id="panelWrite" type="button">Potvrdit změnu</button></div></fieldset>
+<hr><button id="panelClockRead" type="button">Načíst hodiny RD6006</button><p id="panelClockMessage" role="status"></p><fieldset id="panelClockFields" disabled><div class="auth-form"><label>Datum a čas panelu<input id="panelClockValue" type="datetime-local" step="1"></label><button id="panelClockPC" type="button">Převzít čas z PC do návrhu</button><button id="panelClockWrite" type="button">Potvrdit nastavení hodin</button></div></fieldset></div>
 <h3>Aktualizace firmwaru</h3><div class="card"><p>Vyberte podepsaný soubor OTA pro ESP8266 z vydání RidenLink. Výstup RD6006 musí být vypnutý a měření čerstvé, s nulovým napětím, proudem i výkonem.</p><form id="otaForm" class="auth-form"><label>Soubor firmwaru (.bin)<input id="otaFile" type="file" accept=".bin,application/octet-stream" required></label><p>Cílová verze: <strong id="otaTarget">—</strong></p><button id="otaUpload" type="submit" disabled>Nahrát a restartovat</button></form><progress id="otaProgress" max="100" value="0" hidden></progress><p id="otaInstallation" class="notice"></p><p id="otaMessage" class="notice" role="status"></p><button id="restartDevice" type="button" disabled>Restartovat ESP</button></div></section>
 
 </dialog>
@@ -142,7 +148,7 @@ function resetDraft() {
 }
 let profileUi=null;
 function updateControl(){
-  profileUi?.refresh();
+  profileUi?.refresh(); refreshBankControls();
   refreshSettingsControls();
   const c=capabilities(), m=currentStatus?.measurement;
   $('controlEditor').hidden=!c||activeView==='profiles';
@@ -314,7 +320,7 @@ function applyStatus(status, now = Date.now()) {
     (currentStatus.control && status.control && currentStatus.control.epoch!==status.control.epoch) ||
     (finite(status.uptime_s) && finite(currentStatus.uptime_s) && status.uptime_s<currentStatus.uptime_s));
   if(changed)invalidateSupplement('Zdroj dat se změnil nebo byl restartován.');
-  if(changed||!validMeasurement(status))profileUi?.reset();
+  if(changed||!validMeasurement(status)){profileUi?.reset(); resetBank();}
   currentStatus = status;
   receivedAt=now;
   updateControl();
@@ -345,7 +351,7 @@ function applyStatus(status, now = Date.now()) {
   record(status,now); redraw(now);
 }
 function offline(message, now = Date.now()) {
-  profileUi?.reset();
+  {profileUi?.reset(); resetBank();}
   gap = true;
   currentStatus = null; if(session)renderSession(null); updateControl(); invalidateSupplement('ESP není dostupné.');
   blankMeasurements(); renderInstrument(null); clearDeviceStatus();
@@ -648,7 +654,7 @@ function start() {
   setupControl();
   profileUi=initProfiles(profileBridge());
   $('keyMem').addEventListener('click',()=>{selectView('profiles');profileUi.openMemories();});
-  setupDeviceSettings();
+  setupDeviceSettings(); setupBank();
   if(window.ridenDesktop)setupDesktop(window.ridenDesktop);else setupAuth();
   poll();
 }

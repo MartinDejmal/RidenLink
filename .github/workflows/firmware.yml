@@ -1,7 +1,7 @@
 name: Firmware and management tests
 on:
   push:
-    branches: [main, codex/0.8.0, codex/0.8.2]
+    branches: [main, codex/0.8.0, codex/0.8.2, codex/0.8.3, codex/0.8.4, codex/0.9.0]
     paths-ignore: ['docs/**', '**/*.md']
   pull_request:
 permissions:
@@ -38,4 +38,4 @@ jobs:
       - name: Check both builds with ephemeral test credentials
         run: |
           python tools/build.py 0.8.0-ci --baud 115200 --address 1 --control full --migrate-070 --check
-          python tools/build.py 0.8.2-ci --baud 115200 --address 1 --control full --distributable --check
+          python tools/build.py 0.8.3-ci --baud 115200 --address 1 --control full --distributable --check
