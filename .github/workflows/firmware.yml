@@ -1,0 +1,37 @@
+name: Firmware and management tests
+on:
+  push:
+    branches: [main, codex/0.8.0]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Offline regression suite
+        run: |
+          python -m pip install cryptography requests pyserial platformio
+          python tests/test_release.py
+          python tests/test_package_firmware.py
+          python tests/test_installation.py
+          node --test tests/web/*.test.cjs profiles/test_library.cjs
+          for suite in ota network/sim; do
+            cmake -S tests/$suite -B build/$suite
+            cmake --build build/$suite
+            ctest --test-dir build/$suite --output-on-failure
+          done
+      - name: Check both builds with ephemeral test credentials
+        run: |
+          python tools/build.py 0.8.0-ci --baud 115200 --address 1 --control full --migrate-070 --check
+          python tools/build.py 0.8.0-ci --baud 115200 --address 1 --control full --distributable --check
