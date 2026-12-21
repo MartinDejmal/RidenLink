@@ -8,7 +8,7 @@ Stav k 21. 12. 2026. Vazby mezi částmi systému popisuje [plán E0–E8](PLAN.
 | 0.5.0 | [Model řízení](CONTROL.md), [HTTP simulátor](../simulator/README.md), čtecí ESP, nový panel a první desktop. | Nasazeno přes OTA bez zátěže. Ověřen desktop, CSV a souběh klientů při OFF. Pod zátěží TR646 ověřeny CV, statistiky a CSV. Při startu jeden timeout registru 512. |
 | 0.6.0 | [ESP a správa klíčů](ACCESS.md), nastavení U/I při OFF a samostatné ON/OFF. | Stabilní vydání. Přejímka rc5 a omezení níže. |
 | 0.7.0 | [RC2](PLAN-070.md) prošla hodinovým souběhem, čtením M0–M9 a použitím profilů přes web včetně tří cyklů ON/OFF v CV a CC. | Stabilní vydání. Ověřeny předvolby na panelu, balíčky x64 a OTA při OFF. [Příručka](RidenLink-0.7.0-cs.pdf). |
-| 0.8.0 | [RC2](PLAN-080.md) · Migrace Wi-Fi, oddělené instalační údaje a aktualizace z webu včetně kontroly restartu. | První instalace a [konfigurační AP](https://github.com/MartinDejmal/RidenLink/issues/1) na samostatném ESP, změna sítě a dlouhodobá přejímka. |
+| 0.8.0 | [RC2](PLAN-080.md) · Migrace Wi-Fi, oddělené instalační údaje a aktualizace z webu včetně kontroly restartu. | První instalace a [konfigurační AP](https://github.com/MartinDejmal/RidenLink/issues/1) na samostatném ESP, změna sítě a finální distribuční sestavení. Hodinový souběh RC2 při OFF prošel. |
 | 0.9.0 | [Desktop](../desktop/README.md) s CSV a [osm čtecích funkcí MCP](../mcp/README.md) využívají stávající ESP. | Společný pohled s OwonLinkem, Linux a macOS na cílových systémech, ověření nasazeného MCP. Řízení přes MCP závisí na schválené 0.6.0. |
 | 1.0.0 | Stabilní vydání | Nejméně 24 hodin nepřetržitého provozu kandidáta, souběh klientů, výpadky, ruční obsluha, obnova, ochrany, automatické sestavení a dokumentace. |
 

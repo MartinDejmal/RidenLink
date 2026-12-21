@@ -60,6 +60,8 @@ Pro macOS sestavujte na macOS a proveďte následné platformní podepsání/not
 
 Veškeré balíčky a rozbalená distribuce jsou ve `desktop/dist/`, závislosti v `desktop/node_modules/`; obě cesty jsou ignorované v Gitu. Před vydáním ověřte, že sestavení obsahuje aktuální výstup `renderWeb()` a sdílený validátor `profiles/library.js`.
 
+U 0.8.0-alpha1 byly 21. 12. 2026 rozbaleny a spuštěny archivy pro Windows x64 a Ubuntu 24.04 x64 ve WSLg. V obou prošlo místní demo včetně nastavení, deseti pamětí a uložení profilu. Ubuntu vyžadovalo knihovny NSS a NSPR (balíčky libnss3 a libnspr4). Ve WSLg s výchozí akcelerací hlásil Chromium při vykreslování chyby SharedImage. Při spuštění `./ridenlink --disable-gpu` zmizely. Nativní Linux mimo WSL a macOS nejsou tímto testem pokryty.
+
 Ve vydání 0.7.0 prošla kontrola obsahu obou archivů a shody aplikace včetně webu se zdroji. Po rozbalení prošlo offline demo s pamětmi a profily na Windows x64 i pod Ubuntu 24.04 x64 ve WSLg s doplněnými knihovnami NSS a NSPR a vypnutou akcelerací GPU. Nativní Linux mimo WSL a macOS zůstávají k ověření. [Uživatelská příručka](../docs/RidenLink-0.7.0-cs.pdf).
 
 Ve vydání 0.6.0 z 21. 12. 2026 byly na Windows ověřeny offline demo, testy desktopu a shoda zdrojů včetně webu s oběma archivy x64. Linuxový archiv nebyl spuštěn na cílovém systému.

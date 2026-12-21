@@ -24,8 +24,36 @@ Zdrojový stav [4d0d028](https://github.com/MartinDejmal/RidenLink/commit/4d0d02
 - Ruční návrat z RC2 na zálohu 0.7.0 a opětovné nasazení RC2 přes ArduinoOTA prošly. Po obou restartech ověřeno přihlášení a porovnání se stavem před migrací.
 - Offline proběhly simulace [sítě](../tests/network/sim/README.md) a [přenosu firmwaru](../tests/ota/README.md), kontrola sestavení a distribuce. [GitHub Actions](https://github.com/MartinDejmal/RidenLink/actions/runs/50806314910) ověřily sadu regresních testů i oba typy obrazu s jednorázovými testovacími přístupy.
 
+## Hodinový souběh RC2 a kontrola distribuce · 21. 12. 2026
+
+Na fyzickém RD6006 proběhl čtecí test s výstupem OFF. Web načítal obsah z ESP, Electron běžel ze zdrojů a všech osm nástrojů MCP volalo ESP přes lokální bránu. Přihlášení správci jen četli. Celkový čas včetně ukončení klientů byl 3 613 s.
+
+```sh
+python tests/soak.py <IPv4> 3600 --idle --memories --anonymous --late-logins 12
+```
+
+Pro dodatečná přihlášení nastavte `RIDEN_TEST_PASSWORD_FILE` na cestu k soukromému souboru s heslem správce.
+
+| Kontrola | Výsledek |
+|---|---|
+| Web v Chromiu | 1 798 úspěšných čtení, žádná chyba ani zastaralý stav |
+| Další relace správce | 12 přihlášení během prvních osmi minut, každé 16 čtení bez chyby |
+| Desktop | 1 798 nulových vzorků v CSV bez mezer |
+| MCP | 1 805 úspěšných volání včetně M0–M9, z toho 1 803 na první pokus |
+| Odezva MCP | Medián 79 ms, 95. percentil 125 ms, maximum 1 422 ms |
+| ESP | Volná halda při prvním i posledním diagnostickém odečtu 20 360 B, zaznamenané minimum 15 456 B |
+| Komunikace | Bez chyb UART, restartu HTTP, obnovy Wi-Fi a výpadků vzorkování ESP |
+
+V 16. sekundě se po překročení času pro připojení opakovala diagnostika (celkem 1 422 ms). Ve 170. sekundě klient při čtení historie ztratil spojení před přijetím hlaviček (celkem 328 ms). Oba čtecí požadavky uspěly napodruhé. Příčina na síti nebo zařízení není potvrzena. Po testu byl výstup stále OFF, nastavení 5 V / 6 A, paměti i ochrany se shodovaly s výchozím snímkem.
+
+### Kontrola balíčků
+
+- Firmware 0.8.0-rc2 · factory 512 976 B, OTA 513 236 B. Ověřen podpis OTA, shoda těla s factory, cílová konfigurace, verze, otisk veřejného klíče, manifest, součty SHA-256 a vložený web. Kontrola nenašla původní instalační záznam ani tři instalační hesla. Opakované zabalení stejných vstupů dalo totožné soubory.
+- Desktop 0.8.0-alpha1 · 20 testů prošlo. Windows x64 ZIP (74 souborů) a Linux x64 tar.gz (73 souborů) souhlasí po bajtech se sestavenými adresáři. Ověřena licence, oprávnění Linuxu a obsah ASAR vůči zdrojům včetně vloženého webu. Po rozbalení prošly v demu nastavení, paměti i uložení profilu. [Prostředí a omezení](../desktop/README.md).
+- Příručka RC2 · 7 stran, 7 záložek, všech pět odkazů míří na existující soubory ve větvi. Před stabilním vydáním aktualizovat verzi a odkazy, sestavit finální archivy a znovu spočítat součty.
+
 ## Omezení kandidáta
 
-Na skutečném zařízení zatím nebylo ověřeno první spuštění čisté flash s instalačním souborem, AP a ztráta nové sítě při konfiguraci. Přerušení zápisu se testovalo v simulaci. Sériovou obnovu a tyto zkoušky provádět na samostatném modulu. Zbývá delší přejímka a kontrola distribučních balíčků před stabilním vydáním.
+Na skutečném zařízení zatím nebylo ověřeno první spuštění čisté flash s instalačním souborem, AP a ztráta nové sítě při konfiguraci. Přerušení zápisu se testovalo v simulaci. Sériovou obnovu a tyto zkoušky provádět na samostatném modulu. Fyzické ověření konfiguračního AP je odložené.
 
 V této verzi je IP z DHCP a UART určuje sestavení. Desktop v 0.8.0-alpha1 otevírá správu ESP v prohlížeči a z nabídky odkazuje na vydání. Automatickou instalaci desktopu ani automatický návrat po poruše startu nepodporuje. [Průvodce](INSTALL-080.md) · [PDF](RidenLink-0.8.0-rc2-cs.pdf).
