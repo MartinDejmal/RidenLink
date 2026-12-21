@@ -95,6 +95,18 @@ Po návratu na ON při 5 V / 0,5 A do 47 Ω / 50 W byl odečet 4,99 V, 106 mA a 
 
 Před stabilním vydáním zopakovat hodinový souběh na rc2, ověřit výpadek AP, změnu DHCP, dva přístroje, síť bez multicastu, nedostupný NTP a přechod letního času. První instalace a konfigurační AP na prázdném modulu zůstávají samostatným bodem. Electron při testech hlásil zastaralé synchronní metody safeStorage. Přechod na asynchronní rozhraní ověřit při údržbě desktopu.
 
+### Půlhodinový souběh pod zátěží · 0.8.2-rc2 · 21. 12. 2026
+
+Na RD6006 s UniSoft 1.42.1p běžely od 21:47:29 do 22:17:30 současně přihlášený web v Chromu, desktop v Electronu se záznamem CSV a místní server MCP přes HTTP. Společný interval trval podle monotónních hodin 1 800,234 s. Délka byla na žádost zkrácena z plánované hodiny na 30 minut. Web a desktop začaly před společným intervalem a skončily po něm. Jejich součty zahrnují i tento přesah.
+
+Výstup zůstal ON v CV při 5 V / 0,5 A do TR646 47 Ω / 50 W. Kontrolní odečty ze zdroje ukázaly 4,99 V, 105–106 mA a 0,52 W. Maximum podle statistik ESP bylo 0,52 W při povolených 10 W. Za společný interval přibylo 0,2601 Wh a 52,86 mAh. Nastavení ani výstup se neměnily.
+
+- Web zaznamenal 925 úspěšných odpovědí, žádné chyby ani zastaralé odečty. Ověřeno přihlášení, paměti M0–M9 a načtení nastavení sítě a hodin.
+- Desktop uložil 916 nenulových vzorků CSV bez mezer.
+- MCP dokončilo 900 z 900 volání osmi čtecích nástrojů po dvou sekundách. Medián byl 94 ms, p95 141 ms. Z 902 pokusů o čtení byla dvě opakování. Po 664 s uspěl riden_status na druhý pokus za celkem 1 406 ms a po 684 s riden_statistics za 281 ms. Příčina prvních neúspěšných pokusů není z protokolu určitelná.
+
+Ve společném intervalu ESP zaznamenalo 1 707 cyklů a 4 526 HTTP požadavků. Žádné chyby UART ani CRC, timeouty UART, restarty ESP či HTTP nebo obnovení Wi-Fi. Počítadlo mezer ESP zůstalo na výchozí hodnotě 1. Minimum volné haldy kleslo z 15 832 na 13 840 B. V dalším testu sledovat vývoj volné paměti a zaznamenávat příčiny opakovaných čtení MCP. Zbývají samostatné zkoušky sítě a času.
+
 ### Původní zadání 0.8.2
 
 Uživatel najde zdroj v desktopu i bez znalosti IP adresy.
