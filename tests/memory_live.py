@@ -1,4 +1,4 @@
-"""Read-only live acceptance of RidenLink 0.7.0 memory reads, with output OFF."""
+"""Read-only live acceptance of RidenLink 0.7/0.8 memory reads, with output OFF."""
 import argparse
 from decimal import Decimal
 import ipaddress
@@ -158,7 +158,7 @@ class Device:
 def check(address, version):
     # No DNS, environment proxy, credentials, redirects or mutating HTTP methods.
     address = lan_address(str(address))
-    require(version.startswith("0.7.0"), "Expected candidate version 0.7.0")
+    require(version.startswith(("0.7.0", "0.8.0")), "Expected 0.7.0 or 0.8.0 candidate")
     with requests.Session() as session:
         session.trust_env = False
         session.headers.update({"Connection": "close", "Cache-Control": "no-cache",
