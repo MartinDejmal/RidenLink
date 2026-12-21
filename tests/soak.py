@@ -32,7 +32,7 @@ class ObservedBackend(Backend):
         return super()._get_once(path, timeout)
 
 
-def run(host, seconds, idle=False, candidate=False, memories=False, anonymous=False):
+def run(host, seconds, idle=False, candidate=False, memories=False, anonymous=False, late_logins=0):
     target = ROOT / 'local' / time.strftime('soak-%Y%m%d-%H%M%S')
     target.mkdir()
     print(target.name, flush=True)
@@ -78,7 +78,7 @@ def run(host, seconds, idle=False, candidate=False, memories=False, anonymous=Fa
             with (target / (name + '.log')).open('wb') as log:
                 jobs[name] = subprocess.Popen(cmd, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
         start = time.monotonic()
-        failures = count = 0
+        failures = count = joined = 0
         last = initial
         names = ['diagnostics', 'measure', 'statistics', 'status', 'protection', 'history']
         slots_seen = set()
@@ -91,6 +91,14 @@ def run(host, seconds, idle=False, candidate=False, memories=False, anonymous=Fa
                 name = names[count % len(names)]
                 count += 1
                 now = time.monotonic()
+                # Each join uses a fresh browser profile, then signs out again.
+                if joined < late_logins and now - start >= 20 + joined * 40:
+                    joined += 1
+                    label = f'join-{joined}'
+                    with (target / (label + '.log')).open('wb') as guest:
+                        jobs[label] = subprocess.Popen(
+                            ['node', 'tests/web/live.cjs', host, '15'], cwd=ROOT,
+                            stdout=guest, stderr=subprocess.STDOUT)
                 backend.transport_errors = []
                 before = backend.attempts
                 row = {'s': round(now - start, 2), 'tool': name}
@@ -136,10 +144,11 @@ def run(host, seconds, idle=False, candidate=False, memories=False, anonymous=Fa
             result.update(memory_slots=sorted(slots_seen))
             if len(slots_seen) != 10:
                 print('Incomplete MCP memory coverage', sorted(slots_seen))
-        result.update(mcp_calls=count, mcp_errors=failures, elapsed_s=round(time.monotonic()-start))
+        result.update(late_logins=joined, mcp_calls=count, mcp_errors=failures, elapsed_s=round(time.monotonic()-start))
         (target / 'result.json').write_text(json.dumps(result))
         print(result, flush=True)
-        return int(bool(failures or result['web'] or result['desktop'] or (memories and len(slots_seen) != 10)))
+        return int(bool(failures or joined != late_logins or any(result[k] for k in jobs)
+                        or (memories and len(slots_seen) != 10)))
 
 
 if __name__ == '__main__':
@@ -151,9 +160,14 @@ if __name__ == '__main__':
     parser.add_argument('--memories', action='store_true',
                         help='Read all slots via Chrome and cycle through MCP memory details')
     parser.add_argument('--anonymous', action='store_true', help='Do not log Chrome into an admin session')
+    parser.add_argument('--late-logins', type=int, default=0,
+                        help='Additional Chrome admin joins at 20s, 60s, etc. Each signs out after observation')
     args = parser.parse_args()
+    if args.late_logins < 0 or (args.late_logins and
+                               (args.seconds < args.late_logins * 40 + 10 or args.candidate)):
+        parser.error('Late logins require installed HTML and 40 seconds per join plus 10 seconds')
     if not str(args.ip).startswith(('192.168.', '10.')) or not 30 <= args.seconds <= 10800:
         parser.error('Expected private LAN address and 30–10800 seconds')
     if args.memories and args.seconds < 160:
         parser.error('Allow at least 160 seconds for all ten MCP memory slots')
-    sys.exit(run(str(args.ip), args.seconds, args.idle, args.candidate, args.memories, args.anonymous))
+    sys.exit(run(str(args.ip), args.seconds, args.idle, args.candidate, args.memories, args.anonymous, args.late_logins))

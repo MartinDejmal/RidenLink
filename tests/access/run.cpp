@@ -162,7 +162,11 @@ int main() {
   assert(writer.canWrite() && repaired.access.isActive(writer.id));
   repaired.server.headers["Cookie"]=admin.cookie;
   assert(!repaired.access.identity().authenticated());
+  auto changedDuringLogin=startLogin();
   repaired.request(HTTP_DELETE,"keys","{\"id\":\""+writeId+"\"}",200,admin);
+  repaired.access.serviceLogin(true);
+  assert(changedDuringLogin->startsWith("HTTP/1.1 409 Conflict"));
+  assert(changedDuringLogin->find("Set-Cookie")==String::npos);
   assert(!repaired.access.isActive(writer.id));
   repaired.server.headers={{"Authorization","Bearer "+writeKey}};
   assert(!repaired.access.identity().authenticated());
