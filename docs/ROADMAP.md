@@ -1,6 +1,6 @@
 # Verze RidenLinku a přejímka
 
-Stabilní firmware 0.8.0. [Podrobný plán etap a podmínky přejímky](ETAPY.md) navazují na [původní plán E0–E8](PLAN.md). Desktop 0.8.1 čeká na fyzickou přejímku. Následuje vývoj 0.8.2 a [automatizace vydávání se zachováním podpisu](ETAPY.md#distribuce).
+Stabilní vydání [0.8.2](RELEASE-082.md) zahrnuje firmware, desktop a čtecí MCP. [Podrobný plán etap a podmínky přejímky](ETAPY.md) navazují na [původní plán E0–E8](PLAN.md). Další etapou je [nastavení přístroje a paměti](ETAPY.md#v083).
 
 | Verze | Cíl a výsledek | Co ještě ověřit |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ Stabilní firmware 0.8.0. [Podrobný plán etap a podmínky přejímky](ETAPY.md
 | 0.7.0 | [RC2](PLAN-070.md) prošla hodinovým souběhem, čtením M0–M9 a použitím profilů přes web včetně tří cyklů ON/OFF v CV a CC. | Stabilní vydání. Ověřeny předvolby na panelu, balíčky x64 a OTA při OFF. [Příručka](RidenLink-0.7.0-cs.pdf). |
 | 0.8.0 | [Stabilní vydání](PLAN-080.md) · Webová aktualizace, správa sítě a oddělené instalační údaje. [Instalace a obnova](INSTALL-080.md). | První instalace a [ověření AP](https://github.com/MartinDejmal/RidenLink/issues/1) na samostatném ESP, změna sítě a návrat při neúspěchu. |
 | [0.8.1](ETAPY.md#v081) | První instalace z desktopu | Alpha ve [vývojové větvi](https://github.com/MartinDejmal/RidenLink/blob/c33967a/desktop/README.md). Zbývá čisté ESP a AP. |
-| [0.8.2](ETAPY.md#v082) | Vyhledání přístroje a čas | mDNS, čas bez internetu a hodiny RD6006. |
+| [0.8.2](ETAPY.md#v082) | Stabilní vydání. mDNS, čas ESP, čtení hodin panelu, oprava startu UART. [Příručka](RidenLink-0.8.2-cs.pdf). | Fyzický test instalátoru a AP na prázdném modulu a studený start celé sestavy. |
 | [0.8.3](ETAPY.md#v083) | Nastavení přístroje, paměti a ochrany | Paměti M1–M9, OVP/OCP a případně OPP. |
 | [0.8.4](ETAPY.md#v084) | Rychlost měření a diagnostika | Frekvence platných vzorků, stabilita a souběh. |
 | [0.9.0](ETAPY.md#v090) | Laboratorní protokoly | SCPI a Modbus TCP pro čtení, VXI-11 volitelně. |

@@ -1,6 +1,6 @@
 # RidenLink od instalátoru po 1.0
 
-Stabilní firmware je 0.8.0. Vývoj Desktopu 0.8.1 je pozastavený před fyzickým testem. Další čísla určují pořadí plánovaných cílů bez závazných termínů. Každou etapu uzavře protokol s verzí sestavení, prostředím, výsledkem a otevřenými body.
+Stabilní firmware je 0.8.2. Instalátor z etapy 0.8.1 je součástí desktopu a čeká na fyzický test na prázdném modulu. Další čísla určují pořadí plánovaných cílů bez závazných termínů. Každou etapu uzavře protokol s verzí sestavení, prostředím, výsledkem a otevřenými body.
 
 ESP zůstává jediným klientem Modbus RTU. Web a API fungují samostatně. Anonymní přístup smí číst. Zápisy procházejí společnou kontrolou oprávnění, aktuálního stavu a výsledku. Po nejasném výsledku se nejprve čte stav. Žádné automatické opakování zápisu ani zapnutí po obnovení spojení.
 
@@ -135,7 +135,23 @@ Pro stabilní 0.8.2 vznikly podepsaný OTA obraz a odpovídající tovární obr
 
 Příprava proběhla bez vydání tagu nebo zveřejnění příloh. Fyzicky testována rc3, finální obraz 0.8.2 ještě nebyl nahrán. Před publikací ověřit finální OTA, první odečty a přístup po restartu. Fyzický test instalátoru a AP na prázdném modulu zůstává v backlogu.
 
-[Návrh poznámek k vydání](RELEASE-082.md) · [Kontrolní součty připravené sady](SHA256SUMS-082.txt)
+[Poznámky k vydání](RELEASE-082.md) · [Kontrolní součty vydání](SHA256SUMS-082.txt)
+
+### Stabilní 0.8.2 · finální přejímka · 21. 12. 2026
+
+Na RD6006 s UniSoft 1.42.1p a UART 115200/001 byla ověřena aktualizace z 0.8.2-rc3. Před přenosem prošla kontrola podpisu a kontrolních součtů. Po vypnutí výstupu a dvojím ověření OFF a nulových hodnot přijal modul podepsaný OTA obraz 531 876 B (HTTP 200). Nový start potvrdil verzi 0.8.2 a OFF při 5 V / 0,5 A.
+
+Po OTA a třech dalších softwarových restartech ESP nebyla zaznamenána žádná chyba UART. První spuštění polleru po dalších restartech nastalo za 4 176, 3 250 a 4 176 ms. Ověřeno vyhledání přes mDNS, přihlášení správce, seznam API klíčů, shoda M0–M9 a ochran a zachování UTC s vypnutým NTP. Dva odečty hodin panelu při OFF se lišily o dvě sekundy. Při ON diagnostika správně vrátila HTTP 409.
+
+Po obnovení ON do TR646 47 Ω / 50 W byl v CV naměřen odběr 105–106 mA při 4,99 V. Maximum bylo 0,52 W při povolených 10 W. Společný interval trval 180,156 s. Web a desktop zahrnují krátký přesah před intervalem i po něm.
+
+- Web měl 120 odpovědí bez chyb a zastaralých odečtů. Desktop zapsal 109 nenulových vzorků CSV bez mezer.
+- MCP dokončilo 90 z 90 volání osmi čtecích nástrojů bez opakování. Medián 93 ms, maximum 187 ms.
+- ESP zaznamenalo 170 cyklů a 366 HTTP požadavků bez nových chyb UART, restartů a obnovení Wi-Fi. Minimum volné haldy 17 768 B.
+
+Při vydání prošlo 56 testů desktopu, 31 webu a profilů, 30 MCP, 29 dalších testů Pythonu a hostové kontroly OTA, sítě, hodin a Modbusu. Fyzická přejímka první instalace a konfiguračního AP na prázdném modulu a studený start celé sestavy zůstávají otevřené.
+
+[Vydání v0.8.2](https://github.com/MartinDejmal/RidenLink/releases/tag/v0.8.2) · [Příručka](RidenLink-0.8.2-cs.pdf) · [Kontrolní součty](SHA256SUMS-082.txt)
 
 ### Původní zadání 0.8.2
 
