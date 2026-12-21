@@ -24,7 +24,17 @@ Po restartu ověřit QR kód, první připojení k AP, chybnou a správnou Wi-Fi
 
 **Alpha 1** implementuje [vyhledání a čas na ESP](API.md) a [automatizovanou přípravu vydání](RELEASE.md). Lokálně prošlo 25 testů Pythonu, 27 webu a profilů, 53 desktopu, 13 scénářů C++ a zkoušky Electronu včetně restartu profilů a instalátoru. Při zkoušce vydání v oddělené kopii s dočasnou testovací dvojicí klíčů a odpovídajícími testovacími otisky vznikl podepsaný OTA obraz 530 196 B. Tento obraz není určený k nasazení.
 
-Zbývá fyzická zkouška mDNS, NTP, opakovaného připojení a souběhu klientů. Registry hodin panelu RD6006 čekají na ověření pro UniSoft 1.42.1p. Do té doby se synchronizuje jen ESP.
+### 0.8.2-rc1 · zkouška na RD6006 s UniSoft 1.42.1p
+
+Podepsaný OTA obraz 530 180 B vznikl přes tools/release.py. Před aktualizací z 0.8.0 bylo dvakrát ověřeno OFF a nulové U/I/P. Webová OTA vrátila HTTP 200, změnil se boot_id a nastavení 5 V / 6 A zůstalo zachováno. Ověřena shoda webu se zdroji, přihlášení správce, seznam API klíčů a čtení všech deseti pamětí.
+
+Hodiny ESP přijaly čas z počítače a synchronizaci přes pool.ntp.org. Praha odpovídala UTC+1. Obnoveno UTC a vypnuté NTP. Nastavení je nově uložené, běžící hodiny si do restartu ponechají synchronizovaný čas. Webový test s volbou `--clock` ověřil načtení obou formulářů. Hodiny RD6006 se neměnily.
+
+Výchozí volba síťového adaptéru na Windows nezachytila mDNS odpovědi. Po opravě výběru rozhraní v desktopu proběhla všechna tři živá vyhledání úspěšně. Ruční IP zůstává dostupná.
+
+Při krátkém souběhu s výstupem OFF prošlo 60 volání lokální implementace nástrojů MCP za 120 s. Desktop zapsal 62 vzorků bez mezer. Web zaznamenal 72 úspěšných odpovědí bez neplánovaných chyb a zastaralých odečtů. Při simulovaném odpojení prohlížeče bylo šest požadavků záměrně zablokováno, ovládání se zamklo a spojení se obnovilo bez PUT. Po 255 s od startu bylo evidováno 237 cyklů bez chyb UART, bez restartu HTTP a bez obnovení Wi-Fi. Minimum volné haldy 15 448 B.
+
+Zbývá delší souběh, skutečný výpadek Wi-Fi a změna DHCP, ověření trvalého nastavení po restartu a ověření registrů hodin panelu. Test při OFF nepokrývá zátěž.
 
 Uživatel najde zdroj v desktopu i bez znalosti IP adresy.
 

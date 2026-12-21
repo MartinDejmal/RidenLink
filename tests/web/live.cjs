@@ -69,6 +69,19 @@ await evaluate("if(location.origin==="+JSON.stringify(url)+"){document.querySele
 await delay(2100);
 console.log('Web login checked');
 assert(await evaluate("document.querySelector('#authOpen').textContent==='Správa'"));
+if(process.argv.includes('--clock')){
+ await evaluate("document.querySelector('#authDialog').close()");
+ await click('#settingsOpen');
+ for(let i=0;i<80;i++){
+   if(await evaluate("clockLoaded && networkLoaded && !settingsReadBusy"))break;
+   await delay(100);
+ }
+ const clock=await evaluate("({ready:clockLoaded && networkLoaded && !$('settingsAdmin').hidden,zone:$('clockZone').value,label:$('clockStatus').textContent})");
+ assert(clock?.ready && ['UTC','Europe/Prague'].includes(clock.zone));
+ assert.match(clock.label,/ · NTP (vypnuto|čeká na odpověď|synchronizováno|zastaralý údaj)$/);
+ console.log('Clock and network loaded',clock.zone,clock.label);
+ await click('#settingsClose');
+}
 if(process.argv.includes('--outage')){
  const before=await evaluate('currentStatus.sequence');
  const network=offline=>send('Network.emulateNetworkConditions',{offline,latency:0,downloadThroughput:-1,uploadThroughput:-1});
