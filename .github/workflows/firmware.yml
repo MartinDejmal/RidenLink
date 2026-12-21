@@ -25,6 +25,8 @@ jobs:
           python tests/test_release.py
           python tests/test_package_firmware.py
           python tests/test_installation.py
+          export CHROME_PATH="$(command -v google-chrome)"
+          "$CHROME_PATH" --version
           node --test tests/web/*.test.cjs profiles/test_library.cjs
           for suite in ota network/sim; do
             cmake -S tests/$suite -B build/$suite

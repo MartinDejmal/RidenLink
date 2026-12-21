@@ -36,9 +36,12 @@ test("profiles UI CRUD, favorites, imports, exact previews and memory use", {ski
   let child, ws;
   try {
     await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
-    child=cp.spawn(chrome,["--headless","--disable-gpu","--no-first-run","--disable-extensions","--remote-debugging-port=0","--user-data-dir="+profile,"about:blank"],{stdio:"ignore"});
+    child=cp.spawn(chrome,["--headless","--disable-gpu","--no-first-run","--disable-extensions","--remote-debugging-port=0","--user-data-dir="+profile,"about:blank"],{stdio:process.env.CI?["ignore","ignore","inherit"]:"ignore"});
     const portFile=path.join(profile,"DevToolsActivePort");
-    await waitFor(()=>fs.existsSync(portFile));
+    await waitFor(()=>{
+      if(child.exitCode!==null) throw Error('Chrome exited before DevTools startup: '+child.exitCode);
+      return fs.existsSync(portFile)&&fs.statSync(portFile).size>0;
+    });
     const port=fs.readFileSync(portFile,"utf8").split(/\r?\n/)[0];
     const [page]=await (await fetch("http://127.0.0.1:"+port+"/json/list")).json();
     ws=new WebSocket(page.webSocketDebuggerUrl);
