@@ -22,15 +22,15 @@ const html = `<!doctype html><meta charset="utf-8"><style>[hidden]{display:none!
   setInterval(ui.refresh,100);
 </script>`;
 
-async function waitFor(check) {
-  for(let i=0;i<100;i++) {
+async function waitFor(check, attempts=100) {
+  for(let i=0;i<attempts;i++) {
     if(await check()) return;
     await delay(50);
   }
   throw new Error("Časový limit při čekání na UI.");
 }
 
-test("profiles UI CRUD, favorites, imports, exact previews and memory use", {skip:!chrome, timeout:30000}, async () => {
+test("profiles UI CRUD, favorites, imports, exact previews and memory use", {skip:!chrome, timeout:60000}, async () => {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(),"ridenlink-profile-test-"));
   const server = http.createServer((req,res)=>{res.setHeader("content-type","text/html; charset=utf-8");res.end(html);});
   let child, ws;
@@ -41,7 +41,7 @@ test("profiles UI CRUD, favorites, imports, exact previews and memory use", {ski
     await waitFor(()=>{
       if(child.exitCode!==null) throw Error('Chrome exited before DevTools startup: '+child.exitCode);
       return fs.existsSync(portFile)&&fs.statSync(portFile).size>0;
-    });
+    },600); // A cold Chrome launch on CI can take longer than the 5 s UI deadline.
     const port=fs.readFileSync(portFile,"utf8").split(/\r?\n/)[0];
     const [page]=await (await fetch("http://127.0.0.1:"+port+"/json/list")).json();
     ws=new WebSocket(page.webSocketDebuggerUrl);

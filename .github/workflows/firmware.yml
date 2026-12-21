@@ -2,6 +2,7 @@ name: Firmware and management tests
 on:
   push:
     branches: [main, codex/0.8.0]
+    paths-ignore: ['docs/**', '**/*.md']
   pull_request:
 permissions:
   contents: read
