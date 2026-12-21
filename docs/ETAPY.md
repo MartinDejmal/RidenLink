@@ -107,6 +107,18 @@ Výstup zůstal ON v CV při 5 V / 0,5 A do TR646 47 Ω / 50 W. Kontrolní odeč
 
 Ve společném intervalu ESP zaznamenalo 1 707 cyklů a 4 526 HTTP požadavků. Žádné chyby UART ani CRC, timeouty UART, restarty ESP či HTTP nebo obnovení Wi-Fi. Počítadlo mezer ESP zůstalo na výchozí hodnotě 1. Minimum volné haldy kleslo z 15 832 na 13 840 B. V dalším testu sledovat vývoj volné paměti a zaznamenávat příčiny opakovaných čtení MCP. Zbývají samostatné zkoušky sítě a času.
 
+### 0.8.2-rc2 · DHCP, Wi-Fi a nedostupný NTP · 21. 12. 2026
+
+Před restartem ESP byl výstup vypnutý a dvakrát ověřený s nulovými U/I/P. Po změně pevné rezervace DHCP a restartu ESP (HTTP 202) našel desktop přes mDNS novou IPv4 bez ručního zadání cílové adresy. Ověřena shoda MAC, modelu RD6006, verze, seznamu API klíčů a ochran i funkční přihlášení správce. Krátce po startu byl zaznamenán jeden timeout UART registru 525. Nastal před deasociací.
+
+Při jednorázovém Reconnect klienta v UniFi vypršely dvě HTTP sondy. Mezi úspěšnými odpověďmi uplynulo 6,86 s, což ohraničuje pozorovanou nedostupnost. Počítadlo obnovení Wi-Fi vzrostlo z 0 na 1, pořadí měření ze 100 na 107. Identifikátor startu ESP se nezměnil, nedošlo k restartu HTTP ani k nárůstu mezer nebo chyb měření. Výstup zůstal OFF. Desktop znovu našel přístroj přes mDNS. Test pokryl ztrátu asociace klienta, nikoli odstávku celého AP.
+
+Při nastavení nedostupného serveru 192.0.2.1 (TEST-NET-1) před první synchronizací vracel modul po 90 s stále waiting, zdroj uptime a neznámé UTC, místní čas i stáří synchronizace. Web ukázal čekání a při 22 úspěšných odpovědích nezaznamenal chyby ani zastaralá data. Po změně serveru na pool.ntp.org byla synchronizace ověřena za 2,08 s.
+
+Po návratu k nedostupnému serveru po dobu 45 s zůstal stav waiting a čas pokračoval od poslední synchronizace. Její stáří narostlo ze 2 na 47 s. Celá zkouška NTP zabrala 142 s a přibylo 136 měřicích cyklů bez nových chyb či restartů. Dvouhodinová hranice stale a přechody letního času pro Prahu prošly v hostové simulaci. Na ESP se dvouhodinové čekání neprovádělo.
+
+Po obnovení UTC bez NTP a dalším restartu se potvrdila nová adresa, původní konfigurace, zdroj času uptime a neznámé UTC. Po tomto startu se vyskytl jeden timeout registru 527. Před stabilním vydáním prověřit časování prvních dotazů UART po restartu. Obnoveno ON při 5 V / 0,5 A do 47 Ω. Odezva 4,99 V, 105–106 mA, 0,52 W v CV. Na nové adrese prošlo čtení MCP a desktop uložil 12 nenulových vzorků CSV bez mezer.
+
 ### Původní zadání 0.8.2
 
 Uživatel najde zdroj v desktopu i bez znalosti IP adresy.
