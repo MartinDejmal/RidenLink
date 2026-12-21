@@ -60,3 +60,41 @@ Firmware [bc96940](https://github.com/MartinDejmal/RidenLink/commit/bc96940236f6
 2. Opakování prošlo včetně všech 93 odpovědí hlavního webu a 16 odpovědí v každé přidané relaci. Nejdelší MCP volání 203 ms.
 
 Po 428 s od startu 401 vzorků bez mezer, 1 306 HTTP požadavků, nejdelší obsluha HTTP 238 ms, výpočetní úsek 4 ms. Nula restartů HTTP, obnovení Wi-Fi, chyb UART a změn výstupu. Fyzické čtení pamětí a přejímka OFF po skončení prošly. Dlouhodobá stabilita a ověření zápisů zůstávají otevřené.
+
+## RC2 · Hodinové měření a fyzické ověření profilů 21. 12. 2026
+
+Na stejném firmwaru bc96940 proběhl hodinový souběh s vypnutým výstupem. V prvních čtyřech minutách se postupně přihlásilo a odhlásilo šest dalších prohlížečů. Později pokračoval hlavní web, desktop s CSV a osm nástrojů MCP.
+
+```sh
+python tests/soak.py <IPv4> 3600 --idle --memories --anonymous --late-logins 6
+```
+
+| Kontrola | Výsledek |
+|---|---|
+| Web | 1 799 úspěšných odpovědí, žádné chyby ani zastaralé odečty |
+| Desktop | 1 801 nulových vzorků CSV bez mezer |
+| MCP včetně doběhu | 1 805 z 1 805, medián 78 ms, 95. percentil 125 ms |
+| Paměti přes MCP | 225 seznamů a 225 detailů, každý slot alespoň 22krát |
+| ESP | Žádná chyba UART, mezera v telemetrii, restart HTTP ani obnovení Wi-Fi. Minimum volné haldy 18 384 B |
+
+Jedno čtení statusu přibližně po 37 minutách narazilo na časový limit navázání TCP. Druhý pokus uspěl, volání celkem trvalo 1 469 ms. Dlouhé výpadky známé z RC1 se neprojevily.
+
+### Zkouška s odporem 47 Ω
+
+Nejprve proběhla [zkouška na lokálním simulátoru](../tests/rehearse_profiles.py) bez komunikace s přístrojem. Vyžaduje Python s requests a websockets se synchronním klientem a podporou parametru proxy (ověřeno s 17.4) a Chrome nebo Chromium. Cestu k prohlížeči lze zadat přes CHROME_PATH.
+
+```sh
+python tests/rehearse_profiles.py
+```
+
+**Fyzický test [profile_bench.py](../tests/profile_bench.py) třikrát zapíná výstup.** Patří pouze na připravený RD6006 s výstupem OFF, dostupným panelem a jedinou ověřenou zátěží 47 Ω dimenzovanou pro test. Parametry dostupné přes `--help` vyžadují výslovné potvrzení zátěže i zapnutí a znalost původního nastavení. Používá RIDEN_TEST_PASSWORD_FILE a dvě relace správce. Při ztrátě sítě nelze zaručit vzdálené vypnutí. Přerušení testu vyžaduje kontrolu panelu a nastavení.
+
+V dočasném profilu Chromu vznikla zátěž s testovacími mezemi 5 V, 150 mA a 750 mW. Tři samostatné pokusy přes API s příliš nízkou mezí U, I nebo P vrátily HTTP 409 unsafe. Nastavení se nezměnilo. U každého platného profilu bylo nejprve potvrzeno samotné U/I s vypnutým výstupem a teprve poté samostatné ON a OFF. Druhá relace kontrolovala stav. Průměry jsou z deseti rozdílných vzorků interní telemetrie RD6006 pro každý bod.
+
+| Profil | Režim | Napětí | Proud | Výkon |
+|---|---|---:|---:|---:|
+| 3,3 V / 100 mA | CV | 3,290 V | 69,1 mA | 0,221 W |
+| 5 V / 150 mA | CV | 4,990 V | 106 mA | 0,520 W |
+| 5 V / 60 mA | CC | 2,719 V | 57 mA | 0,150 W |
+
+Celkem šest změn výstupu, 36,691 s zapnuto, 2,9096 mWh, bez mezer. Po zkoušce bylo obnoveno původní U/I při OFF a potvrzena shoda ochran a všech M0–M9 s výchozím snímkem. Zkouška ověřila řízení a přechod do CC. Přesnost měření externím přístrojem ani vybavení fyzických ochran se nezkoušely.
