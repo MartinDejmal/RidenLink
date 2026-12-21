@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="cs">
+<meta charset="utf-8">
+<title>Instalace firmwaru · RidenLink</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f7fb;--card:white;--line:#cbd7e4;--ink:#172b44;--sub:#516782;--accent:#115cb9;--bad:#a12824}
+@media(prefers-color-scheme:dark){:root{--bg:#111923;--card:#1b2736;--line:#34485e;--ink:#e7eefb;--sub:#b1c2d7;--accent:#81bbff;--bad:#ffaaa2}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+header,section,details{background:var(--card);border:1px solid var(--line);padding:19px 23px}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-width:0 0 1px;font-weight:600}
+strong{font-size:21px;letter-spacing:-.7px}b,summary{color:var(--accent)}
+svg{vertical-align:middle;margin-right:8px}main{max-width:680px;margin:auto;padding:20px}
+section,details{border-radius:14px;margin-bottom:14px}h1,h2,p{margin:0 0 10px}h1{font-size:23px}h2{font-size:17px}
+p,small,header span{color:var(--sub)}summary,button,select{cursor:pointer}
+button,select{padding:10px 15px;border-radius:8px;border:1px solid var(--line);color:inherit;background:var(--card);font:inherit}
+button:hover,select:hover{border-color:var(--accent)}button:disabled,select:disabled{opacity:.5;cursor:default}
+.primary{color:white;background:#1766c4;font-weight:600;border-color:transparent}
+#install,progress{width:100%;margin-top:12px}progress{accent-color:#2481dc}
+#status{overflow-wrap:anywhere;margin:10px 0}#status.error{color:var(--bad)}
+#qr{width:156px;border-radius:8px}input{font:14px monospace;max-width:100%;width:26ch;padding:5px;border:1px solid var(--line);border-radius:5px}
+label{display:flex;justify-content:space-between;gap:8px;margin:6px 0;align-items:center;flex-wrap:wrap}
+#keys{flex:1}#actions{margin:12px 0}[hidden]{display:none!important}
+</style>
+<header><strong><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1468d9"/><path d="M5 18h6l4-11 5 18 3-10h5" stroke="white" fill="none" stroke-width="2.5"/></svg>RIDEN <b>Link</b></strong><span>Desktop · ESP8266</span></header>
+<main>
+<h1>Instalace firmwaru</h1>
+<div id="steps">
+<section>
+<h2>1 · Připojte čistý modul přes USB–UART</h2>
+<p>Použijte samostatný ESP8266 se 4 MB flash. Odpojte ho od zdroje RD6006. USB na předním panelu slouží samotnému zdroji.</p>
+<p>Pro ruční vstup do programovacího režimu držte GPIO0 při resetu na GND a poté ho uvolněte.</p>
+<div class="row"><button id="port">Vybrat sériový port…</button><small id="chip">Čekám na výběr</small></div>
+</section>
+<section>
+<h2>2 · Vyberte firmware</h2>
+<div class="row"><select aria-label="Verze firmwaru" id="version"><option value="latest">Nejnovější stabilní</option></select><button id="list">Další verze…</button></div>
+<div id="status" role="status">Po připojení ověřím prázdnou flash a podpis vydání z GitHubu.</div>
+<progress hidden aria-label="Probíhá příprava"></progress>
+<button disabled class="primary" id="install">Instalovat firmware</button>
+</section>
+<details id="history" hidden><summary>Uložené přístupové údaje</summary>
+<label>MAC modulu <select id="mac"></select></label><button id="recall">Zobrazit údaje</button></details>
+</div>
+<section id="result" hidden>
+<h2 id="title"></h2>
+<p id="reset">Uvolněte GPIO0 a restartujte modul. Připojte se k síti níže a na adrese <b>http://192.168.4.1/</b> nastavte domácí Wi-Fi 2,4 GHz.</p>
+<div class="row"><div id="keys">
+<b id="ssid"></b>
+<label>Wi-Fi AP <input readonly type="password" id="setup"></label>
+<label>Správce <input readonly type="password" id="admin"></label>
+<label>Servisní OTA <input readonly type="password" id="ota"></label>
+</div><img id="qr" hidden alt="QR kód připojení k Wi-Fi modulu"></div>
+<div class="row" id="actions"><button id="reveal">Zobrazit hesla a QR</button><button id="backup">Uložit hesla jako TXT…</button></div>
+<small id="note">Záloha obsahuje čitelná hesla. Uložte ji na soukromé místo.</small>
+</section>
+</main>
+<script src="wizard.js"></script>
+</html>

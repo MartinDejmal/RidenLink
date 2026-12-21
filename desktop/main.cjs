@@ -253,6 +253,7 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
     { label: 'RidenLink', submenu: [
+      { id: 'installer', label: 'Instalace firmwaru…', click: () => require('./installer.cjs').openInstaller(win, dir) },
       { label: 'Připojení…', accelerator: 'CmdOrCtrl+,', click: () => win?.webContents.send('riden-settings:open') },
       { label: 'Otevřít web přístroje', click: () => void openDeviceBrowser().catch(showOpenError) },
       { role: 'close', label: 'Zavřít' },
