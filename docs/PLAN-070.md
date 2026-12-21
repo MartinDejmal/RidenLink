@@ -98,3 +98,11 @@ V dočasném profilu Chromu vznikla zátěž s testovacími mezemi 5 V, 150 mA a
 | 5 V / 60 mA | CC | 2,719 V | 57 mA | 0,150 W |
 
 Celkem šest změn výstupu, 36,691 s zapnuto, 2,9096 mWh, bez mezer. Po zkoušce bylo obnoveno původní U/I při OFF a potvrzena shoda ochran a všech M0–M9 s výchozím snímkem. Zkouška ověřila řízení a přechod do CC. Přesnost měření externím přístrojem ani vybavení fyzických ochran se nezkoušely.
+
+## Stabilní 0.7.0 · 21. 12. 2026
+
+Obsluha potvrdila shodu tabulky předvoleb na fyzickém panelu. Podepsaný obraz 491 172 B se stejnými zdroji ESP a webu jako u RC2 byl nahrán přes OTA při OFF. Ověřena shoda webu, všech deseti pamětí a mezí ochran. Nastavení 5 V a 6 A zůstalo zachováno.
+
+Při následné přejímce za 190 s prošlo 93 čtení webu, čtyři další přihlášení s 16 čteními na klienta, 92 vzorků desktopového CSV bez mezer a 95 volání MCP bez chyby nebo opakování. Bez restartu HTTP, obnovy Wi-Fi i chyb UART. Výstup zůstal vypnutý. Hodinový souběh a fyzické cykly pod zátěží patří k RC2.
+
+[Kontrola balíčků](../desktop/README.md) zahrnula oba archivy x64. [Českou příručku](RidenLink-0.7.0-cs.pdf) znovu sestavíte příkazem `python docs/manual/build.py` s ReportLab a fonty DejaVu Sans Regular a Bold ve složce `local/` nebo v systémové cestě uvedené ve skriptu.

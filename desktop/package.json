@@ -2,7 +2,7 @@
   "name": "riden-link",
   "productName": "RidenLink Desktop",
   "description": "Panel laboratorního zdroje RD6006",
-  "version": "0.7.0-alpha2",
+  "version": "0.7.0",
   "private": true,
   "main": "main.cjs",
   "scripts": {

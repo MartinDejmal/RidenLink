@@ -1,4 +1,4 @@
-# RidenLink Desktop 0.7.0-alpha2
+# RidenLink Desktop 0.7.0
 
 Samostatný panel pro Windows, Linux a macOS. Electron zobrazuje tentýž web sestavený přes `web/bundle.cjs` jako firmware a předává pevně povolené požadavky API přímo do ESP v místní síti. Raspberry Pi ani MCP nejsou k provozu potřeba.
 
@@ -58,13 +58,15 @@ Pro macOS sestavujte na macOS a proveďte následné platformní podepsání/not
 
 Veškeré balíčky a rozbalená distribuce jsou ve `desktop/dist/`, závislosti v `desktop/node_modules/`; obě cesty jsou ignorované v Gitu. Před vydáním ověřte, že sestavení obsahuje aktuální výstup `renderWeb()` a sdílený validátor `profiles/library.js`.
 
+Ve vydání 0.7.0 prošla kontrola obsahu obou archivů a shody aplikace včetně webu se zdroji. Po rozbalení prošlo offline demo s pamětmi a profily na Windows x64 i pod Ubuntu 24.04 x64 ve WSLg s doplněnými knihovnami NSS a NSPR a vypnutou akcelerací GPU. Nativní Linux mimo WSL a macOS zůstávají k ověření. [Uživatelská příručka](../docs/RidenLink-0.7.0-cs.pdf).
+
 Ve vydání 0.6.0 z 21. 12. 2026 byly na Windows ověřeny offline demo, testy desktopu a shoda zdrojů včetně webu s oběma archivy x64. Linuxový archiv nebyl spuštěn na cílovém systému.
 
 Na Windows 20. 12. 2026 prošlo 16/16 Node testů i skrytý Electron smoke. Windows x64 ZIP a Linux x64 tar.gz vznikly lokálně. Linuxový balíček byl vytvořen a zkontrolován na Windows, na živém Linuxu ani macOS zde nebyl spuštěn. Skryté okno na Windows ověřilo U/I a ON/OFF v demu i čtení z reálného ESP 0.6.0-rc3 pod zátěží včetně zápisu CSV.
 
 Volitelný test na zařízení se spouští pouze proti ověřené adrese vlastního ESP pomocí `npm run smoke -- --live-ip=<IPv4>`. Použije anonymní čtení, kontroluje vypnutý výstup (nebo při `--expect-load` zapnutý výstup a kladná měření) a do `local/web-preview/electron-uart.png` uloží náhled. Bez přepínače běží pouze offline test.
 
-## Profily a paměti ve verzi 0.7.0-alpha2
+## Profily a paměti ve verzi 0.7.0
 
 Desktop ukládá knihovnu formátu 1 a seznam oblíbených profilů do místního souboru `riden-profiles.json` v adresáři Electron `userData`. Změny knihovny se validují v hlavním procesu a zapisují atomicky. Při potvrzeném nahrazení knihovny importem vznikne `riden-profiles.backup.json` s předchozím obsahem včetně oblíbených; soubor obsahuje jedinou poslední takovou zálohu. Import i export JSON používají nativní dialog a sdílený validátor. Export přenáší pouze knihovnu, oblíbené zůstávají místní.
 

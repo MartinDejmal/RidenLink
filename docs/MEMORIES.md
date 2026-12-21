@@ -17,7 +17,7 @@ RidenLink 0.7.0 čte paměti rozšířené mapy UniSoft 8 pro model 60062, ově�
 
 Rozšířený blok 920–979 obsahuje všech deset pamětí včetně OPP. Nulová hodnota některé ochrany se při čtení zachovává.
 
-Při předchozí kontrole skutečného RD6006 s verzí 1.42.1p byly všechny registry 920–979 přečteny v menších blocích po nejvýše osmi slovech. Nové čtení používá FC03, první registr 920, počet 60. Očekávaná odpověď má 125 bajtů a je v mezích Modbus RTU (125 registrů na požadavek). Délka bloku 60 zatím na skutečném přístroji ověřena nebyla.
+Při předchozí kontrole skutečného RD6006 s verzí 1.42.1p byly všechny registry 920–979 přečteny v menších blocích po nejvýše osmi slovech. Nové čtení používá FC03, první registr 920, počet 60. Očekávaná odpověď má 125 bajtů a je v mezích Modbus RTU (125 registrů na požadavek). Čtení celého bloku prošlo na fyzickém RD6006 v obou kandidátech i ve stabilní 0.7.0.
 
 ## Transport
 
@@ -33,4 +33,4 @@ Povolen je pouze určený čtecí blok FC03. Paměť neslouží jako příkaz an
     cmake --build /tmp/ridenlink-modbus
     ctest --test-dir /tmp/ridenlink-modbus --output-on-failure
 
-Nativní test ověřuje simulovaných deset pamětí včetně M0 a nenulového horního slova OPP, zamítnutí mapy 7, přesnou FC03 adresu a počet, CRC, výjimku Modbus, ztracenou, pozdní, zkrácenou i příliš dlouhou odpověď, přetečení převodu a časovače a karanténu při trvalém šumu. Firmware používá stejný SimulatorTransport. Fyzickou zkoušku je třeba provést samostatně.
+Nativní test ověřuje simulovaných deset pamětí včetně M0 a nenulového horního slova OPP, zamítnutí mapy 7, přesnou FC03 adresu a počet, CRC, výjimku Modbus, ztracenou, pozdní, zkrácenou i příliš dlouhou odpověď, přetečení převodu a časovače a karanténu při trvalém šumu. Firmware používá stejný SimulatorTransport. Dne 21. 12. 2026 obsluha potvrdila shodu s tabulkou předvoleb na panelu UniSoft 1.42.1p. Při OFF na hlavní obrazovce krátce stiskněte MEM a poté SHIFT. Pro pouhé zobrazení nevybírejte číslo ani ENTER.

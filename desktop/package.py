@@ -33,6 +33,9 @@ def main():
             # Cross-packaging on Windows may lose Linux executable bits. Restore
             # those needed by Electron without granting setuid to any program.
             if args.platform == "linux":
+                info.uid = info.gid = 0
+                info.uname = info.gname = ""
+                info.mode = 0o644
                 file = Path(info.name).name
                 if info.isdir() or file in ("ridenlink", "chrome-sandbox", "chrome_crashpad_handler") or file.endswith(".so"):
                     info.mode = 0o755

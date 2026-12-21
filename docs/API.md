@@ -1,4 +1,4 @@
-# RidenLink 0.6.0 · rozhraní ESP
+# RidenLink 0.7.0 · rozhraní ESP
 
 Veřejné GET včetně webu používají HTTP bez přihlášení. [Přístup](ACCESS.md) popisuje relace a klíče. Klient s oprávněním write načte z `GET /api/v1/status` objekt `control`. Před každou operací převezme aktuální `epoch`, `revision` a `request_id`. Tělo je JSON s těmito třemi poli, `confirm: true` a následujícími údaji.
 
@@ -11,7 +11,13 @@ Veřejné GET včetně webu používají HTTP bez přihlášení. [Přístup](AC
 
 Akce jsou samostatné. Při ztrátě odpovědi čti stav a ověř výsledek, neopakuj příkaz naslepo. Přístup k auditu má pouze správce. Ochrany se pouze čtou.
 
-## Spojení HTTP ve verzi 0.6.0
+## Paměti a profily od 0.7.0
+
+Veřejné `GET /api/v1/memories` vrací pole `memories`, `GET /api/v1/memories/{id}` objekt `memory` pro jednu číslici 0–9. Vedle `source` a `valid` dostanete v každé položce `id`, `voltage_mv`, `current_ma`, `ovp_mv`, `ocp_ma`, `opp_mw` jako celá čísla. M0 je aktuální nastavení. [Paměti](MEMORIES.md) lze číst při `memory_read`, zatímco `memory` a `memory_write` zůstávají false.
+
+Při `profile_set` lze do požadavku na setpoint přidat [meze zátěže](PROFILE-CONTROL.md) v objektu `load`. Výstup musí být OFF. Tato operace nemění ochrany ani předvolby M1–M9.
+
+## Spojení HTTP od verze 0.6.0
 
 Vestavěný web čte každé dvě sekundy `GET /api/v1/status?panel=1`. Dostane běžný stav a navíc objekt `session` se stejnými oprávněními jako při samostatném čtení `/api/v1/auth/session`. Odpověď správce může obsahovat CSRF token. Neukládejte ji do historie měření ani do logů. Samostatný stav bez parametru zůstává beze změny. Desktop používá původní dvě cesty.
 
