@@ -64,8 +64,9 @@ class ProfileLibraryTest(unittest.TestCase):
         library.validate_document(document)
         for voltage, current in ((28_010, 1), (10, 4001)):
             document["profiles"][0].update(voltage_mv=voltage, current_ma=current)
+            library.validate_document(document)
             with self.assertRaises(library.ProfileError):
-                library.validate_document(document)
+                library.validate_document(document, {"max_voltage_mv": 28_000, "max_current_ma": 4000})
 
         # 1.02 mW must not be rounded down into an explicit 1 mW limit.
         document["loads"][0].update(max_voltage_mv=1000, max_current_ma=100, max_power_mw=1)
@@ -74,6 +75,18 @@ class ProfileLibraryTest(unittest.TestCase):
         document["profiles"][0].update(voltage_mv=20, current_ma=51)
         with self.assertRaises(library.ProfileError):
             library.validate_document(document)
+
+    def test_optional_limits_and_import_bounds(self):
+        for limits in ({"max_voltage_mv": 4999}, {"max_current_ma": 499}, {"max_power_mw": 2499}, {"max_current_ma": 0}, {"unknown": 1}):
+            with self.subTest(limits=limits), self.assertRaises(library.ProfileError):
+                library.validate_document(self.document, limits)
+        library.validate_document(self.document, {"max_voltage_mv": 5000, "max_current_ma": 500, "max_power_mw": 2500})
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "oversized.json"
+            path.write_bytes(b" " * (library.MAX_INPUT_BYTES + 1))
+            with self.assertRaises(library.ProfileError):
+                library.read_library(path)
+        self.rejected(lambda d: d.update(profiles=[d["profiles"][0]] * (library.MAX_ITEMS + 1)))
 
     def test_schema_refuses_extra_or_missing_fields(self):
         for field in ("auto_on", "memory", "password", "token", "enabled", "voltage_v", "current_a"):

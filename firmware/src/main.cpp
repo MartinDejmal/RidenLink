@@ -28,6 +28,7 @@ bool labPassed = false;
 
 #if RIDEN_SIM || RIDEN_BAUD
 #include <RidenModbus.h>
+#include <RidenMemories.h>
 
 #if RIDEN_BAUD
 class UartTransport final : public riden::Transport {
@@ -154,6 +155,8 @@ void history() {
 #endif
 }
 
+#include "MemoryRoutes.h"
+
 void capabilities() {
   noStore();
 #ifdef RIDEN_WRITE_TEST
@@ -162,26 +165,28 @@ void capabilities() {
     return;
   }
 #endif
+  String caps; caps = F("{\"version\":\"" RIDEN_VERSION "\",\"source\":\"" DATA_SOURCE "\","
+    "\"memory\":false,\"memory_write\":false,\"history_capacity\":60,\"statistics\":true,"
+    "\"diagnostics\":true,\"memory_read\":");
+#if RIDEN_SIM || RIDEN_BAUD
+  caps += canReadMemory() ? "true" : "false";
+#else
+  caps += "false";
+#endif
 #ifdef LIVE_CONTROL
   const auto who = permissions.identity();
   const bool write = who.canWrite() && device::valid();
-  String caps = F("{\"version\":\"" RIDEN_VERSION "\",\"source\":\"uart\",\"memory\":false,"
-    "\"history_capacity\":60,\"statistics\":true,\"diagnostics\":true,\"read_only\":");
-  caps += write ? "false" : "true";
+  caps += F(",\"read_only\":"); caps += write ? "false" : "true";
   caps += F(",\"setpoint\":"); caps += write && device::settingAllowed() ? "true" : "false";
   caps += F(",\"output\":"); caps += write && device::canOutput ? "true" : "false";
   caps += F(",\"enable\":"); caps += write && device::settingAllowed() && device::canOutput ? "true}" : "false}";
-  server.send(200, "application/json", caps);
 #else
-  server.send(200, "application/json",
-    "{\"version\":\"" RIDEN_VERSION "\",\"source\":\"" DATA_SOURCE "\","
 #ifdef RIDEN_WRITE_TEST
-    "\"control_lab_passed\":true,"
+  caps += F(",\"control_lab_passed\":true");
 #endif
-    "\"control_lock\":\"read_only_build\","
-    "\"read_only\":true,\"setpoint\":false,\"output\":false,\"memory\":false,"
-    "\"history_capacity\":60,\"statistics\":true,\"diagnostics\":true}");
+  caps += F(",\"control_lock\":\"read_only_build\",\"read_only\":true,\"setpoint\":false,\"output\":false}");
 #endif
+  server.send(200, "application/json", caps);
 }
 
 #ifndef LIVE_CONTROL
@@ -339,6 +344,7 @@ void setup() {
   server.on("/api/v1/protection", HTTP_GET, [](){ status(View::Protection); });
   server.on("/api/v1/statistics", HTTP_GET, statistics);
   server.on("/api/v1/history", HTTP_GET, history);
+  memoryRoutes();
   server.on("/api/v1/capabilities", HTTP_GET, capabilities);
 #ifdef LIVE_CONTROL
   server.on("/api/v1/audit", HTTP_GET, [](){ noStore(); device::audit(server,permissions); });
@@ -366,6 +372,14 @@ void loop() {
   if (freeHeap < minHeap) minHeap = freeHeap;
   networkHandle();
   riden::otaHandle();
+#if RIDEN_SIM || RIDEN_BAUD
+  // A failed memory read owns RX until late bytes have been drained.
+  if (!memoryReader.readyForHandoff()) {
+    memoryReader.recover();
+    yield();
+    return;
+  }
+#endif
   if (WiFi.status() == WL_CONNECTED) {
     if (!online) {
       server.begin();
@@ -375,7 +389,7 @@ void loop() {
       Serial.printf("RidenLink %s IP %s\n", RIDEN_VERSION, WiFi.localIP().toString().c_str());
 #endif
     }
-#ifdef LIVE_CONTROL
+#if RIDEN_SIM || RIDEN_BAUD
     // Do not service a long HTTP handler or hand over UART in the middle of a frame.
     if (poller.readyForHandoff(millis()) && !riden::otaBusy())
 #endif
@@ -402,7 +416,7 @@ void loop() {
     }
   }
 #if RIDEN_SIM || RIDEN_BAUD
-  if (elapsed >= 3000) poller.tick(millis());
+  if (elapsed >= 3000 && memoryReader.readyForHandoff()) poller.tick(millis());
   sample();
 #endif
   yield();

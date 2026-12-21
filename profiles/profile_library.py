@@ -8,8 +8,9 @@ import unicodedata
 
 SCHEMA_VERSION = 1
 MAX_UINT32 = 2**32 - 1
-MAX_VOLTAGE_MV = 28_000
-MAX_CURRENT_MA = 4_000
+MAX_INPUT_BYTES = 1024 * 1024
+MAX_ITEMS = 1000
+ASSEMBLY_LIMIT_FIELDS = ("max_voltage_mv", "max_current_ma", "max_power_mw")
 
 
 class ProfileError(ValueError):
@@ -85,7 +86,7 @@ def _load(obj, location):
     }
 
 
-def _profile(obj, location, loads):
+def _profile(obj, location, loads, limits):
     fields = ("name", "load_id", "voltage_mv", "current_ma")
     _fields(obj, fields, location)
     load_id = _integer(obj["load_id"], f"{location}.load_id", 1)
@@ -96,12 +97,12 @@ def _profile(obj, location, loads):
     current = _integer(obj["current_ma"], f"{location}.current_ma")
     if voltage % 10:
         raise ProfileError(f"{location}.voltage_mv musí být násobkem 10 mV.")
-    if voltage > min(MAX_VOLTAGE_MV, load["max_voltage_mv"]):
+    if voltage > min(limits.get("max_voltage_mv", MAX_UINT32), load["max_voltage_mv"]):
         raise ProfileError(f"{location} překračuje mez napětí.")
-    if current > min(MAX_CURRENT_MA, load["max_current_ma"]):
+    if current > min(limits.get("max_current_ma", MAX_UINT32), load["max_current_ma"]):
         raise ProfileError(f"{location} překračuje mez proudu.")
     # mV * mA gives microwatts. Compare exactly to mW * 1000.
-    if voltage * current > load["max_power_mw"] * 1000:
+    if voltage * current > min(limits.get("max_power_mw", MAX_UINT32), load["max_power_mw"]) * 1000:
         raise ProfileError(f"{location} překračuje mez výkonu U×I.")
     return {
         "name": _name(obj["name"], f"{location}.name"),
@@ -111,12 +112,24 @@ def _profile(obj, location, loads):
     }
 
 
-def validate_document(document):
+def _assembly_limits(limits):
+    if limits is None:
+        return {}
+    if not isinstance(limits, dict) or set(limits) - set(ASSEMBLY_LIMIT_FIELDS):
+        raise ProfileError("Neplatné meze sestavy.")
+    return {field: _integer(value, f"Meze sestavy.{field}", 1) for field, value in limits.items()}
+
+
+def validate_document(document, limits=None):
     """Return a new, normalized library object after strict validation."""
+    limits = _assembly_limits(limits)
     _fields(document, ("schema_version", "loads", "profiles"), "Knihovna")
     _integer(document["schema_version"], "schema_version", SCHEMA_VERSION, SCHEMA_VERSION)
     if not isinstance(document["loads"], list) or not isinstance(document["profiles"], list):
         raise ProfileError("loads a profiles musí být pole JSON.")
+
+    if len(document["loads"]) > MAX_ITEMS or len(document["profiles"]) > MAX_ITEMS:
+        raise ProfileError(f"Knihovna smí obsahovat nejvýše {MAX_ITEMS} zátěží a {MAX_ITEMS} profilů.")
 
     loads = {}
     load_names = set()
@@ -132,7 +145,7 @@ def validate_document(document):
     profile_names = set()
     for index, obj in enumerate(document["profiles"]):
         location = f"profiles[{index}]"
-        item = _profile(obj, location, loads)
+        item = _profile(obj, location, loads, limits)
         _check_unique_name(item["name"], profile_names, location)
         normalized_profiles.append(item)
 
@@ -143,17 +156,20 @@ def validate_document(document):
     }
 
 
-def read_library(path):
+def read_library(path, limits=None):
     """Read UTF-8 JSON (optionally with BOM), rejecting duplicate keys."""
     try:
         # Distinguish parse errors from file access failures.
-        with Path(path).open("r", encoding="utf-8-sig") as source:
-            document = json.load(
-                source,
-                object_pairs_hook=_unique_pairs,
-                parse_float=_reject_float,
-                parse_constant=_reject_constant,
-            )
+        with Path(path).open("rb") as source:
+            data = source.read(MAX_INPUT_BYTES + 1)
+        if len(data) > MAX_INPUT_BYTES:
+            raise ProfileError("Soubor knihovny přesahuje 1 MiB.")
+        document = json.loads(
+            data.decode("utf-8-sig"),
+            object_pairs_hook=_unique_pairs,
+            parse_float=_reject_float,
+            parse_constant=_reject_constant,
+        )
     except (UnicodeError, json.JSONDecodeError, RecursionError) as error:
         raise ProfileError("Soubor neobsahuje platný UTF-8 JSON.") from error
     except ValueError as error:
@@ -161,18 +177,18 @@ def read_library(path):
             raise
         # The Python decoder rejects unreasonably long integer literals.
         raise ProfileError("Neplatná číselná hodnota JSON.") from error
-    return validate_document(document)
+    return validate_document(document, limits)
 
 
-def canonical_text(document):
+def canonical_text(document, limits=None):
     """Canonical spelling of a library independent of source key/list ordering."""
-    normalized = validate_document(document)
+    normalized = validate_document(document, limits)
     return json.dumps(normalized, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
 
 
-def write_new_library(document, destination):
+def write_new_library(document, destination, limits=None):
     """Create a new UTF-8 JSON file without replacing an existing path."""
-    data = canonical_text(document)
+    data = canonical_text(document, limits)
     # Exclusive creation also rejects an existing symlink.
     with Path(destination).open("x", encoding="utf-8", newline="\n") as target:
         target.write(data)
@@ -191,11 +207,16 @@ def main(argv=None):
         subparser.add_argument("source", type=Path)
         subparser.add_argument("destination", type=Path)
 
+    for subparser in commands.choices.values():
+        for field in ASSEMBLY_LIMIT_FIELDS:
+            subparser.add_argument("--" + field.replace("_", "-"), type=int)
+
     args = parser.parse_args(argv)
+    limits = {field: getattr(args, field) for field in ASSEMBLY_LIMIT_FIELDS if getattr(args, field) is not None}
     try:
-        document = read_library(args.source)
+        document = read_library(args.source, limits)
         if args.command != "check":
-            write_new_library(document, args.destination)
+            write_new_library(document, args.destination, limits)
     except (OSError, ProfileError) as error:
         print(f"Chyba: {error}", file=sys.stderr)
         return 1

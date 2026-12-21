@@ -18,7 +18,7 @@ def run_api(lab):
                      'riden_build', 'riden_config', 'riden_web'):
             (folder / (name + '.h')).touch()
         includes = [folder, HERE, MOD, TEL, FW / 'src']
-        files = [HERE / 'run.cpp', MOD / 'RidenModbus.cpp', MOD / 'RidenSimulator.cpp', TEL / 'Telemetry.cpp']
+        files = [HERE / 'run.cpp', MOD / 'RidenModbus.cpp', MOD / 'RidenMemories.cpp', MOD / 'RidenSimulator.cpp', TEL / 'Telemetry.cpp']
         if lab:
             policy = FW / 'lib/ControlPolicy/src'
             includes.append(policy)
@@ -38,7 +38,12 @@ def run_api(lab):
         assert caps['control_lock'] == 'read_only_build'
         assert caps['read_only'] and not any(caps[k] for k in ('setpoint', 'output', 'memory'))
         assert deny_set == deny_output == {'error': 'control_disabled'}
-        empty, status, measurement, protection, stats, system, history, stale = map(json.loads, lines[3:])
+        empty, status, measurement, protection, stats, system, history, ready, bank, slot, unavailable, stale = map(json.loads, lines[3:])
+        assert ready['memory_read'] and not ready['memory_write']
+        assert bank['source'] == 'simulator' and bank['valid']
+        assert [row['id'] for row in bank['memories']] == list(range(10))
+        assert slot['memory'] == bank['memories'][9]
+        assert unavailable['error'] == 'memory_unavailable'
         assert empty['samples'] == 0 and empty['voltage_v']['min'] is None
         assert status['valid'] and not stale['valid'] and stale['age_ms'] >= 3000
         assert status['measurement'] == measurement['measurement']

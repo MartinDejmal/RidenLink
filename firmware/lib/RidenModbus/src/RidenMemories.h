@@ -1,0 +1,45 @@
+#pragma once
+
+#include "RidenModbus.h"
+
+namespace riden {
+
+constexpr uint16_t MemoryFirstRegister = 920;
+constexpr uint16_t MemoryRegisterCount = 60;
+constexpr size_t MemorySlotCount = 10;
+
+struct MemorySlot {
+    uint32_t voltageMv, currentMa, ovpMv, ocpMa, oppMw;
+};
+
+struct MemoryBank {
+    MemorySlot slots[MemorySlotCount];
+};
+
+bool supportsMemories(const Snapshot& snapshot);
+
+// The caller owns the transport exclusively and passes a fresh verified identity.
+// A bank is replaced only upon a complete, validated response.
+class MemoryReader {
+public:
+    MemoryReader(Transport& transport, uint32_t (*millisFn)(), void (*yieldFn)(),
+                 uint8_t address = 1);
+    Error read(const Snapshot& identity, MemoryBank& bank);
+    uint8_t exceptionCode() const { return exceptionCode_; }
+    bool readyForHandoff() const { return ready_; }
+    // Retry quiet/drain after an unsuccessful quarantine; sends no frames.
+    bool recover();
+
+private:
+    bool drain(uint32_t minimumMs);
+    Error receive(MemoryBank& bank);
+
+    Transport& transport_;
+    uint32_t (*millisFn_)();
+    void (*yieldFn_)();
+    uint8_t address_;
+    uint8_t exceptionCode_ = 0;
+    bool ready_ = true;
+};
+
+} // namespace riden

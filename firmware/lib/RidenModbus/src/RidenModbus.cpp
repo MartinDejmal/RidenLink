@@ -1,4 +1,5 @@
 #include "RidenModbus.h"
+#include "RidenMemories.h"
 #include <initializer_list>
 
 namespace riden {
@@ -31,6 +32,7 @@ bool powerMw(const uint16_t* words, uint32_t& result) {
 } // namespace
 
 bool allowedRead(uint16_t first, uint16_t count) {
+    if (first == MemoryFirstRegister && count == MemoryRegisterCount) return true;
     // Preserve the original public single-temperature request.
     if (first == 527 && count == 1) return true;
     for (const Map* map : {&v7, &v8}) {

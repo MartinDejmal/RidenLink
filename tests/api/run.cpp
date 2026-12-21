@@ -13,7 +13,7 @@ int main() {
   assert(!guard.stalled(UINT32_MAX-1000, false, true));
   assert(guard.stalled(11000, false, true));
   setup();
-  assert(server.routes.size() == 10);
+  assert(server.routes.size() == 21);
   server.routes.at("/")();
   // Reads are public. The host fixture has no physical command path.
   server.routes.at("/api/v1/capabilities")();
@@ -33,6 +33,15 @@ int main() {
   assert(server.starts == 2 && server.stops == 1 && server.handled > handled);
   for (auto path : {"status", "measurement", "protection", "statistics", "system", "history"})
     server.routes.at(std::string("/api/v1/") + path)();
+  while (!poller.readyForHandoff(clockMs)) { loop(); ++clockMs; }
+  server.routes.at("/api/v1/capabilities")();
+  server.routes.at("/api/v1/memories")();
+  assert(server.code == 200);
+  server.routes.at("/api/v1/memories/9")();
+  assert(server.code == 200);
+  assert(!server.routes.count("/api/v1/memories/10"));
   clockMs += 3000;
+  server.routes.at("/api/v1/memories")();
+  assert(server.code == 503);
   server.routes.at("/api/v1/status")();
 }

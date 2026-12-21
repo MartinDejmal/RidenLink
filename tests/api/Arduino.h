@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <iostream>
 #include <map>
+#include <functional>
 #include <string>
 #define RIDEN_SIM 1
 #define RIDEN_BAUD 0
@@ -19,12 +20,13 @@ constexpr int HTTP_GET = 1, HTTP_PUT = 2, BASIC_AUTH = 1, WL_CONNECTED = 1;
 const unsigned char page[] = {0};
 uint32_t clockMs;
 uint32_t millis() { return clockMs; }
-void yield() {}
+void yield() { ++clockMs; }
 void networkBegin() {}
 void networkHandle() {}
 namespace riden {
 void otaBegin(const char*) {}
 void otaHandle() {}
+bool otaBusy() { return false; }
 bool otaReady() { return true; }
 }
 struct String : std::string {
@@ -54,11 +56,11 @@ struct {
 } ESP;
 struct ESP8266WebServer {
   bool allow = false, denied = false;
-  std::map<std::string, void(*)()> routes;
+  std::map<std::string, std::function<void()>> routes;
   explicit ESP8266WebServer(int) {}
   bool persistent=true;
   void keepAlive(bool enabled) { persistent=enabled; }
-  void on(const char* path, int, void (*fn)()) { routes[path] = fn; }
+  void on(const char* path, int, std::function<void()> fn) { routes[path] = fn; }
   void verifyClose() {
     assert(!persistent);
     persistent=true;

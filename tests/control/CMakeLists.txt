@@ -35,3 +35,21 @@ else()
     target_compile_options(control-simulator-tests PRIVATE -UNDEBUG -Wall -Wextra -Werror -pedantic)
 endif()
 add_test(NAME control-simulator COMMAND control-simulator-tests)
+
+add_executable(setpoint-load-tests test_setpoint_load.cpp)
+target_include_directories(setpoint-load-tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../firmware/src")
+set_target_properties(setpoint-load-tests PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO)
+if(MSVC)
+    target_compile_options(setpoint-load-tests PRIVATE /UNDEBUG /W4 /WX)
+else()
+    target_compile_options(setpoint-load-tests PRIVATE -UNDEBUG -Wall -Wextra -Werror -pedantic)
+endif()
+add_test(NAME setpoint-load COMMAND setpoint-load-tests)
+
+# When the pinned ArduinoJson dependency is locally available, test the actual
+# HTTP load reader as well. The policy suite remains runnable before PIO setup.
+set(ARDUINOJSON_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../firmware/.pio/libdeps/uart_full/ArduinoJson/src" CACHE PATH "ArduinoJson 6.21.5 source directory")
+if(EXISTS "${ARDUINOJSON_DIR}/ArduinoJson.h")
+    target_include_directories(setpoint-load-tests SYSTEM PRIVATE "${ARDUINOJSON_DIR}")
+    target_compile_definitions(setpoint-load-tests PRIVATE TEST_ARDUINOJSON)
+endif()

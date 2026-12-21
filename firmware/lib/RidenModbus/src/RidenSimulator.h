@@ -40,7 +40,7 @@ private:
     uint8_t address_;
     uint16_t protocolVersion_;
     int16_t externalTemperatureC_;
-    uint8_t response_[21];
+    uint8_t response_[125];
     size_t size_, offset_;
 };
 

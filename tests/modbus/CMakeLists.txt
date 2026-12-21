@@ -50,3 +50,17 @@ foreach(mode read set off full)
     endif()
     add_test(NAME riden-gate-${mode} COMMAND riden-gate-${mode})
 endforeach()
+
+add_executable(riden-memory-tests
+    test_memories.cpp
+    "${LIB_DIR}/RidenModbus.cpp"
+    "${LIB_DIR}/RidenMemories.cpp"
+    "${LIB_DIR}/RidenSimulator.cpp")
+target_include_directories(riden-memory-tests PRIVATE "${LIB_DIR}")
+set_target_properties(riden-memory-tests PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO)
+if(MSVC)
+    target_compile_options(riden-memory-tests PRIVATE /UNDEBUG /W4 /WX)
+else()
+    target_compile_options(riden-memory-tests PRIVATE -UNDEBUG -Wall -Wextra -Werror -pedantic)
+endif()
+add_test(NAME riden-memory COMMAND riden-memory-tests)

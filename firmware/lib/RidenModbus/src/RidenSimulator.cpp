@@ -1,4 +1,5 @@
 #include "RidenSimulator.h"
+#include "RidenMemories.h"
 #include <string.h>
 
 namespace riden {
@@ -39,6 +40,20 @@ bool SimulatorTransport::send(const uint8_t* bytes, size_t size) {
     const uint16_t legacyTemp[] = {0, 28};
     const uint16_t legacyData[] = {330, 750, 0, 0, 0, 0, 2875};
     const uint16_t legacyState[] = {0, 0, 0};
+    uint16_t memories[MemoryRegisterCount] = {};
+    for (size_t slot = 0; slot < MemorySlotCount; ++slot) {
+        const uint16_t n = static_cast<uint16_t>(slot);
+        memories[slot * 6] = static_cast<uint16_t>(330 + n * 100);
+        memories[slot * 6 + 1] = static_cast<uint16_t>(500 + n * 100);
+        memories[slot * 6 + 2] = static_cast<uint16_t>(450 + n * 100);
+        memories[slot * 6 + 3] = static_cast<uint16_t>(750 + n * 100);
+        memories[slot * 6 + 4] = static_cast<uint16_t>(n / 9);
+        memories[slot * 6 + 5] = static_cast<uint16_t>(n * 1000);
+    }
+    // M0 denotes the active setpoints and protections.
+    memories[0] = data[1];
+    memories[1] = data[2];
+    for (size_t i = 0; i < 4; ++i) memories[2 + i] = limits[i];
     const uint16_t* words;
     switch (first) {
     case 0: words = identity; break;
@@ -50,6 +65,10 @@ bool SimulatorTransport::send(const uint8_t* bytes, size_t size) {
     case 525: words = state; break;
     case 527: words = temperature; break;
     case 538: words = limits; break;
+    case MemoryFirstRegister:
+        if (protocolVersion_ != 8) return false;
+        words = memories;
+        break;
     default: return false;
     }
 

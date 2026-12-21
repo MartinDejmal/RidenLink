@@ -3,6 +3,7 @@
 #include <ControlController.h>
 #include <RidenWriteSession.h>
 #include "Access.h"
+#include "SetpointLoad.h"
 #include "OtaService.h"
 
 // Included only by the installed command builds. One synchronous owner of
@@ -115,6 +116,7 @@ void append(String& out, Access& auth) {
   doc["verified"] = verifiedBy == who.id && controller->verified();
   doc["uncertain"] = controller->uncertain();
   doc["setpoint"] = settingAllowed();
+  doc["profile_set"] = settingAllowed();
   doc["output"] = canOutput;
   doc["enable"] = canOutput && settingAllowed();
   doc["max_voltage_mv"] = std::min(MaxVoltageMv,s.ovpMv);
@@ -181,10 +183,11 @@ bool command(ESP8266WebServer& web, Access& auth, bool setpoint) {
   }
   sync(auth);
   if (!who.canWrite() || !auth.isActive(who.id)) return fail(403,"denied");
-  if (web.arg("plain").length()>384) return fail(413,"size");
+  const String body = web.arg("plain");
+  if (body.length()>384) return fail(413,"size");
   if (!web.header("Content-Type").startsWith("application/json")) return fail(415,"content_type");
   DynamicJsonDocument doc(512);
-  if (deserializeJson(doc,web.arg("plain"),DeserializationOption::NestingLimit(1)) ||
+  if (deserializeJson(doc,body,DeserializationOption::NestingLimit(setpoint ? 2 : 1)) ||
       !doc.is<JsonObject>() || !doc["action"].is<const char*>() ||
       !doc["revision"].is<uint32_t>() || !doc["request_id"].is<uint32_t>() ||
       !doc["confirm"].is<bool>() || !doc["confirm"].as<bool>()) return fail(400,"invalid");
@@ -197,15 +200,22 @@ bool command(ESP8266WebServer& web, Access& auth, bool setpoint) {
   label = setpoint ? "set" : action==Action::Enable ? "on" : action==Action::Disable ? "off" : "reconcile";
   requestId = doc["request_id"].as<uint32_t>();
   const bool withUI = setpoint || action==Action::Enable;
-  if (doc.size() != (withUI ? 7u : 5u) || (withUI &&
+  const bool hasLoad = setpoint && doc.containsKey("load");
+  if (doc.size() != (withUI ? 7u : 5u) + (hasLoad ? 1u : 0u) || (withUI &&
       (!doc["voltage_mv"].is<uint32_t>() || !doc["current_ma"].is<uint32_t>())))
     return fail(400,"fields");
+  if (!CommandShape{}.matches(body.c_str(),body.length(),doc.size(),hasLoad ? 3u : 0u))
+    return fail(400,"fields");
+  LoadLimits load{};
+  if (hasLoad && !readLoad(doc["load"].as<JsonObjectConst>(),load)) return fail(400,"fields");
   if ((withUI && !canSet) || (!setpoint && !canOutput && action!=Action::Reconcile))
     return fail(403,"control_disabled");
   if (doc["epoch"] != epoch || doc["request_id"].as<uint32_t>() != controller->lastRequestId(who.id)+1)
     return fail(409,"replay");
   if (action==Action::Enable && verifiedBy!=who.id) return fail(409,"set_required");
   if (!valid()) return fail(409,"stale");
+  if (hasLoad && !load.allows(doc["voltage_mv"].as<uint32_t>(),doc["current_ma"].as<uint32_t>()))
+    return fail(409,"unsafe");
   if (!controller->registerClient(who.id,Role::Write)) return fail(503,"busy");
   const Request request{controller->epoch(),doc["request_id"].as<uint32_t>(),
     doc["revision"].as<uint32_t>(),Role::Write,action,0,doc["voltage_mv"]|0u,
