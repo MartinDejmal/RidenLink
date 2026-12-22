@@ -2,7 +2,7 @@
 
 Web a REST API pro laboratorní zdroj RIDEN RD6006 běží přímo na ESP-12F. Přístroj komunikuje přes UART a Modbus. Pro provoz stačí lokální Wi-Fi a prohlížeč. Volitelné jsou aplikace pro počítač a samostatná čtecí brána MCP.
 
-**Vývojová větev 0.9.0-rc1** obsahuje [editor pamětí a ochran](docs/QA-083.md), [rychlé měření a diagnostiku](docs/QA-084.md) a [čtecí SCPI a Modbus TCP](docs/PROTOCOLS.md). Obě služby jsou výchozím nastavením vypnuté. Po ztrátě spojení při testu jasu zůstávají zápisy panelu a RTC blokované. Kandidát čeká na fyzickou přejímku.
+**Vývojová větev s firmwarem 0.9.0-rc2** obsahuje [editor pamětí a ochran](docs/QA-083.md), [rychlé měření a diagnostiku](docs/QA-084.md) a [čtecí SCPI a Modbus TCP](docs/PROTOCOLS.md). Obě služby jsou výchozím nastavením vypnuté. Po ztrátě spojení při testu jasu zůstávají zápisy panelu a RTC blokované. [Hodinová zkouška pěti klientů](docs/QA-090.md) proběhla na RD6006. Otevřená zůstává diagnostika výpadků a čítače SCPI.
 
 **[Stabilní vydání 0.8.2](https://github.com/MartinDejmal/RidenLink/releases/tag/v0.8.2)** obsahuje [uživatelskou příručku v PDF](docs/RidenLink-0.8.2-cs.pdf), obrazy ESP8266 pro instalaci a OTA, zdroje a desktopové balíčky pro Windows a Linux x64. Ověřeno na RD6006 s UniSoftem 1.42.1p, mapou 8 a ESP8266 se 4 MB flash. Jiné varianty hardwaru mohou mít odlišné zapojení. [Výsledky zkoušek a otevřené body](docs/ROADMAP.md).
 
