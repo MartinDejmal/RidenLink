@@ -1,6 +1,39 @@
 #include "main.cpp"
 #include <cassert>
+struct Sink {
+  bool open = true, partial = false;
+  int space = 3;
+  unsigned sent = 0;
+  bool connected() { return open; }
+  int availableForWrite() { return space; }
+  void setTimeout(unsigned t) { assert(t && t <= 40); }
+  size_t write(const uint8_t*,size_t n) {
+    assert(n <= unsigned(space));
+    if (partial) --n;
+    sent += n;
+    return n;
+  }
+};
+static void testBudget() {
+  Sink sink;
+  uint32_t start = UINT32_MAX-10, now = start;
+  auto send = [&]() {
+    return writeReadPart(sink,"abcdef",6,start,[&](){return now;},[&](){++now;});
+  };
+  assert(send() && sink.sent == 6);
+  sink.partial = true;
+  assert(!send() && sink.sent == 8);
+  sink.space = 0;
+  now += 340;
+  assert(!send() && now - start == 350 && sink.sent == 8);
+  sink.space = 3;
+  assert(!send() && sink.sent == 8);
+  start = now;
+  sink.open = false;
+  assert(!send() && now == start);
+}
 int main() {
+  testBudget();
   HttpGuard guard;
   assert(!guard.stalled(0, false, false));
   assert(!guard.stalled(10, false, true));

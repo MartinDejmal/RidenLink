@@ -38,7 +38,7 @@ void memories(int selected) {
   }
   if (selected < 0) result += ']';
   result += '}';
-  server.send(200, "application/json", result);
+  sendReading(result);
 #else
   (void)selected;
   server.send(503, "application/json", "{\"error\":\"memory_unavailable\"}");

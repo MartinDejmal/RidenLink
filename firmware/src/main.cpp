@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include "ReadBudget.h"
 #include <ESP8266WiFi.h>
 #include <ESP8266WebServer.h>
 #include "OtaService.h"
@@ -85,7 +86,54 @@ namespace {
 #ifndef ARDUINO
 constexpr char host[] = "ridenlink";
 #endif
+#ifdef ARDUINO
+uint32_t readDrops = 0, maxReadSendMs = 0, slowHttp = 0;
+class ReadServer : public ESP8266WebServer {
+ public:
+  ReadServer() : ESP8266WebServer(80) {}
+  bool part(const String& body, uint32_t start) {
+    const bool ok = writeReadPart(client(),body.c_str(),body.length(),start,
+                                  [](){return millis();}, [](){yield();});
+    uint32_t elapsedMs = millis() - start;
+    if (elapsedMs > maxReadSendMs) maxReadSendMs = elapsedMs;
+    if (!ok) {
+      ++readDrops;
+      client().stop(1);
+    }
+    return ok;
+  }
+  bool beginJson(size_t length, uint32_t start) {
+    String header;
+    _prepareHeader(header,200,"application/json",length);
+    return part(header,start);
+  }
+  bool historyPart(const String& body, uint32_t start) {
+    char size[16];
+    snprintf(size,sizeof(size),"%x\r\n",unsigned(body.length()));
+    return part(size,start) && part(body,start) && part("\r\n",start);
+  }
+  bool startHistory(uint32_t start) {
+    if (!_currentVersion) { send(505,"text/plain","HTTP/1.1 required"); return false; }
+    setContentLength(CONTENT_LENGTH_UNKNOWN);
+    const bool ok = beginJson(0,start);
+    _chunked = false;  // manual chunks below share the same deadline
+    return ok;
+  }
+} server;
+#else
 ESP8266WebServer server(80);
+#endif
+
+void sendReading(const String& body) {
+#ifdef ARDUINO
+  if (server.method() == HTTP_GET) {
+    const uint32_t start = millis();
+    if (server.beginJson(body.length(),start)) server.part(body,start);
+    return;
+  }
+#endif
+  server.send(200,"application/json",body);
+}
 #ifdef ARDUINO
 riden::Access permissions(server);
 #endif
@@ -157,11 +205,18 @@ void noStore() {
 void history() {
   noStore();
 #if RIDEN_SIM || RIDEN_BAUD
+#ifdef ARDUINO
+  const uint32_t start = millis();
+  if (!server.startHistory(start)) return;
+  auto writeChunk = [&](const String& s) { return server.historyPart(s,start); };
+#else
+  auto writeChunk = [&](const std::string& s) { server.sendContent(s); return true; };
   if (!server.chunkedResponseModeStart(200, "application/json")) {
     server.send(505, "text/plain", "HTTP/1.1 required");
     return;
   }
-  server.sendContent("{\"source\":\"" DATA_SOURCE "\",\"samples\":[");
+#endif
+  if (!writeChunk("{\"source\":\"" DATA_SOURCE "\",\"samples\":[")) return;
   const uint32_t now = millis();
   String chunk;
   chunk.reserve(640);
@@ -174,14 +229,18 @@ void history() {
     chunk += F(",\"power_w\":"); chunk += String(s.mw/1000.0,3);
     chunk += '}';
     if (chunk.length() > 480) {
-      server.sendContent(chunk);
+      if (!writeChunk(chunk)) return;
       chunk.clear();
       yield();
     }
   }
   chunk += F("]}");
-  server.sendContent(chunk);
+  if (!writeChunk(chunk)) return;
+#ifdef ARDUINO
+  server.part("0\r\n\r\n",start);
+#else
   server.chunkedResponseFinalize();
+#endif
 #else
   server.send(200, "application/json", "{\"source\":\"disabled\",\"samples\":[]}");
 #endif
@@ -240,7 +299,7 @@ void capabilities() {
 #endif
   caps += F(",\"control_lock\":\"read_only_build\",\"read_only\":true,\"setpoint\":false,\"output\":false}");
 #endif
-  server.send(200, "application/json", caps);
+  sendReading(caps);
 }
 
 #ifndef LIVE_CONTROL
@@ -256,7 +315,7 @@ void denyControl() {
 void statistics() {
   noStore();
 #if RIDEN_SIM || RIDEN_BAUD
-  server.send(200, "application/json", statisticsJson(DATA_SOURCE, telemetry.stats()));
+  sendReading(statisticsJson(DATA_SOURCE, telemetry.stats()));
 #else
   server.send(200, "application/json", statisticsJson("disabled", {}));
 #endif
@@ -372,6 +431,9 @@ void status(View view) {
     result += F(",\"heap_largest\":"); result += ESP.getMaxFreeBlockSize();
     result += F(",\"heap_fragmentation\":"); result += ESP.getHeapFragmentation();
     result += F(",\"http_queued\":"); result += httpQueued;
+    result += F(",\"http_read_drops\":"); result += readDrops;
+    result += F(",\"http_send_max_ms\":"); result += maxReadSendMs;
+    result += F(",\"http_slow\":"); result += slowHttp;
     result += F(",\"http_requests\":"); result += httpRequests;
     result += F(",\"http_max_ms\":"); result += httpMaxMs;
     result += F(",\"login_slice_max_ms\":"); result += permissions.maxLoginSliceMs();
@@ -394,7 +456,7 @@ void status(View view) {
   }
 #endif
   result += '}';
-  server.send(200, "application/json", result);
+  sendReading(result);
 }
 }
 
@@ -531,6 +593,7 @@ void loop() {
 #ifdef ARDUINO
       riden::webOtaHandle();
       const uint32_t duration = millis() - started;
+      if (duration >= 500) ++slowHttp;
       if (duration > httpMaxMs) httpMaxMs = duration;
       const bool queued = server.getServer().hasClientData();
       if (queued && before != httpRequests) ++httpQueued;
