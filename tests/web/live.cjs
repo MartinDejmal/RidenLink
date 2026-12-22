@@ -79,8 +79,14 @@ await click('#authOpen');await delay(900);
 const pw=fs.readFileSync(process.env.RIDEN_TEST_PASSWORD_FILE || path.join(root,'local/admin-password.txt'),'utf8').trim();
 loginAttempted=true;
 await evaluate("if(location.origin==="+JSON.stringify(url)+"){document.querySelector('#loginPassword').value="+JSON.stringify(pw)+";document.querySelector('#loginForm').requestSubmit()}");
-await delay(2100);
-await captureSession();
+// Authentication is sliced across main-loop iterations. Observe completion
+// under load without ever submitting a second login.
+const loginDeadline=Date.now()+8000;
+do{
+ await delay(200);
+ await captureSession();
+ if(sessionCookie && await evaluate("document.querySelector('#authOpen').textContent==='Správa'"))break;
+}while(Date.now()<loginDeadline);
 assert(sessionCookie,'Login cookie missing');
 console.log('Web login checked');
 assert(await evaluate("document.querySelector('#authOpen').textContent==='Správa'"));
