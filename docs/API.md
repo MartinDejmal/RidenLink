@@ -1,5 +1,11 @@
 # RidenLink · rozhraní ESP
 
+## 0.9.0 · řízení a měření
+
+V plné UART sestavě může správce nebo zapisující klíč při OFF upravit jednotlivé paměti M1–M9 a aktivní prahy ochran. [Pole a kontrola předchozí hodnoty](QA-083.md). Nastavení panelu a RTC jsou v tomto vydání pouze pro čtení. Zápisy na tyto dvě cesty jsou blokované.
+
+Měření U/I/P má vlastní sekvenci. [Rychlosti a časování](QA-084.md) · [Nastavení protokolů, diagnostika a mapa registrů](PROTOCOLS.md)
+
 ## 0.8.2 · vyhledávání a čas
 
 Po zahájení ArduinoOTA přidá ESP do mDNS služby `_http._tcp` a `_ridenlink._tcp` na portu 80. TXT pro RidenLink obsahuje `api=1`, `model=RD6006` a `version`. Desktop ověřuje privátní adresu odesílatele anonymním GET na `/api/v1/system`. Porovnává hostname, IP a verzi, ověřuje zdroj UART, kód modelu 60062, formát MAC a přítomnost boot_id. Jde o výběr zařízení v důvěryhodné LAN bez ověření vlastníka pomocí certifikátu. Pro starší firmware a sítě bez multicastu zůstává ruční IP.

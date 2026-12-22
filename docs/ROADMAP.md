@@ -1,6 +1,6 @@
 # Verze RidenLinku a přejímka
 
-Stabilní vydání [0.8.2](RELEASE-082.md) zahrnuje firmware, desktop a čtecí MCP. [Podrobný plán etap a podmínky přejímky](ETAPY.md) navazují na [původní plán E0–E8](PLAN.md). Další etapou je [nastavení přístroje a paměti](ETAPY.md#v083).
+Stabilní vydání [0.9.0](RELEASE-090.md) zahrnuje i změny etap 0.8.3 a 0.8.4. [Plán a přejímky](ETAPY.md) navazují na [původní plán](PLAN.md). Následují modelové profily RD60xx.
 
 | Verze | Cíl a výsledek | Co ještě ověřit |
 | --- | --- | --- |
@@ -11,9 +11,9 @@ Stabilní vydání [0.8.2](RELEASE-082.md) zahrnuje firmware, desktop a čtecí 
 | 0.8.0 | [Stabilní vydání](PLAN-080.md) · Webová aktualizace, správa sítě a oddělené instalační údaje. [Instalace a obnova](INSTALL-080.md). | První instalace a [ověření AP](https://github.com/MartinDejmal/RidenLink/issues/1) na samostatném ESP, změna sítě a návrat při neúspěchu. |
 | [0.8.1](ETAPY.md#v081) | První instalace z desktopu | Alpha ve [vývojové větvi](https://github.com/MartinDejmal/RidenLink/blob/c33967a/desktop/README.md). Zbývá čisté ESP a AP. |
 | [0.8.2](ETAPY.md#v082) | Stabilní vydání. mDNS, čas ESP, čtení hodin panelu, oprava startu UART. [Příručka](RidenLink-0.8.2-cs.pdf). | Fyzický test instalátoru a AP na prázdném modulu a studený start celé sestavy. |
-| [0.8.3](ETAPY.md#v083) | Nastavení přístroje, paměti a ochrany | Paměti M1–M9, OVP/OCP a případně OPP. |
-| [0.8.4](ETAPY.md#v084) | Rychlost měření a diagnostika | Frekvence platných vzorků, stabilita a souběh. |
-| [0.9.0](ETAPY.md#v090) | Laboratorní protokoly | SCPI a Modbus TCP pro čtení, VXI-11 volitelně. |
+| [0.8.3](QA-083.md) | Editor M1–M9 a prahů ochran. | Panel a RTC pouze pro čtení. Zbývá ověřit vybavení ochran. |
+| [0.8.4](QA-084.md) | Měření až 5 Hz, diagnostika a integrace Ah/Wh. | Ověření dalších modelů a rychlostí. |
+| [0.9.0](RELEASE-090.md) | Stabilní vydání se [SCPI a Modbus TCP](PROTOCOLS.md) pro čtení. | VXI-11 zůstává mimo vydání. |
 | [0.9.1](ETAPY.md#v091) | Modelové profily RD60xx | Měřítka a ověření jednotlivých modelů. |
 | [0.10.0](ETAPY.md#v0100) | Společné pracoviště RidenLink a OwonLink | [Podrobný plán pracoviště](PLAN-090.md), dříve 0.9.0. |
 | [1.0.0](ETAPY.md#v100) | Stabilní vydání a přejímka | Nejméně 24 hodin souběhu, obnova, balíčky a dokumentace. |

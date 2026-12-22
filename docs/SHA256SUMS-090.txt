@@ -1,0 +1,7 @@
+62597ee336fd70342de9fde7cdd50f0d6d94fb612b684d6b12bc077b87fc9441  manifest.json
+69631335f1a5397592569e0eb5fbec99a841bcb24f1bb80d4717adc0d7af94ec  RidenLink-0.9.0-cs.pdf
+7fb251bef11f1b649b77e882744babc6e7f54e72dc6edc41dafb9b3cef3db850  ridenlink-0.9.0-esp8266-factory.bin
+3d4541a3f136b7121ce0b2000250fcbadb6ec4c95488d987b234627f54b4e3a4  ridenlink-0.9.0-esp8266-ota.bin
+73e230553334ff6e4b0e062bdf8e7a0c7e511462c1af6a63fefe5d5837dcb7eb  ridenlink-0.9.0-public.pem
+0b65073ef16a5a0f3336cfb6052a15eafeaaf3f0009bdc73b3adf26bbaa9b4d2  ridenlink-desktop-0.9.0-linux-x64.tar.gz
+84ed78427f8159b88abce64f4e4fb8cec189f657babe06dccf31ee3a5c8cb72c  ridenlink-desktop-0.9.0-win32-x64.zip

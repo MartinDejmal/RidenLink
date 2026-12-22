@@ -1,6 +1,6 @@
 # RidenLink od instalátoru po 1.0
 
-Stabilní firmware je 0.8.2. Instalátor z etapy 0.8.1 je součástí desktopu a čeká na fyzický test na prázdném modulu. Další čísla určují pořadí plánovaných cílů bez závazných termínů. Každou etapu uzavře protokol s verzí sestavení, prostředím, výsledkem a otevřenými body.
+Stabilní firmware je [0.9.0](RELEASE-090.md). Etapy 0.8.3 až 0.9.0 vyšly společně. Původní zadání níže zachycuje i odložené cíle. Instalátor z etapy 0.8.1 je součástí desktopu a čeká na fyzický test na prázdném modulu. Další čísla určují pořadí plánovaných cílů bez závazných termínů. Každou etapu uzavře protokol s verzí sestavení, prostředím, výsledkem a otevřenými body.
 
 ESP zůstává jediným klientem Modbus RTU. Web a API fungují samostatně. Anonymní přístup smí číst. Zápisy procházejí společnou kontrolou oprávnění, aktuálního stavu a výsledku. Po nejasném výsledku se nejprve čte stav. Žádné automatické opakování zápisu ani zapnutí po obnovení spojení.
 

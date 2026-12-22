@@ -1,4 +1,4 @@
-# Sestavení RidenLinku 0.8.2
+# Sestavení RidenLinku 0.9.0
 
 Pro hotové soubory z GitHubu a migraci ze starší verze použijte [instalační postup](INSTALL-080.md). Následující příklady popisují vlastní sestavení.
 
@@ -77,9 +77,9 @@ python tools/build.py read-01 --baud 115200 --address 1
 python tools/deploy.py read-01 --ip $ip --isolated-bench
 
 # Po osazení a ověření čtení, výstup OFF a zátěž odpojená
-python tools/build.py 0.8.2 --baud 115200 --address 1 --control full
-python tools/deploy.py 0.8.2 --ip $ip --output-off
-python tests/installed_idle.py $ip 0.8.2
+python tools/build.py 0.9.0 --baud 115200 --address 1 --control full
+python tools/deploy.py 0.9.0 --ip $ip --output-off
+python tests/installed_idle.py $ip 0.9.0
 ```
 
 Při každé změně obrazu použijte novou verzi. Ověřte [přístup](ACCESS.md) a [postup návratu](OTA.md). Před nahráním musí být na PC dostupný balíček PlatformIO s nástrojem espota.py pod uživatelským profilem.

@@ -1,6 +1,6 @@
-# RidenLink Desktop 0.9.0-rc1
+# RidenLink Desktop 0.9.0
 
-[Uživatelská příručka 0.8.2](../docs/RidenLink-0.8.2-cs.pdf) · Distribuční archivy pro Windows a Linux x64. Pro macOS je dostupné sestavení ze zdrojů. Electron zobrazuje tentýž web sestavený přes `web/bundle.cjs` jako firmware a předává pevně povolené požadavky API přímo do ESP v místní síti. Raspberry Pi ani MCP nejsou k provozu potřeba.
+[Uživatelská příručka 0.9.0](../docs/RidenLink-0.9.0-cs.pdf) · Distribuční archivy pro Windows a Linux x64. Pro macOS je dostupné sestavení ze zdrojů. Electron zobrazuje tentýž web sestavený přes `web/bundle.cjs` jako firmware a předává pevně povolené požadavky API přímo do ESP v místní síti. Raspberry Pi ani MCP nejsou k provozu potřeba.
 
 Desktop obsahuje [průvodce první instalací firmwaru](../docs/DESKTOP-INSTALLER.md) pro samostatný ESP8266EX se 4 MB prázdné flash. Otevřete **RidenLink → Instalace firmwaru…**. Zápis i první start tímto průvodcem zatím čekají na ověření na fyzickém modulu.
 

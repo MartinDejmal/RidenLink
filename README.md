@@ -2,11 +2,11 @@
 
 Web a REST API pro laboratorní zdroj RIDEN RD6006 běží přímo na ESP-12F. Přístroj komunikuje přes UART a Modbus. Pro provoz stačí lokální Wi-Fi a prohlížeč. Volitelné jsou aplikace pro počítač a samostatná čtecí brána MCP.
 
-**Vývojová větev s firmwarem 0.9.0-rc3** obsahuje [editor pamětí a ochran](docs/QA-083.md), [rychlé měření a diagnostiku](docs/QA-084.md) a [čtecí SCPI a Modbus TCP](docs/PROTOCOLS.md). Obě služby jsou výchozím nastavením vypnuté. Po ztrátě spojení při testu jasu zůstávají zápisy panelu a RTC blokované. [Dvouhodinová zkouška pěti klientů](docs/QA-090.md) proběhla na RD6006 bez nové chyby SCPI nebo Modbus TCP.
+**RidenLink 0.9.0** obsahuje [editor pamětí a ochran](docs/QA-083.md), [rychlé měření a diagnostiku](docs/QA-084.md) a [čtecí SCPI a Modbus TCP](docs/PROTOCOLS.md). Obě služby jsou výchozím nastavením vypnuté. Po ztrátě spojení při testu jasu zůstávají zápisy panelu a RTC blokované. [Dvouhodinová zkouška pěti klientů](docs/QA-090.md) proběhla na RD6006 bez nové chyby SCPI nebo Modbus TCP.
 
-**[Stabilní vydání 0.8.2](https://github.com/MartinDejmal/RidenLink/releases/tag/v0.8.2)** obsahuje [uživatelskou příručku v PDF](docs/RidenLink-0.8.2-cs.pdf), obrazy ESP8266 pro instalaci a OTA, zdroje a desktopové balíčky pro Windows a Linux x64. Ověřeno na RD6006 s UniSoftem 1.42.1p, mapou 8 a ESP8266 se 4 MB flash. Jiné varianty hardwaru mohou mít odlišné zapojení. [Výsledky zkoušek a otevřené body](docs/ROADMAP.md).
+**[Stabilní vydání 0.9.0](https://github.com/MartinDejmal/RidenLink/releases/tag/v0.9.0)** obsahuje [uživatelskou příručku v PDF](docs/RidenLink-0.9.0-cs.pdf), obrazy ESP8266 pro instalaci a OTA, zdroje a desktopové balíčky pro Windows a Linux x64. Ověřeno na RD6006 s UniSoftem 1.42.1p, mapou 8 a ESP8266 se 4 MB flash. Jiné varianty hardwaru mohou mít odlišné zapojení. [Výsledky zkoušek a otevřené body](docs/ROADMAP.md).
 
-**Verze 0.8.2** přidává vyhledání přes mDNS, čas ESP, diagnostiku hodin RD6006 a úpravu prvního čtení UART. [Poznámky k vydání](docs/RELEASE-082.md) · [Výsledky testů](docs/ETAPY.md#v082) · [Kontrolní součty](docs/SHA256SUMS-082.txt)
+[Poznámky k vydání a finální přejímka](docs/RELEASE-090.md) · [Kontrolní součty](docs/SHA256SUMS-090.txt)
 
 ## Začínáme
 
@@ -15,15 +15,15 @@ Web a REST API pro laboratorní zdroj RIDEN RD6006 běží přímo na ESP-12F. P
 3. **Osazený modul** otevřete na `http://<IP-ESP>/`. Adresu najdete v desktopu přes **Vyhledat přístroje v síti** nebo v seznamu DHCP podle jména `ridenlink`. Měření, grafy, historie a export CSV fungují bez přihlášení. Web a API používejte jen v důvěryhodné oddělené LAN. HTTP přenáší údaje bez šifrování.
 4. **Správce** se přihlásí prvním heslem ze souboru `admin-password.txt` v adresáři původní instalace ESP. Při HTTP 401 ověřte, že používáte tento soubor. Údaje z `access.json` pro přihlášení do webu od rc2 neplatí. Ve správě lze heslo změnit a vytvořit či odvolat klíč pro čtení nebo čtení a zápis. Desktop potřebuje IP a volitelný klíč. [Pravidla přístupu](docs/ACCESS.md).
 
-## Aktualizace na 0.8.2
+## Aktualizace na 0.9.0
 
 [Plán a přejímka](docs/ETAPY.md#v082) · [Instalace a obnova](docs/INSTALL-080.md) · [Sestavení ze zdrojů](docs/BUILD.md)
 
-Ve webu otevřete jako správce nastavení a vyberte soubor `ridenlink-0.8.2-esp8266-ota.bin`. Výstup musí být vypnutý. Podpisový klíč vydání musí odpovídat instalaci. Ověřená cesta ze starší soukromé instalace vyžaduje původní klíč a jednorázovou migraci.
+Ve webu otevřete jako správce nastavení a vyberte soubor `ridenlink-0.9.0-esp8266-ota.bin`. Výstup musí být vypnutý. Podpisový klíč vydání musí odpovídat instalaci. Ověřená cesta ze starší soukromé instalace vyžaduje původní klíč a jednorázovou migraci.
 
 ## Ovládání
 
-Před zapnutím zkontrolujte zátěž, napájení a ochrany na přístroji. V režimu OFF potvrďte napětí a proud, zkontrolujte zpětný odečet a samostatně potvrďte ON. ESP nezná výkonové meze konkrétní vestavby ani zátěže. Ochrany se přes API nemění. Ztráta spojení sama výstup nevypíná. Při nejasném výsledku ověřte stav na panelu před dalším příkazem.
+Před zapnutím zkontrolujte zátěž, napájení a ochrany na přístroji. V režimu OFF potvrďte napětí a proud, zkontrolujte zpětný odečet a samostatně potvrďte ON. ESP nezná výkonové meze konkrétní vestavby ani zátěže. Změna U/I ponechá ochrany beze změny. Jejich prahy lze upravit samostatně při OFF. Ztráta spojení sama výstup nevypíná. Při nejasném výsledku ověřte stav na panelu před dalším příkazem.
 
 - [REST API a datové jednotky](docs/API.md) · [Modbus](firmware/lib/RidenModbus/README.md) · [Zápis a ověření](docs/TRANSPORT.md)
 - [Podepsaná OTA a obnova](docs/OTA.md) · [Čtecí MCP](mcp/README.md) · [Testy přístupu a souběhu](tests/rc2/README.md)
