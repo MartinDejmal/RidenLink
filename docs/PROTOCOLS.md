@@ -138,3 +138,23 @@ python3 tests/protocols/clients.py /tmp/riden-protocols/riden-protocol-server
 Oba klienti dokončili souběžně po 250 čteních, odmítli zápisy a rozpoznali zastaralá data. Další dvě spojení s neúplným rámcem server ukončil po vypršení limitu, původní relace zůstaly funkční. Samostatný běh nad místními sockety dokončil 700 + 700 čtení za 70 s a ukončil neaktivní relaci. Test adaptérů ESP se simulovanými sockety ověřil limit jednoho klienta na službu, nedostatek místa pro odpověď, přetečení časovače, zastavení služeb před restartem a výchozí stav OFF.
 
 Podepsané obrazy prošly kontrolou instalačního profilu a veřejného klíče. Desktop byl sestaven pro Windows a Linux x64. V prostředí Windows prošly testy skrytého okna, restartu profilů a instalačního průvodce se simulovaným ESP. Následné fyzické zkoušky a výsledky RC2 jsou v [protokolu přejímky](QA-090.md).
+
+## Diagnostika od 0.9.0-rc3
+
+Správce načte údaje přes GET /api/v1/protocols. Čítače jsou kumulativní od startu ESP a pokračují i po vypnutí a zapnutí služby. Pro samostatný test odečti hodnoty před začátkem a po konci. Pole mají předponu scpi_ nebo modbus_. Hodnota accepted udává počet přijatých spojení a queries počet připravených odpovědí včetně odpovědí s chybou.
+
+Souhrnný údaj errors sčítá následující události. Jeden dotaz může způsobit více událostí, například zastaralý vzorek a následně chybu odesílání.
+
+|Přípona|Událost|
+|---|---|
+|bind|Port se nepodařilo otevřít.|
+|vanished|Nový klient už nebyl připojený při převzetí spojení.|
+|busy_same|Obsazený port odmítl další spojení ze stejné IP adresy.|
+|busy_other|Obsazený port odmítl spojení z jiné IP adresy.|
+|incomplete|Spojení zaniklo během přenosu neúplného rámce před limitem.|
+|timeout|Neúplný rámec dosáhl limitu tří sekund.|
+|invalid|Chybný nebo odmítnutý příkaz, rámec či požadavek.|
+|stale|Čtení selhalo kvůli nedostupným nebo starým datům.|
+|send|Odpověď se nepodařilo odeslat celou.|
+
+Porovnání IP probíhá v okamžiku odmítnutí. V diagnostice se žádné adresy klientů neukládají. Odmítnutí druhého klienta nevloží chybu do fronty SYST:ERR? primárního spojení. Běžné uzavření prázdné neaktivní relace po minutě se do errors nezahrnuje.

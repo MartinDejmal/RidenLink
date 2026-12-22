@@ -552,7 +552,15 @@ function displayProtocolSettings(data,boot){
   protocolBoot=boot;
   $('protocolScpi').checked=data.scpi;$('protocolModbus').checked=data.modbus_tcp;
   const listener=value=>typeof value==='boolean'?(value?' · soket naslouchá':' · soket nenaslouchá'):'';
-  setText('protocolMessage',data.storage_ok?'SCPI '+(data.scpi?'povoleno':'zakázáno')+listener(data.scpi_listening)+' · Modbus TCP '+(data.modbus_tcp?'povoleno':'zakázáno')+listener(data.modbus_listening)+'.':
+  const detail=(prefix)=>{
+    const fields={bind:'otevření portu',vanished:'zaniklé spojení',busy_same:'obsazeno ze stejné IP',
+      busy_other:'obsazeno z jiné IP',incomplete:'nedokončený přenos',timeout:'časový limit',
+      invalid:'odmítnutý požadavek',stale:'stará data',send:'odesílání'};
+    const counts=Object.entries(fields).filter(([k])=>Number.isSafeInteger(data[prefix+'_'+k])&&data[prefix+'_'+k]>0)
+      .map(([k,label])=>label+' '+data[prefix+'_'+k]);
+    return counts.length?' ('+counts.join(', ')+')':'';
+  };
+  setText('protocolMessage',data.storage_ok?'SCPI '+(data.scpi?'povoleno':'zakázáno')+listener(data.scpi_listening)+detail('scpi')+' · Modbus TCP '+(data.modbus_tcp?'povoleno':'zakázáno')+listener(data.modbus_listening)+detail('modbus')+'.':
     'Konfiguraci nelze načíst nebo uložit. Obě služby jsou vypnuté. Ruční zápis je možný při OFF.');
   refreshProtocolSettings();
 }

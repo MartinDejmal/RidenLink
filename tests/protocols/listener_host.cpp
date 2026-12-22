@@ -7,12 +7,13 @@
 
 struct Wire {
     bool open = true;
-    int space = 512;
+    int space = 512, ip = 1;
     std::string in, out;
 };
 struct WiFiClient {
     std::shared_ptr<Wire> wire;
     void stop(unsigned) { if (wire) wire->open = false; }
+    int remoteIP() { return wire->ip; }
     bool connected() { return wire && wire->open; }
     void setNoDelay(bool) {}
     void setTimeout(int) {}
@@ -79,6 +80,9 @@ int main() {
     a->in = "LT?\nMEAS:VOLT?\n";
     serviceLab();
     assert(!extra->open && a->open && scpiPort.queries==1 && std::stod(a->out)==5);
+    assert(scpiPort.faults.busySame == 1 && modbusPort.faults.invalid == 1);
+    auto other = scpiPort.listener.connect();
+    other->ip = 2;
     poller.valid = false;
     serviceLab();
     assert(scpiPort.queries==2 && a->out.find("NAN")!=std::string::npos);
@@ -89,11 +93,21 @@ int main() {
     t += 3001;
     serviceLab();
     assert(!a->open && b->open);
+    assert(!other->open && scpiPort.faults.busyOther == 1);
+    assert(scpiPort.faults.stale == 1 && scpiPort.faults.timeout == 1);
+    poller.valid = true;
     auto c = scpiPort.listener.connect();
     c->in = "*IDN?\n";
     c->space = 0;
     serviceLab();
     assert(!c->open);
+    assert(scpiPort.faults.send == 1 && scpiPort.faults.total() == 5);
+    auto partial = scpiPort.listener.connect();
+    partial->in = "V";
+    serviceLab();
+    partial->open = false;
+    serviceLab();
+    assert(scpiPort.faults.incomplete == 1 && scpiPort.accepted == 3);
     t += 60001;
     serviceLab();
     assert(!b->open);

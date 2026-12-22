@@ -175,7 +175,7 @@ int16_t ScpiSession::pop() {
 
 FeedResult ScpiSession::push(uint8_t byte, const Cache& cache, Response& response) {
     response.size = 0;
-    response.error = false;
+    response.error = response.stale = false;
     if (byte == '\n') {
         line_[length_] = '\0';
         const FeedResult result = execute(cache, response);
@@ -223,6 +223,7 @@ FeedResult ScpiSession::execute(const Cache& cache, Response& response) {
                 ((voltage || current || power || out || mode) && !cache.fastFresh) ||
                 ((setVoltage || setCurrent) && !cache.settingsFresh)) {
                 queue(StaleData);
+                response.stale = true;
                 response.error = true;
                 reply(response, "NAN\n");
                 return FeedResult::Reply;
@@ -253,7 +254,7 @@ FeedResult ScpiSession::execute(const Cache& cache, Response& response) {
 
 FeedResult ModbusSession::push(uint8_t byte, const Cache& cache, Response& response) {
     response.size = 0;
-    response.error = false;
+    response.error = response.stale = false;
     if (length_ >= sizeof(frame_)) {
         reset();
         response.error = true;
@@ -294,7 +295,7 @@ FeedResult ModbusSession::execute(const Cache& cache, Response& response) {
         if (result == RegisterResult::Stale) stale = true;
         putWord(response.bytes + 9 + 2 * i, value);
     }
-    if (stale) return exception(frame_, response, 4);
+    if (stale) { response.stale = true; return exception(frame_, response, 4); }
     return FeedResult::Reply;
 }
 

@@ -21,13 +21,14 @@ void labConfigBegin() {
 }
 
 void sendLabConfig() {
-  StaticJsonDocument<512> doc;
+  StaticJsonDocument<832> doc;
   doc["scpi"] = labScpi;
   doc["modbus_tcp"] = labModbus;
   doc["storage_ok"] = labStorageOk;
   doc["scpi_port"] = 5025;
   doc["modbus_tcp_port"] = 502;
   labDiagnostics(doc);
+  if (doc.overflowed()) return server.send(503, "application/json", "{\"error\":\"protocol_diagnostics_full\"}");
   String result;
   serializeJson(doc, result);
   server.send(200, "application/json", result);

@@ -501,8 +501,10 @@ test('laboratory services read while ON, mutate only after admin and OFF with co
     invoke(p,{...real,measurement:{...real.measurement,output:true}},now);
     assert.equal(p.elements.get('protocolRead').disabled,false);
     assert.equal(p.elements.get('protocolFields').disabled,true);
-    p.schedule({ok:true,json:async()=>original});
+    p.schedule({ok:true,json:async()=>({...original,scpi_busy_other:3,modbus_timeout:1})});
     await p.elements.get('protocolRead').listeners.click();
+    assert.match(p.elements.get('protocolMessage').textContent,/obsazeno z jiné IP 3/);
+    assert.match(p.elements.get('protocolMessage').textContent,/časový limit 1/);
     assert.equal(p.requests[0].url,'/api/v1/protocols');
     assert.equal(p.requests[0].options.method,undefined);
     assert.equal(p.elements.get('protocolModbus').checked,true);

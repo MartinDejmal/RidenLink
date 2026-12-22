@@ -16,7 +16,7 @@ struct Response {
     uint8_t bytes[260];
     size_t size;
     // Set on the byte completing a rejected command, even when no reply is sent.
-    bool error;
+    bool error, stale;
 };
 
 enum class FeedResult { Pending, Reply, Close };
